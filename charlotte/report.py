@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .domain import Grant, Target
+from .domain import Grant, Target, stable_id
 
 
 def evidence_ids(timeline: list[dict]) -> set[str]:
@@ -23,7 +23,7 @@ def source_gaps(timeline: list[dict]) -> set[str]:
     return gaps
 
 
-def _source_view(source: dict, service: str, repos: frozenset[tuple[str, str]]) -> dict:
+def _source_view(source: dict, service: str, target: Target, repos: frozenset[tuple[str, str]]) -> dict:
     if not any(permitted_service == service for permitted_service, _ in repos):
         return {"status": "restricted"}
     if "deployments" not in source:
@@ -32,16 +32,38 @@ def _source_view(source: dict, service: str, repos: frozenset[tuple[str, str]]) 
     restricted = False
     for version in source["deployments"]:
         snapshot = version["snapshot"]
-        if snapshot is not None and (service, snapshot["repo"]) not in repos:
+        if snapshot is None:
+            if target.source_versions is None:
+                versions.append(version)
+            continue
+        if (service, snapshot["repo"]) not in repos or not target.allows_snapshot(
+            service, snapshot["repo"], snapshot["snapshot_ref"], snapshot["content_digest"]
+        ):
             restricted = True
             continue
         versions.append(version)
     if restricted and not versions:
         return {"status": "restricted"}
+    allowed = {(snapshot["snapshot_ref"], snapshot["repo"], snapshot["commit"])
+               for item in versions if (snapshot := item["snapshot"]) is not None}
     return {
         **source, "deployments": versions,
-        "locations": [location for location in source["locations"] if (service, location["repo"]) in repos],
+        "locations": [location for location in source["locations"]
+                      if (location["snapshot_ref"], location["repo"], location["commit"]) in allowed],
         "coverage": [] if restricted else source["coverage"],
+    }
+
+
+def project_timeline(timeline: list[dict], target: Target, grant: Grant) -> list[dict]:
+    repos = target.source_repos & grant.source_repos if grant.role == "engineer" else frozenset()
+    return [{**row, "source": _source_view(row["source"], row["service"], target, repos)} for row in timeline]
+
+
+def source_basis(timeline: list[dict]) -> set[str]:
+    return {
+        stable_id("V", row["id"], deployment["snapshot"])
+        for row in timeline for deployment in row["source"].get("deployments", ())
+        if deployment["snapshot"] is not None
     }
 
 
@@ -60,9 +82,7 @@ def _progress(record: dict, gaps: set[str]) -> tuple[str, str]:
 def view_report(record: dict, target: Target, grant: Grant) -> dict:
     """Project saved facts using the reader's current access to the case and source repos."""
     intake = record["intake"]
-    grant.require(target.scope.target, intake["case_id"])
-    if record["scope"] != target.scope.record():
-        raise PermissionError("案件的原始調查範圍與目前授權不符")
+    target.require_record(record, grant)
     gaps = set(record["gaps"])
     progress, next_step = _progress(record, gaps)
     view = {
@@ -80,12 +100,16 @@ def view_report(record: dict, target: Target, grant: Grant) -> dict:
         } for item in record["candidates"]]
         return view
 
-    repos = target.source_repos & grant.source_repos
-    timeline = [{**row, "source": _source_view(row["source"], row["service"], repos)} for row in record["timeline"]]
+    timeline = project_timeline(record["timeline"], target, grant)
     visible = evidence_ids(timeline)
+    versions = source_basis(timeline)
     omitted_source = any(current["source"] != previous["source"] for current, previous in zip(timeline, record["timeline"]))
-    hypotheses = [item for item in record["hypotheses"] if set(item["support"] + item["against"]) <= visible
-                  and (item["origin"] != "model" or not omitted_source)]
+    hypotheses = [
+        {key: value for key, value in item.items() if key != "source_basis"}
+        for item in record["hypotheses"] if set(item["support"] + item["against"]) <= visible
+        and ("source_basis" not in item or set(item["source_basis"]) <= versions)
+        and (item["origin"] != "model" or "source_basis" in item or not omitted_source)
+    ]
     gaps |= source_gaps(timeline)
     if record["selected"] and not hypotheses:
         gaps.add("insufficient_evidence")

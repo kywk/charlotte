@@ -6,8 +6,10 @@ import re
 from dataclasses import fields
 from pathlib import Path
 
-from .domain import Event, Grant, Scope, Target, identifier, parse_timestamp, read_json
+from .domain import Event, Grant, Scope, Target, identifier, parse_timestamp, read_json, text_value
+from .gateway import GatewayClient, gateway_id, gateway_origin
 from .logs import ElkLogSource, ElkTransport, MemoryLogSource
+from .source import open_dogstack
 
 
 def _pairs(values) -> frozenset[tuple[str, str]]:
@@ -43,17 +45,90 @@ class Site:
     def __init__(self, config: dict, base: Path):
         self.config = config
         self.base = base
+        self.bindings: dict[str, dict] = {}
+        self.project_keys: dict[str, str] = {}
+        self.snapshot_versions: dict[str, set[tuple[str, str, str, str]]] = {}
+        self.pilot = None
+        if "gateway" in config:
+            self._configure_gateway(config["gateway"])
+
+    def _configure_gateway(self, config: dict) -> None:
+        origin = gateway_origin(config["origin"])
+        tenants = config["tenants"]
+        projects = set()
+        for tenant, settings in tenants.items():
+            project, key = settings["project_id"], settings["project_key_env"]
+            if (not identifier(tenant) or not gateway_id(project) or project in projects
+                    or not re.fullmatch(r"[A-Z_][A-Z0-9_]*", key) or key in self.project_keys.values()):
+                raise ValueError("each tenant requires its own Corgi Project and key")
+            projects.add(project)
+            self.project_keys[tenant] = key
+            self.snapshot_versions[tenant] = set()
+
+        for dataset in config.get("source_datasets", []):
+            tenant_ids = dataset["tenant_ids"]
+            if (not text_value(dataset["owner"]) or not isinstance(tenant_ids, list) or not tenant_ids
+                    or any(tenant not in tenants for tenant in tenant_ids)):
+                raise ValueError("source dataset requires an owner and explicit tenant grants")
+            for version in dataset["snapshots"]:
+                service, repo, ref, digest = (version[key] for key in
+                                              ("service", "repo", "snapshot_ref", "content_digest"))
+                if (not identifier(service) or not text_value(repo, 512) or not text_value(ref, 512)
+                        or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest)):
+                    raise ValueError("source dataset requires exact snapshot versions")
+                for tenant in tenant_ids:
+                    self.snapshot_versions[tenant].add((service, repo, ref, digest))
+
+        environments = {}
+        workspaces = {}
+        log_partitions = {}
+        for name, target in self.config["targets"].items():
+            settings = target.get("gateway")
+            if settings is None:
+                continue
+            tenant, workspace, agent = (settings[key] for key in ("tenant_id", "workspace_id", "agent_id"))
+            if tenant not in tenants or not all(map(gateway_id, (workspace, agent))):
+                raise ValueError("invalid Gateway target binding")
+            environment = target["environment"]
+            if (environments.setdefault((tenant, workspace), environment) != environment
+                    or workspaces.setdefault((tenant, environment), workspace) != workspace):
+                raise ValueError("each environment requires a distinct Workspace within the tenant")
+            elk = target.get("elk")
+            synthetic = target.get("synthetic_events")
+            partitions = []
+            if elk is not None:
+                endpoint = elk["endpoint"].lower().rstrip("/")
+                partitions = [("elk", endpoint, index) for index in elk["indices"]]
+                partitions.append(("elk_key", elk["api_key_env"]))
+            if synthetic is not None:
+                path = (self.base / synthetic).resolve()
+                partitions += [("fixture", path, environment, target["application"], service)
+                               for service in target["services"]]
+            if any(log_partitions.setdefault(partition, tenant) != tenant for partition in partitions):
+                raise ValueError("Gateway tenants require separate log partitions and credentials")
+            self.bindings[name] = {
+                "tenant_id": tenant, "project_id": tenants[tenant]["project_id"],
+                "workspace_id": workspace, "agent_id": agent, "origin": origin,
+            }
+        pilot = config.get("pilot")
+        if pilot is not None:
+            self.pilot = (pilot["tenant_id"], pilot["workspace_id"])
+            if self.pilot not in environments:
+                raise ValueError("pilot Workspace has no target binding")
 
     def grant(self, principal: str, target: str, case_id: str) -> Grant:
         record = self.config.get("readers", {}).get(principal, {}).get(target)
         if record is None or target not in self.config["targets"]:
             raise PermissionError("沒有此案件的存取權限")
+        tenant = self.bindings.get(target, {}).get("tenant_id")
+        if record.get("tenant_id") != tenant:
+            raise PermissionError("沒有此案件的存取權限")
         cases = record.get("cases", [])
         if cases != "*" and (not isinstance(cases, list) or not all(map(identifier, cases))):
             raise ValueError("reader grant requires a case list or an explicit target-wide grant")
         grant = Grant(target, record["role"], None if cases == "*" else frozenset(cases),
-                      _pairs(record.get("source_repos", [])))
-        grant.require(target, case_id)
+                      _pairs(record.get("source_repos", [])), tenant_id=tenant)
+        grant.require(target, case_id, tenant_id=tenant)
         return grant
 
     def target(self, target: str) -> Target:
@@ -62,11 +137,30 @@ class Site:
             not isinstance(values, list) for values in record["codes"].values()
         ):
             raise ValueError("site requires explicit lists of services and mapped error codes")
-        scope = Scope(target, record["environment"], record["application"], tuple(record["services"]))
+        binding = self.bindings.get(target)
+        tenant = binding["tenant_id"] if binding else None
+        scope = Scope(target, record["environment"], record["application"], tuple(record["services"]), tenant)
         codes = {code: tuple(values) for code, values in record["codes"].items()}
         options = {field.name: record[field.name] for field in fields(Target)
-                   if field.name in record and field.name not in {"scope", "codes", "source_repos"}}
-        return Target(scope, codes, source_repos=_pairs(record.get("source_repos", [])), **options)
+                   if field.name in record and field.name not in {"scope", "codes", "source_repos", "source_versions"}}
+        versions = frozenset(self.snapshot_versions[tenant]) if tenant is not None else None
+        return Target(scope, codes, source_repos=_pairs(record.get("source_repos", [])),
+                      source_versions=versions, **options)
+
+    def background_enabled(self, target: str) -> bool:
+        binding = self.bindings.get(target)
+        return binding is not None and self.pilot == (binding["tenant_id"], binding["workspace_id"])
+
+    def gateway_client(self, binding: dict) -> GatewayClient:
+        key_env = self.project_keys[binding["tenant_id"]]
+        return GatewayClient(binding["origin"], os.environ.get(key_env))
+
+    def resolver(self, target: Target, grant: Grant):
+        if target.source_versions is None:
+            return open_dogstack(self.config.get("dogstack"), self.base)
+        repos = target.source_repos & grant.source_repos if grant.role == "engineer" else frozenset()
+        refs = {ref for service, repo, ref, _ in target.source_versions if (service, repo) in repos}
+        return open_dogstack(self.config.get("dogstack"), self.base, snapshot_refs=refs, repos=repos)
 
     def logs(self, target: Target):
         config = self.config["targets"][target.scope.target]
@@ -88,8 +182,10 @@ class Site:
         return None
 
     def model(self, target: Target) -> CallableModel | None:
-        config = self.config["targets"][target.scope.target].get("model_adapter")
-        return CallableModel(config) if config is not None else None
+        config = self.config["targets"][target.scope.target]
+        return CallableModel(config["model_adapter"]) if (
+            "gateway" not in self.config and "synthetic_events" in config and config.get("model_adapter") is not None
+        ) else None
 
     def case_database(self) -> Path:
         return self.base / self.config["case_db"]

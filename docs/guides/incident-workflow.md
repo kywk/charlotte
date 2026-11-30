@@ -91,7 +91,7 @@ Dogstack v1 的索引入口以操作和欄位關聯為主。目前 `locations` �
 
 ## 選用的模型分析
 
-在 `targets.<target>` 設 `model_adapter` 為受信任的 `module:callable` 即可接入模型。函式收到 `packet` 和 `timeout`（秒），可把這個時限傳給模型客戶端。逾時後才回來的結果會捨棄。CLI 可用 `--no-model` 逐次停用。
+正式站點使用 Corgi Gateway。合成日誌站點可將 `targets.<target>.model_adapter` 設為受信任的 `module:callable`。函式收到 `packet` 和 `timeout`（秒），可把時限傳給模型客戶端。逾時後回來的結果會捨棄。CLI 可用 `--no-model` 逐次停用。[Corgi 背景調查與試點](background-investigation.md)
 
 `packet` 提供案件內的事件代號、服務代號、相對時間、狀態、程式位置代號和允許提出的補查。識別欄位用 `[REDACTED]`，事件原文、實際查詢識別碼、檔名、原始碼及站點密鑰留在調查器一側。Adapter 以 JSON 物件回傳 `hypotheses` 或 `lookups`。範例中的 `E-…`、`L-…` 應取自該輪收到的證據代號。
 

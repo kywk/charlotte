@@ -37,10 +37,11 @@ class Locator:
 
 
 class DogstackResolver:
-    def __init__(self, index, deployments: dict, locators: tuple[Locator, ...]):
+    def __init__(self, index, deployments: dict, locators: tuple[Locator, ...], *, repos=None):
         self.index = index
         self.deployments = deployments
         self.locators = locators
+        self.repos = repos
 
     def resolve(self, target: Target, event: Event, event_ref: str) -> dict:
         from dogstack.index import QueryAccess, SnapshotSelector
@@ -48,9 +49,10 @@ class DogstackResolver:
         if not target.scope.contains(event):
             return {"status": "restricted"}
         access = QueryAccess(
-            f"charlotte/{target.scope.target}", "incident",
+            f"charlotte/{target.scope.tenant_id or 'local'}/{target.scope.target}", "incident",
             lambda reader, purpose, version: not version.preview
-            and (version.service, version.repo) in target.source_repos,
+            and (self.repos is None or (version.service, version.repo) in self.repos)
+            and target.allows_snapshot(version.service, version.repo, version.snapshot_ref, version.content_digest),
         )
         resolution = self.index.resolve_deployment(
             self.deployments.get(target.scope.target, ()), access=access,
@@ -105,7 +107,7 @@ class DogstackResolver:
 
 
 @contextmanager
-def open_dogstack(config: dict | None, base: Path):
+def open_dogstack(config: dict | None, base: Path, *, snapshot_refs: set[str] | None = None, repos=None):
     """Load CI exports into Dogstack without opening a writable shared database."""
     if config is None:
         yield None
@@ -129,9 +131,11 @@ def open_dogstack(config: dict | None, base: Path):
     locators = tuple(Locator(**row) for row in config.get("locations", []))
     with SnapshotIndex(":memory:") as index:
         for ref, relative_path in sorted(config.get("snapshots", {}).items()):
+            if snapshot_refs is not None and ref not in snapshot_refs:
+                continue
             try:
                 index.import_snapshot(ref, read_json(base / relative_path))
             except (OSError, ContractError):
                 # A deployment remains visible while its CI export is missing or invalid.
                 continue
-        yield DogstackResolver(index, history, locators)
+        yield DogstackResolver(index, history, locators, repos=repos)

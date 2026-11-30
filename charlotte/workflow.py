@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import Protocol
 
@@ -18,35 +18,51 @@ class ModelAdapter(Protocol):
 
 
 class _Queries:
-    def __init__(self, case_id: str, scope: Scope, logs: LogSource | None):
+    def __init__(self, case_id: str, scope: Scope, logs: LogSource | None, timings: dict | None = None):
         self.case_id = case_id
         self.scope = scope
         self.logs = logs
+        self.timings = timings
         self.results: dict[str, SearchResult] = {}
         self.records: list[dict] = []
 
     def key(self, query: Search) -> str:
-        return stable_id("Q", self.case_id, query.record())
+        record = query.record()
+        if self.scope.tenant_id is not None:
+            del record["limit"]
+        return stable_id("Q", self.case_id, record)
 
     def event_ref(self, event: Event) -> str:
+        if self.scope.tenant_id is not None:
+            return stable_id("E", self.case_id, self.scope.record(), event.event_id)
         return stable_id("E", self.case_id, self.scope.target, event.environment, event.application, event.event_id)
 
     def run(self, query: Search, timeout: float) -> SearchResult:
         key = self.key(query)
         if key not in self.results:
-            try:
-                result = self.logs.search(query, timeout=timeout) if self.logs else SearchResult("unavailable")
-            except TimeoutError:
-                result = SearchResult("timeout")
-            except OSError:
-                result = SearchResult("unavailable")
-            result = checked_result(query, result)
-            self.results[key] = result
-            self.records.append({
-                "id": key, **query.record(), "status": result.status, "truncated": result.truncated,
-                "events": [self.event_ref(event) for event in result.events],
-            })
+            self.remember(query, search_logs(self.logs, query, timeout, self.timings))
         return self.results[key]
+
+    def remember(self, query: Search, result: SearchResult) -> None:
+        key = self.key(query)
+        self.results[key] = result
+        self.records.append({
+            "id": key, **query.record(), "status": result.status, "truncated": result.truncated,
+            "events": [self.event_ref(event) for event in result.events],
+        })
+
+
+def search_logs(logs: LogSource | None, query: Search, timeout: float, timings: dict | None) -> SearchResult:
+    started = monotonic() if timings is not None else None
+    try:
+        result = logs.search(query, timeout=timeout) if logs else SearchResult("unavailable")
+    except TimeoutError:
+        result = SearchResult("timeout")
+    except OSError:
+        result = SearchResult("unavailable")
+    if started is not None:
+        timings["source_query_ms"] += (monotonic() - started) * 1000
+    return checked_result(query, result)
 
 
 def _candidates(intake: Intake, query: Search, seeds: SearchResult, queries: _Queries):
@@ -70,25 +86,55 @@ def _candidates(intake: Intake, query: Search, seeds: SearchResult, queries: _Qu
     return candidates, groups
 
 
-def _missing_parents(events) -> tuple[Event, ...]:
-    by_trace = {(event.trace_id, event.span_id) for event in events if event.trace_id and event.span_id}
-    by_correlation = {(event.correlation_id, event.span_id) for event in events if event.correlation_id and event.span_id}
+def _missing_parents(events, field=getattr) -> tuple:
+    by_trace = {(field(event, "trace_id"), field(event, "span_id")) for event in events if field(event, "trace_id")
+                and field(event, "span_id")}
+    by_correlation = {(field(event, "correlation_id"), field(event, "span_id")) for event in events
+                      if field(event, "correlation_id") and field(event, "span_id")}
     return tuple(
-        event for event in events if event.parent_span_id
-        and (event.trace_id, event.parent_span_id) not in by_trace
-        and (event.correlation_id, event.parent_span_id) not in by_correlation
+        event for event in events if field(event, "parent_span_id")
+        and (field(event, "trace_id"), field(event, "parent_span_id")) not in by_trace
+        and (field(event, "correlation_id"), field(event, "parent_span_id")) not in by_correlation
     )
+
+
+def lookup_selectors(target: Target, seed: Search, origins) -> dict[tuple[str, str], str]:
+    selectors = {}
+    for ref, service, instant, trace_id, correlation_id in origins:
+        if service in seed.scope.services and seed.start <= instant < seed.end:
+            if trace_id:
+                selectors["trace", ref] = trace_id
+            if target.correlation and correlation_id:
+                selectors["correlation", ref] = correlation_id
+    return selectors
+
+
+def lookup_options(selectors: dict) -> list[dict]:
+    return [{"kind": kind, "event": ref} for kind, ref in selectors]
+
+
+def followup_query(seed: Search, selectors: dict, proposal: object) -> Search | None:
+    if not isinstance(proposal, dict) or proposal.keys() != {"kind", "event"}:
+        return None
+    kind, ref = proposal["kind"], proposal["event"]
+    if isinstance(kind, str) and isinstance(ref, str) and (kind, ref) in selectors:
+        return replace(seed, kind=kind, values=(selectors[kind, ref],), service=None, screen=None, reference=None)
+    return None
 
 
 class _Followups:
     def __init__(self, target: Target, grant: Grant, seed: Search, queries: _Queries,
-                 origins: dict[str, Event], timeline: dict):
+                 origins: dict[str, Event], timeline: dict, durable=None):
         self.target = target
         self.grant = grant
         self.seed = seed
         self.queries = queries
-        self.origins = origins
+        self.selectors = lookup_selectors(target, seed, (
+            (ref, event.service, event.timestamp, event.trace_id, event.correlation_id)
+            for ref, event in origins.items() if seed.scope.contains(event)
+        ))
         self.timeline = timeline
+        self.durable = durable
         self.deadline = monotonic() + target.analysis_seconds
         self.executed = 0
         self.decisions: list[dict] = []
@@ -98,38 +144,25 @@ class _Followups:
         return self.deadline - monotonic()
 
     def allowed(self) -> list[dict]:
-        lookups = []
-        for ref, event in self.origins.items():
-            if event.trace_id:
-                lookups.append({"kind": "trace", "event": ref})
-            if self.target.correlation and event.correlation_id:
-                lookups.append({"kind": "correlation", "event": ref})
-        return lookups
+        return lookup_options(self.selectors)
 
     def run(self, proposal: object, *, origin: str) -> bool:
-        self.grant.require(self.target.scope.target, self.queries.case_id)
-        if not isinstance(proposal, dict) or proposal.keys() != {"kind", "event"}:
+        self.grant.require(self.target.scope.target, self.queries.case_id, tenant_id=self.target.scope.tenant_id)
+        query = followup_query(self.seed, self.selectors, proposal)
+        if query is None:
             self.decisions.append({"origin": origin, "decision": "denied"})
             return False
-        kind, ref = proposal["kind"], proposal["event"]
-        event = self.origins.get(ref) if isinstance(ref, str) else None
-        value = None
-        if (event is not None and self.seed.scope.contains(event)
-                and self.seed.start <= event.timestamp < self.seed.end):
-            if kind == "trace":
-                value = event.trace_id
-            elif kind == "correlation" and self.target.correlation:
-                value = event.correlation_id
-        if not value:
-            self.decisions.append({"origin": origin, "decision": "denied"})
-            return False
-
-        query = replace(self.seed, kind=kind, values=(value,), service=None, screen=None, reference=None)
+        kind = query.kind
         key = self.queries.key(query)
         remaining = self.remaining()
         action = {"origin": origin, "kind": kind, "query": key}
+        result = None
         if key in self.queries.results:
             action["decision"] = "duplicate"
+        elif self.durable is not None:
+            action["decision"], result = self.durable(query, key, self.queries.logs, self.queries.timings)
+            if result is not None:
+                self.queries.remember(query, result)
         elif self.executed >= self.target.followup_limit:
             action["decision"] = "limit"
         elif remaining <= 0:
@@ -137,7 +170,9 @@ class _Followups:
         else:
             self.executed += 1
             result = self.queries.run(query, min(remaining, self.target.query_seconds))
-            self.decisions.append({**action, "decision": "executed", "status": result.status})
+            action["decision"] = "executed"
+        if result is not None:
+            self.decisions.append({**action, "status": result.status})
             if result.status != "complete":
                 self.gaps.add(f"{kind}_{result.status}")
             if result.truncated:
@@ -149,12 +184,20 @@ class _Followups:
                 self.gaps.add("correlation_no_new_events")
             return len(self.timeline) > before
         self.decisions.append(action)
-        if action["decision"] in ("limit", "deadline"):
+        if action["decision"] in ("limit", "deadline", "interrupted", "in_progress"):
             self.gaps.add(f"followup_{action['decision']}")
         return False
 
 
-def _event_record(event: Event, ref: str, via: str, source: dict) -> dict:
+def event_record(event: Event, ref: str, via: str, target: Target, resolver: SourceResolver | None,
+                 timings: dict | None) -> dict:
+    started = monotonic() if timings is not None else None
+    try:
+        source = resolver.resolve(target, event, ref) if resolver else {"status": "unavailable"}
+    except (OSError, sqlite3.Error):
+        source = {"status": "unavailable"}
+    if started is not None:
+        timings["version_resolution_ms"] += (monotonic() - started) * 1000
     return {
         "id": ref, "timestamp": utc_text(event.timestamp), "service": event.service, "via": via,
         "log": {"index": event.index, "document_id": event.document_id},
@@ -165,7 +208,7 @@ def _event_record(event: Event, ref: str, via: str, source: dict) -> dict:
     }
 
 
-def _model_packet(intake: Intake, target: Target, timeline: list[dict], lookups: list[dict], gaps: set[str]) -> dict:
+def model_packet(at: datetime, target: Target, timeline: list[dict], lookups: list[dict], gaps: set[str]) -> dict:
     services = {service: f"S{index}" for index, service in enumerate(target.scope.services, 1)}
     identifiers = ("trace_id", "span_id", "parent_span_id", "correlation_id", "artifact_id", "instance_id")
     events = []
@@ -174,7 +217,7 @@ def _model_packet(intake: Intake, target: Target, timeline: list[dict], lookups:
         events.append({
             "id": row["id"], "service": services[row["service"]],
             "outcome": row["outcome"], "error_code_present": row["error_code"] is not None,
-            "offset_seconds": (parse_timestamp(row["timestamp"]) - intake.at).total_seconds(),
+            "offset_seconds": (parse_timestamp(row["timestamp"]) - at).total_seconds(),
             "identifiers": fields, "source_status": row["source"]["status"],
             "locations": [{"id": loc["id"], "matched_by": loc["matched_by"]}
                           for loc in row["source"].get("locations", ())],
@@ -182,7 +225,13 @@ def _model_packet(intake: Intake, target: Target, timeline: list[dict], lookups:
     return {"events": events, "lookups": lookups, "gaps": sorted(gaps)}
 
 
-def _validated_hypothesis(item: object, evidence: set[str]) -> dict | None:
+def valid_answer(answer: object) -> bool:
+    return (isinstance(answer, dict) and not answer.keys() - {"hypotheses", "lookups"}
+            and isinstance(answer.get("hypotheses", []), list) and isinstance(answer.get("lookups", []), list)
+            and len(answer.get("hypotheses", [])) <= 3 and len(answer.get("lookups", [])) <= 10)
+
+
+def validated_hypothesis(item: object, evidence: set[str]) -> dict | None:
     if not isinstance(item, dict) or item.keys() != {"statement", "support", "against"}:
         return None
     statement = item["statement"]
@@ -226,17 +275,18 @@ def _deterministic_hypothesis(anchor: Event, events: list[Event], timeline: list
 
 def investigate(target: Target, grant: Grant, intake: Intake, logs: LogSource | None, *,
                 resolver: SourceResolver | None = None, model: ModelAdapter | None = None,
-                select: str | None = None) -> dict:
+                select: str | None = None, durable=None) -> dict:
     """Investigate one authorized case revision and return its private evidence record."""
     scope = target.scope
-    grant.require(scope.target, intake.case_id)
+    grant.require(scope.target, intake.case_id, tenant_id=scope.tenant_id)
     # Revalidate typed intake against the active site policy before contacting a source.
     intake = Intake.create(target, intake.case_id, intake.code, intake.reported_at, tz=intake.timezone,
                            screen=intake.screen, service=intake.service, reference=intake.reference)
     window = timedelta(seconds=target.window_seconds)
     seed = Search(scope, intake.at - window, intake.at + window, target.result_limit, "error_code",
                   tuple(sorted(set(target.codes[intake.code]))), intake.service, intake.screen, intake.reference)
-    queries = _Queries(intake.case_id, scope, logs)
+    timings = {"source_query_ms": 0.0, "version_resolution_ms": 0.0} if durable is not None else None
+    queries = _Queries(intake.case_id, scope, logs, timings)
     seeds = queries.run(seed, target.query_seconds)
     candidates, matches = _candidates(intake, seed, seeds, queries)
     if select is not None and select not in matches:
@@ -255,6 +305,8 @@ def investigate(target: Target, grant: Grant, intake: Intake, logs: LogSource | 
         "truncated": seeds.truncated, "queries": queries.records, "timeline": [],
         "hypotheses": [], "gaps": [], "model": {"status": "disabled" if model is None else "not_run", "followups": []},
     }
+    if timings is not None:
+        record["timings"] = timings
     gaps = set()
     if seeds.status != "complete":
         gaps.add(f"search_{seeds.status}")
@@ -282,7 +334,10 @@ def investigate(target: Target, grant: Grant, intake: Intake, logs: LogSource | 
         gaps.add("trace_id_missing")
 
     origins = {queries.event_ref(event): event for event, _ in sorted(events.values(), key=lambda pair: event_order(pair[0]))}
-    followups = _Followups(target, grant, seed, queries, origins, events)
+    if durable is not None:
+        durable.start()
+        record["followup_origins"] = list(origins)
+    followups = _Followups(target, grant, seed, queries, origins, events, durable)
     if target.correlation:
         initial = tuple(origins.values())
         for event in (_missing_parents(initial) if trace_id else initial):
@@ -298,11 +353,7 @@ def investigate(target: Target, grant: Grant, intake: Intake, logs: LogSource | 
         for event, via in sorted(events.values(), key=lambda pair: event_order(pair[0])):
             ref = queries.event_ref(event)
             if ref not in rows:
-                try:
-                    source = resolver.resolve(target, event, ref) if resolver else {"status": "unavailable"}
-                except (OSError, sqlite3.Error):
-                    source = {"status": "unavailable"}
-                rows[ref] = _event_record(event, ref, via, source)
+                rows[ref] = event_record(event, ref, via, target, resolver, timings)
             result.append(rows[ref])
         return result
 
@@ -318,7 +369,7 @@ def investigate(target: Target, grant: Grant, intake: Intake, logs: LogSource | 
             if timeout <= 0:
                 record["model"]["status"] = "deadline"
                 break
-            packet = _model_packet(intake, target, rows_now, followups.allowed(), current_gaps() | source_gaps(rows_now))
+            packet = model_packet(intake.at, target, rows_now, followups.allowed(), current_gaps() | source_gaps(rows_now))
             try:
                 answer = model.analyze(packet, timeout=timeout)
             except Exception:
@@ -327,15 +378,13 @@ def investigate(target: Target, grant: Grant, intake: Intake, logs: LogSource | 
             if followups.remaining() <= 0:
                 record["model"]["status"] = "deadline"
                 break
-            if (not isinstance(answer, dict) or answer.keys() - {"hypotheses", "lookups"}
-                    or not isinstance(answer.get("hypotheses", []), list) or not isinstance(answer.get("lookups", []), list)
-                    or len(answer.get("hypotheses", [])) > 3 or len(answer.get("lookups", [])) > 10):
+            if not valid_answer(answer):
                 record["model"]["status"] = "invalid"
                 break
             record["model"]["status"] = "complete"
             evidence = evidence_ids(rows_now)
             for item in answer.get("hypotheses", []):
-                hypothesis = _validated_hypothesis(item, evidence)
+                hypothesis = validated_hypothesis(item, evidence)
                 if hypothesis and hypothesis not in model_hypotheses and len(model_hypotheses) < 3:
                     model_hypotheses.append(hypothesis)
             changed = False

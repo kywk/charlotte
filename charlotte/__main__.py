@@ -7,12 +7,12 @@ import pwd
 import sqlite3
 import sys
 from pathlib import Path
+from uuid import uuid4
 
+from .background import DurableLookups, advance_background, prepare_background, view_case
 from .domain import Intake, IntakeError, identifier, read_json
 from .replay import SCENARIOS, replay
-from .report import view_report
 from .site import Site
-from .source import open_dogstack
 from .store import CaseStore, RevisionConflict
 from .workflow import investigate
 
@@ -21,7 +21,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="charlotte", description="唯讀報案調查與合成案例重播")
     parser.add_argument("--config", type=Path, help="部署端設定 JSON")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in (("investigate", "受理或重試報案"), ("report", "依目前權限讀取案件修訂")):
+    for name, help_text in (("investigate", "受理或重試報案"), ("report", "依目前權限讀取案件修訂"),
+                            ("advance", "使用原使用者身分推進一輪背景調查")):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--target", required=True)
         command.add_argument("--case", required=True, dest="case_id")
@@ -62,28 +63,43 @@ def _case_command(args) -> dict:
         raise IntakeError("config_required", "請提供部署端 --config")
     if not identifier(args.case_id):
         raise IntakeError("invalid_case", "案件識別格式不符")
-    site = Site(read_json(args.config), args.config.parent)
+    def get_site():
+        return Site(read_json(args.config), args.config.parent)
+
+    site = get_site()
     principal = pwd.getpwuid(os.getuid()).pw_name
     grant = site.grant(principal, args.target, args.case_id)
     target = site.target(args.target)
-    writable = args.command == "investigate"
     try:
-        with CaseStore(site.case_database(), writable=writable) as store:
+        with CaseStore(site.case_database(), writable=args.command != "report") as store:
+            if args.command == "advance":
+                advance_background(store, get_site, principal, args.target, args.case_id, args.revision)
+                site = get_site()
+                grant = site.grant(principal, args.target, args.case_id)
+                target = site.target(args.target)
             current = store.get(args.target, args.case_id, getattr(args, "revision", None))
-            if not writable:
+            if args.command != "investigate":
                 if current is None:
                     raise IntakeError("case_not_found", "查無指定案件修訂")
                 revision, record = current
-                return {**view_report(record, target, grant), "revision": revision}
+                return view_case(store, site, target, grant, revision, record)
             revision, old = current if current is not None else (None, None)
-            if old is not None and old["scope"] != target.scope.record():
-                raise PermissionError("案件的原始調查範圍與目前授權不符")
+            if old is not None:
+                target.require_record(old, grant)
             intake = _intake(args, target, old)
-            with open_dogstack(site.config.get("dogstack"), site.base) as resolver:
+            durable = None
+            if target.scope.tenant_id is not None:
+                durable = DurableLookups(store, target, args.case_id, revision, "rules-" + uuid4().hex)
+            with site.resolver(target, grant) as resolver:
                 record = investigate(target, grant, intake, site.logs(target), resolver=resolver,
-                                     model=None if args.no_model else site.model(target), select=args.select)
-            revision = store.append(record, previous=revision)
-            return {**view_report(record, target, grant), "revision": revision}
+                                     model=None if args.no_model else site.model(target), select=args.select,
+                                     durable=durable)
+            background = None
+            if durable is not None and record["selected"] and not args.no_model and site.background_enabled(args.target):
+                background = prepare_background(record, target, grant, site.bindings[args.target], principal,
+                                                durable.deadline)
+            revision = store.append(record, previous=revision, background=background)
+            return view_case(store, site, target, grant, revision, record)
     except FileNotFoundError as error:
         raise IntakeError("case_not_found", "找不到案件資料庫") from error
 

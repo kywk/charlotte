@@ -69,20 +69,25 @@ class Scope:
     environment: str
     application: str
     services: tuple[str, ...]
+    tenant_id: str | None = None
 
     def __post_init__(self):
         values = (self.target, self.environment, self.application, *self.services)
-        if not self.services or not all(map(identifier, values)):
+        if (not self.services or not all(map(identifier, values))
+                or self.tenant_id is not None and not identifier(self.tenant_id)):
             raise ValueError("scope requires a target, environment, application and explicit services")
         object.__setattr__(self, "services", tuple(sorted(set(self.services))))
 
     def record(self) -> dict:
-        return {
+        record = {
             "target": self.target,
             "environment": self.environment,
             "application": self.application,
             "services": list(self.services),
         }
+        if self.tenant_id is not None:
+            record["tenant_id"] = self.tenant_id
+        return record
 
     def contains(self, event: Event) -> bool:
         return (
@@ -104,6 +109,8 @@ class Target:
     followup_limit: int = 2
     analysis_seconds: float = 5
     source_repos: frozenset[tuple[str, str]] = frozenset()
+    source_versions: frozenset[tuple[str, str, str, str]] | None = None
+    legacy_tenant_id: str | None = None
 
     def __post_init__(self):
         limits = (
@@ -125,6 +132,21 @@ class Target:
         if any(service not in self.scope.services or not text_value(repo, 512)
                for service, repo in self.source_repos):
             raise ValueError("source permission is outside the target")
+        if self.legacy_tenant_id is not None and self.legacy_tenant_id != self.scope.tenant_id:
+            raise ValueError("legacy cases must be assigned to the target tenant")
+
+    def allows_snapshot(self, service: str, repo: str, ref: str, digest: str) -> bool:
+        return (service, repo) in self.source_repos and (
+            self.source_versions is None or (service, repo, ref, digest) in self.source_versions
+        )
+
+    def require_record(self, record: dict, grant: Grant) -> None:
+        grant.require(self.scope.target, record["intake"]["case_id"], tenant_id=self.scope.tenant_id)
+        expected = self.scope.record()
+        if self.legacy_tenant_id is not None and "tenant_id" not in record["scope"]:
+            del expected["tenant_id"]
+        if record["scope"] != expected:
+            raise PermissionError("案件的原始調查範圍與目前授權不符")
 
 
 @dataclass(frozen=True)
@@ -133,13 +155,15 @@ class Grant:
     role: str
     cases: frozenset[str] | None = frozenset()
     source_repos: frozenset[tuple[str, str]] = frozenset()
+    tenant_id: str | None = None
 
     def __post_init__(self):
         if self.role not in ("support", "engineer"):
             raise ValueError("unknown reader role")
 
-    def require(self, target: str, case_id: str) -> None:
-        if self.target != target or (self.cases is not None and case_id not in self.cases):
+    def require(self, target: str, case_id: str, *, tenant_id: str | None = None) -> None:
+        if (self.target != target or self.tenant_id != tenant_id
+                or self.cases is not None and case_id not in self.cases):
             raise PermissionError("沒有此案件的存取權限")
 
 
