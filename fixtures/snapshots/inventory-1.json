@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "service": "inventory",
+  "repo": "synthetic/blue-inventory",
+  "commit": "4444444444444444444444444444444444444444",
+  "extractor": {
+    "name": "synthetic-ast",
+    "version": "1.0.0"
+  },
+  "config_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "operations": [
+    {
+      "id": "run",
+      "provider": "inventory",
+      "protocol": "rpc",
+      "name": "reserve_item",
+      "inputs": [],
+      "outputs": []
+    }
+  ],
+  "relations": [
+    {
+      "kind": "validate",
+      "source": {
+        "operation": "run"
+      },
+      "target": {
+        "operation": "run"
+      },
+      "evidence": {
+        "file": "src/reservations.py",
+        "line": 14,
+        "symbol": "reserve_item",
+        "method": "synthetic"
+      }
+    }
+  ],
+  "coverage_gaps": [],
+  "content_digest": "sha256:11a1e6c2c64bd0401f612b5b15614ad9a9e72982360611ad2660ab2a42bad878"
+}

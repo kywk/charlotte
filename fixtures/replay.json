@@ -1,0 +1,317 @@
+{
+  "targets": {
+    "demo-blue": {
+      "environment": "sandbox",
+      "default_timezone": "+08:00",
+      "codes": {
+        "E-17": [
+          "CHECKOUT_FAILED"
+        ]
+      },
+      "correlation": true,
+      "synthetic_events": "events.json",
+      "application": "checkout",
+      "services": [
+        "counter",
+        "inventory"
+      ],
+      "source_repos": [
+        [
+          "counter",
+          "synthetic/blue-counter"
+        ],
+        [
+          "inventory",
+          "synthetic/blue-inventory"
+        ]
+      ]
+    },
+    "demo-green": {
+      "environment": "sandbox",
+      "default_timezone": "+08:00",
+      "codes": {
+        "E-17": [
+          "CHECKOUT_FAILED"
+        ]
+      },
+      "correlation": true,
+      "synthetic_events": "events.json",
+      "application": "other-checkout",
+      "services": [
+        "counter"
+      ],
+      "source_repos": [
+        [
+          "counter",
+          "synthetic/green-counter"
+        ]
+      ]
+    }
+  },
+  "dogstack": {
+    "snapshots": {
+      "release/counter-1": "snapshots/counter-1.json",
+      "release/counter-2": "snapshots/counter-2.json",
+      "release/counter-3": "snapshots/counter-3.json",
+      "release/inventory-1": "snapshots/inventory-1.json",
+      "release/green-counter-1": "snapshots/green-counter-1.json"
+    },
+    "deployments": [
+      {
+        "target": "demo-blue",
+        "environment": "sandbox",
+        "service": "counter",
+        "release_id": "counter-first",
+        "artifact_id": "counter-1",
+        "instance_id": "blue-primary",
+        "snapshot_ref": "release/counter-1",
+        "effective_from": "2026-01-15T00:00:00Z",
+        "effective_until": "2026-01-15T05:45:00Z"
+      },
+      {
+        "target": "demo-blue",
+        "environment": "sandbox",
+        "service": "counter",
+        "release_id": "counter-second",
+        "artifact_id": "counter-2",
+        "instance_id": "blue-primary",
+        "snapshot_ref": "release/counter-2",
+        "effective_from": "2026-01-15T05:45:00Z",
+        "effective_until": "2026-01-15T06:37:00Z"
+      },
+      {
+        "target": "demo-blue",
+        "environment": "sandbox",
+        "service": "counter",
+        "release_id": "counter-rollback",
+        "artifact_id": "counter-1",
+        "instance_id": "blue-primary",
+        "snapshot_ref": "release/counter-1",
+        "effective_from": "2026-01-15T06:37:00Z"
+      },
+      {
+        "target": "demo-blue",
+        "environment": "sandbox",
+        "service": "counter",
+        "release_id": "counter-canary",
+        "artifact_id": "counter-3",
+        "instance_id": "blue-canary",
+        "snapshot_ref": "release/counter-3",
+        "effective_from": "2026-01-15T06:39:00Z",
+        "effective_until": "2026-01-15T06:50:00Z"
+      },
+      {
+        "target": "demo-blue",
+        "environment": "sandbox",
+        "service": "inventory",
+        "release_id": "inventory-first",
+        "artifact_id": "inventory-1",
+        "instance_id": "inventory-primary",
+        "snapshot_ref": "release/inventory-1",
+        "effective_from": "2026-01-15T00:00:00Z"
+      },
+      {
+        "target": "demo-green",
+        "environment": "sandbox",
+        "service": "counter",
+        "release_id": "green-first",
+        "artifact_id": "green-counter-1",
+        "instance_id": "green-primary",
+        "snapshot_ref": "release/green-counter-1",
+        "effective_from": "2026-01-15T00:00:00Z"
+      }
+    ],
+    "locations": [
+      {
+        "snapshot_ref": "release/counter-1",
+        "content_digest": "sha256:daacb019b5220527c68f256da14055a69408ab4a931d0d7165bdf59c2dad0d68",
+        "file": "src/panel.py",
+        "symbol": "render_panel",
+        "line": 16,
+        "error_code": "CHECKOUT_FAILED"
+      },
+      {
+        "snapshot_ref": "release/counter-2",
+        "content_digest": "sha256:5d6a1d330a9a52f727816016472719f31c03ad8934ad74365daf58bdf4b5e915",
+        "file": "src/panel.py",
+        "symbol": "render_panel",
+        "line": 28,
+        "error_code": "CHECKOUT_FAILED"
+      },
+      {
+        "snapshot_ref": "release/counter-3",
+        "content_digest": "sha256:a741a4ba858831f3b1869bd1534f103bf6ed5c388385bd52d81ade2fc2928714",
+        "file": "src/panel.py",
+        "symbol": "render_panel",
+        "line": 31,
+        "error_code": "CHECKOUT_FAILED"
+      },
+      {
+        "snapshot_ref": "release/inventory-1",
+        "content_digest": "sha256:11a1e6c2c64bd0401f612b5b15614ad9a9e72982360611ad2660ab2a42bad878",
+        "file": "src/reservations.py",
+        "symbol": "reserve_item",
+        "line": 14
+      },
+      {
+        "snapshot_ref": "release/green-counter-1",
+        "content_digest": "sha256:ae6d49bb16f4390b1d636617756fd6182b925df5d1151718b52c27496f3c7b7b",
+        "file": "src/green_panel.py",
+        "symbol": "render_panel",
+        "line": 9,
+        "error_code": "CHECKOUT_FAILED"
+      }
+    ]
+  },
+  "replays": [
+    {
+      "scenario": "C1",
+      "variant": "unique",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:03",
+        "tz": "+08:00"
+      }
+    },
+    {
+      "scenario": "C2",
+      "variant": "ambiguous",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:10"
+      }
+    },
+    {
+      "scenario": "C2",
+      "variant": "reference",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:10",
+        "reference": "demo-ref-second"
+      }
+    },
+    {
+      "scenario": "C3",
+      "variant": "empty",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:20"
+      }
+    },
+    {
+      "scenario": "C3",
+      "variant": "timeout",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:20"
+      },
+      "faults": {
+        "error_code": "timeout"
+      }
+    },
+    {
+      "scenario": "C3",
+      "variant": "offline",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:20"
+      },
+      "faults": {
+        "error_code": "unavailable"
+      }
+    },
+    {
+      "scenario": "C3",
+      "variant": "broken",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:22"
+      }
+    },
+    {
+      "scenario": "C3",
+      "variant": "correlated",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:24"
+      }
+    },
+    {
+      "scenario": "C4",
+      "variant": "rollback",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:30"
+      }
+    },
+    {
+      "scenario": "C4",
+      "variant": "parallel",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:40"
+      }
+    },
+    {
+      "scenario": "C4",
+      "variant": "version_hint",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:42"
+      }
+    },
+    {
+      "scenario": "C5",
+      "variant": "model_offline",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:50"
+      },
+      "model": "offline"
+    },
+    {
+      "scenario": "C5",
+      "variant": "cross_case",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T14:50"
+      },
+      "model": "cross_case"
+    },
+    {
+      "scenario": "C6",
+      "variant": "blue",
+      "target": "demo-blue",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T15:03",
+        "reference": "SYNTHETIC-PRIVATE-REFERENCE"
+      },
+      "model": "capture"
+    },
+    {
+      "scenario": "C6",
+      "variant": "green",
+      "target": "demo-green",
+      "intake": {
+        "code": "E-17",
+        "reported_at": "2026-01-15T15:03",
+        "reference": "SYNTHETIC-PRIVATE-REFERENCE"
+      },
+      "model": "capture"
+    }
+  ]
+}

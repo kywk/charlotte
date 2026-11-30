@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "service": "counter",
+  "repo": "synthetic/blue-counter",
+  "commit": "2222222222222222222222222222222222222222",
+  "extractor": {
+    "name": "synthetic-ast",
+    "version": "1.0.0"
+  },
+  "config_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "operations": [
+    {
+      "id": "run",
+      "provider": "counter",
+      "protocol": "rpc",
+      "name": "render_panel",
+      "inputs": [],
+      "outputs": []
+    }
+  ],
+  "relations": [
+    {
+      "kind": "validate",
+      "source": {
+        "operation": "run"
+      },
+      "target": {
+        "operation": "run"
+      },
+      "evidence": {
+        "file": "src/panel.py",
+        "line": 28,
+        "symbol": "render_panel",
+        "method": "synthetic"
+      }
+    }
+  ],
+  "coverage_gaps": [],
+  "content_digest": "sha256:5d6a1d330a9a52f727816016472719f31c03ad8934ad74365daf58bdf4b5e915"
+}

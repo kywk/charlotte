@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "service": "counter",
+  "repo": "synthetic/green-counter",
+  "commit": "5555555555555555555555555555555555555555",
+  "extractor": {
+    "name": "synthetic-ast",
+    "version": "1.0.0"
+  },
+  "config_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "operations": [
+    {
+      "id": "run",
+      "provider": "counter",
+      "protocol": "rpc",
+      "name": "render_panel",
+      "inputs": [],
+      "outputs": []
+    }
+  ],
+  "relations": [
+    {
+      "kind": "validate",
+      "source": {
+        "operation": "run"
+      },
+      "target": {
+        "operation": "run"
+      },
+      "evidence": {
+        "file": "src/green_panel.py",
+        "line": 9,
+        "symbol": "render_panel",
+        "method": "synthetic"
+      }
+    }
+  ],
+  "coverage_gaps": [],
+  "content_digest": "sha256:ae6d49bb16f4390b1d636617756fd6182b925df5d1151718b52c27496f3c7b7b"
+}
