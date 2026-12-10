@@ -1,5 +1,7 @@
 # Corgi 背景調查與試點
 
+> 註：本文件中 Dogstack 舊快照契約、`SnapshotIndex` 與自有 Locator 定位資料的描述，將被 Dogstack ADR 0001（`~/workspace/dogstack/docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md`）取代；改寫計畫見 [P3](../tracking/tasks.md#配合-dogstack-重建p3)。
+
 `investigate` 先保存確定性時間線。選定候選後，啟用中的 Workspace 會在同一筆 SQLite 交易建立第一輪待送工作。客服可以離頁，工程師可隨時用 `report` 讀取指定修訂。部署端排程器使用原使用者身分推進工作。每次 `advance` 送件或查詢一次，查到成功結果時驗證並處理該輪提案。
 
 ```sh

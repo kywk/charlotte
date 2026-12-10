@@ -41,3 +41,17 @@ CH-02 與 CH-03 可平行執行。部署端案件與真實索引設定保存在�
 本機局部測試通過 9 項，包含 7 項背景流程與舊資料庫測試，以及 2 項既有補查回歸測試。C7 的合成時鐘記錄一次送件重試、排隊 2,000 毫秒、執行 3,000 毫秒，並驗證來源查詢與版本解析各自計時。
 
 操作、重播命令與資料邊界見試點指南。[試點指南](../guides/background-investigation.md)
+
+## 配合 Dogstack 重建（P3）
+
+依據 `~/workspace/dogstack/docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md` 與 `~/workspace/dogstack/docs/adr/0002-five-layer-access-control-with-audience.md`。全部任務依賴 Dogstack P1 完成；只用合成資料。
+
+| 任務 | 主責 | 依賴 | 產出與驗收 |
+|---|---|---|---|
+| CH-10 合成資料集遷入 | QA Agent | Dogstack P1 | 將 C1–C9 需要的部署紀錄、快照、符號、錯誤碼與證據改寫為 Dogstack 新格式的合成資料集，並登記 Charlotte 的**消費系統**、**資料集**讀者與**用途**。驗收：以 Dogstack CLI 匯入後，可用 CLI 查回 C4 的回滾與並存部署紀錄、C1 的錯誤碼定位。 |
+| CH-11 版本解析改寫 | Integration Agent | CH-10 | `DogstackResolver` 改用 Dogstack Python client 查部署紀錄與快照中繼資料，刪除對舊 `SnapshotIndex`／`resolve_deployment` 的引用。驗收：C4 重播輸出與改寫前逐欄相同；精確版本、回滾、並存、缺少快照四種狀態各有測試。 |
+| CH-12 定位改由 Dogstack 提供 | Integration Agent | CH-10 | 錯誤碼與堆疊符號定位改查 Dogstack 關聯與證據；移除 Locator 型別、設定與 fixtures 定位段落。驗收：`rg Locator charlotte/ tests/` 無結果；C1–C6 定位摘要與改寫前一致；Dogstack 回「部分涵蓋」時報告列出缺口。 |
+| CH-13 讀者身分與授權 | Workflow Agent | CH-11 | 由 Corgi 工具授權 metadata 建立讀者身分與固定用途，過期授權拒絕。驗收：C9 兩個合成租戶交叉讀取被拒；撤銷資料集讀者後下一次查詢即拒；無權限與查無資料回應不可區分。 |
+| CH-14 整合驗收 | QA Agent | CH-11～CH-13 | 新增以本機 PostgreSQL＋合成資料集執行的整合測試，重播 C1–C9。驗收：既有測試全綠＋新整合測試通過，devlog 記錄命令與結果。 |
+
+CH-11 與 CH-12 可平行執行。

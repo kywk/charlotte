@@ -22,3 +22,18 @@
 ## 2026-12-01 本機整合驗收
 
 Python 3.13 搭配本輪 DogStack 執行全套 28 項測試，涵蓋 C1–C9。產品 HTTP client 對真實本機 Corgi 通過送件、重送、查詢與跨 Project 拒讀。站點負責排程、Worker 結果發布與私有案件盲測。
+
+## 配合 Dogstack 重建（P3）
+
+Dogstack 改為 PostgreSQL 上的統一實體＋關聯模型與五層存取控管，舊快照契約與 `SnapshotIndex` 程式庫不保留、不遷移（`~/workspace/dogstack/docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md`、`~/workspace/dogstack/docs/adr/0002-five-layer-access-control-with-audience.md`，詞彙見 `~/workspace/dogstack/GLOSSARY.md`）。Charlotte 隨之改用新 client，不留破損狀態。
+
+**依賴**：Dogstack P1（新 schema、Row-Level Security、MCP 與 CLI、Python client library、合成 fixtures）完成並發布 client 介面後開工。
+
+| 步驟 | 內容 | 結束條件 |
+|---|---|---|
+| 1 | 版本解析改走新 client 的**部署紀錄**查詢（環境、服務、事發時間、instance／artifact 提示 → **快照**）。回滾、並存、待快照等狀態沿用現有判讀。 | C4 重播結果與改寫前一致。 |
+| 2 | 錯誤碼與堆疊符號 → 程式符號 → 原始碼位置，改查 Dogstack 的「符號拋出錯誤碼」**關聯**與**證據**，移除自有 Locator 清單及 `fixtures/replay.json` 的定位段落依賴。 | C1–C6 的定位摘要全部來自 Dogstack 查詢；Locator 程式路徑刪除。 |
+| 3 | 存取身分改由 Corgi 工具授權 metadata（user、project、workspace、task、expires_at）建立 Dogstack 讀者身分，宣告固定**用途**；過期即拒。 | C9 跨租戶拒讀、撤權即時生效；無權限與不存在回應一致。 |
+| 4 | 合成整合測試：以 Dogstack 提供的合成資料集與本機 PostgreSQL 重播 C1–C9。 | 既有測試全綠，新增整合測試通過。 |
+
+分工見[任務表](tasks.md#配合-dogstack-重建p3)。

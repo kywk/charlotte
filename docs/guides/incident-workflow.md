@@ -1,5 +1,7 @@
 # 受理、排查與交接
 
+> 註：本文件中 Dogstack 舊快照契約、`SnapshotIndex` 與自有 Locator 定位資料的描述，將被 Dogstack ADR 0001（`~/workspace/dogstack/docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md`）取代；改寫計畫見 [P3](../tracking/tasks.md#配合-dogstack-重建p3)。
+
 ## 用合成事件操作一次
 
 在 Charlotte 根目錄執行以下指令，建立僅供目前本機帳號操作的合成站點設定。`local/` 供本機案件與設定使用，已由 Git 忽略。
