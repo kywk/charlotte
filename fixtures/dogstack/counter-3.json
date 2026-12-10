@@ -99,5 +99,17 @@
       "method": "synthetic"
     }
   ],
-  "coverage_gaps": []
+  "coverage_gaps": [
+    {
+      "kind": "synthetic_error_branches",
+      "reason": "合成擷取器僅涵蓋主要錯誤分支。",
+      "scope": {
+        "kind": "error_code",
+        "id": "CHECKOUT_FAILED"
+      },
+      "evidence_ids": [
+        "handler"
+      ]
+    }
+  ]
 }

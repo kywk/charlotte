@@ -32,10 +32,9 @@ class WorkflowTests(unittest.TestCase):
         if "CHARLOTTE_BLUE_DOGSTACK_DSN" not in os.environ:
             self.skipTest("請透過 fixtures.dogstack.seed 提供 Dogstack 合成資料庫")
 
-    def resolver(self, config=None):
+    def resolver(self):
         self.require_dogstack()
-        site = Site(config, FIXTURES) if config is not None else self.site
-        return site.resolver(self.target, self.grant, "synthetic-blue-owner")
+        return self.site.resolver(self.target, self.grant, "synthetic-blue-owner")
 
     def intake(self, when="14:03", target=None, **clues):
         return Intake.create(target or self.target, "demo-case", "E-17", f"2026-01-15T{when}", **clues)
@@ -124,20 +123,23 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([item["kind"] for item in record["queries"]], ["error_code", "trace"])
         self.assertIn("C1-display", self.docs(record))
 
-    def test_source_is_exact_when_artifact_conflicts_or_locator_digest_is_stale(self):
-        event = next(event for event in self.events if event.event_id == "c4-history")
-        config = copy.deepcopy(self.config)
-        config["dogstack"]["locations"][1]["content_digest"] = "sha256:" + "f" * 64
-        with self.resolver(config) as resolver:
-            conflict = resolver.resolve(self.target, replace(event, artifact_id="counter-1"), "event-reference")
-            stale_locator = resolver.resolve(self.target, event, "event-reference")
+    def test_exact_error_location_keeps_partial_coverage(self):
+        event = next(event for event in self.events if event.event_id == "c4-hinted")
+        code_only = replace(event, symbol=None)
+        logs = MemoryLogSource([code_only])
         with self.resolver() as resolver:
-            code_match = resolver.resolve(self.target, replace(event, symbol=None), "event-reference")
+            conflict = resolver.resolve(self.target, replace(event, artifact_id="counter-1"), "event-reference")
+            record = investigate(self.target, self.grant, self.intake("14:42"), logs, resolver=resolver)
         self.assertEqual(conflict["status"], "no_deployment")
-        self.assertEqual(stale_locator["status"], "resolved")
-        self.assertEqual(stale_locator["deployments"][0]["snapshot"]["commit"], "2" * 40)
-        self.assertEqual(stale_locator["locations"], [])
-        self.assertEqual(code_match["locations"][0]["matched_by"], "error_code")
+        report = view_report(record, self.target, self.grant)
+        source = report["timeline"][0]["source"]
+        location, = source["locations"]
+        self.assertEqual((location["matched_by"], location["commit"], location["line"]),
+                         ("error_code", "3" * 40, 31))
+        self.assertEqual(source["coverage"], [
+            {"kind": "synthetic_error_branches", "reason": "合成擷取器僅涵蓋主要錯誤分支。"}
+        ])
+        self.assertIn("source_partial_coverage", report["gaps"])
 
     def test_missing_snapshot_and_repository_denial_leave_no_commit_or_location(self):
         event = next(event for event in self.events if event.event_id == "c4-history")

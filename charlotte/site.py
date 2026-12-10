@@ -166,7 +166,7 @@ class Site:
         repos = target.source_repos
         if binding is not None:
             repos = repos & grant.source_repos if grant.role == "engineer" else frozenset()
-        return open_dogstack(config, principal=principal, repos=repos, locations=dogstack.get("locations", ()))
+        return open_dogstack(config, principal=principal, repos=repos)
 
     def logs(self, target: Target):
         config = self.config["targets"][target.scope.target]

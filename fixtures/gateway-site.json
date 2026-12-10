@@ -178,23 +178,6 @@
         "dsn_env": "CHARLOTTE_GREEN_DOGSTACK_DSN",
         "environment": "gateway-demo-green-sandbox"
       }
-    },
-    "locations": [
-      {
-        "snapshot_ref": "dogstack:counter:2222222222222222222222222222222222222222",
-        "content_digest": "sha256:3f9f7322fdf567af167fa23121f39d63f89e6112cccf48bb38119d34a5ee0fbf",
-        "file": "src/panel.py",
-        "symbol": "render_panel",
-        "line": 28,
-        "error_code": "CHECKOUT_FAILED"
-      },
-      {
-        "snapshot_ref": "dogstack:inventory:4444444444444444444444444444444444444444",
-        "content_digest": "sha256:c41defa38c9da416d0abb2ab62d6b4da062ceecad18565ee93dcaa4f6cc5327e",
-        "file": "src/reservations.py",
-        "symbol": "reserve_item",
-        "line": 14
-      }
-    ]
+    }
   }
 }

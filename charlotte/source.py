@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import re
 from contextlib import contextmanager
-from dataclasses import dataclass
 from os import environ
 from typing import Protocol
 
@@ -11,29 +9,6 @@ from .domain import Event, Target, stable_id, text_value, utc_text
 
 class SourceResolver(Protocol):
     def resolve(self, target: Target, event: Event, event_ref: str) -> dict: ...
-
-
-@dataclass(frozen=True)
-class Locator:
-    snapshot_ref: str
-    content_digest: str
-    file: str
-    line: int | None = None
-    symbol: str | None = None
-    error_code: str | None = None
-
-    def __post_init__(self):
-        if not text_value(self.snapshot_ref) or not re.fullmatch(r"sha256:[a-f0-9]{64}", self.content_digest):
-            raise ValueError("source locator requires an exact snapshot reference and digest")
-        if (not text_value(self.file, 512) or "\\" in self.file
-                or any(part in ("", ".", "..") for part in self.file.split("/"))):
-            raise ValueError("source locator requires a repo-relative POSIX file")
-        if self.line is not None and (type(self.line) is not int or self.line < 1):
-            raise ValueError("source locator line must be positive")
-        if self.symbol is None and (self.error_code is None or self.line is None):
-            raise ValueError("source locator requires a symbol or an error code with a line")
-        if any(value is not None and not text_value(value) for value in (self.symbol, self.error_code)):
-            raise ValueError("invalid source locator selector")
 
 
 PURPOSE = "incident-analysis"
@@ -49,13 +24,12 @@ def _snapshot_ref(service: str, commit: str) -> str:
 
 
 class DogstackResolver:
-    def __init__(self, connection, reader, config: dict, locators: tuple[Locator, ...], *, repos):
+    def __init__(self, connection, reader, config: dict, *, repos):
         self.connection = connection
         self.reader = reader
         self.environment = config.get("environment")
         self.services = config.get("services", {})
         self.repos = repos
-        self.locators = locators
 
     def resolve(self, target: Target, event: Event, event_ref: str) -> dict:
         from psycopg import Error
@@ -117,7 +91,8 @@ class DogstackResolver:
             status = "pending_snapshot" if next(iter(versions.values())) is None else "resolved"
         record = {**_empty_source(status), "deployments": deployments}
         if status == "resolved":
-            record["locations"] = self._locations(next(iter(versions.values())), event, event_ref)
+            commit, snapshot = next(iter(versions.items()))
+            record["locations"], record["coverage"] = self._locations(snapshots[commit], snapshot, event, event_ref)
         return record
 
     def _deployment_metadata(self, query: dict, snapshots: dict) -> list:
@@ -146,25 +121,78 @@ class DogstackResolver:
             scope.match(*(snapshot for snapshot in snapshots.values() if snapshot is not None))
             return rows
 
-    def _locations(self, version, event: Event, event_ref: str) -> list[dict]:
-        locators = [item for item in self.locators if item.snapshot_ref == version["snapshot_ref"]
-                    and item.content_digest == version["content_digest"]]
-        symbol_matches = [item for item in locators if event.symbol and event.symbol == item.symbol]
-        code_matches = [item for item in locators if event.error_code and event.error_code == item.error_code]
-        result = {}
-        for item in symbol_matches or code_matches:
-            location_id = stable_id("L", event_ref, version["content_digest"], item.file, item.line, item.symbol)
-            result[location_id] = {
-                "id": location_id, "repo": version["repo"], "commit": version["commit"],
-                "snapshot_ref": version["snapshot_ref"], "file": item.file, "line": item.line,
-                "symbol": item.symbol, "matched_by": "symbol" if symbol_matches else "error_code",
-            }
-        return sorted(result.values(), key=lambda location: (location["file"], location["line"] or 0, location["id"]))
+    def _locations(self, ref, version: dict, event: Event, event_ref: str) -> tuple[list[dict], list[dict]]:
+        from dogstack.graph import graph, locate_error
+        from dogstack.read import get
 
+        query = {"service": ref.service, "commit": ref.commit}
+        coverage = set()
+        locations = {}
+
+        def remember(evidence, symbol, matched_by):
+            for item in evidence:
+                file = item["file"]
+                if (not text_value(file, 512) or "\\" in file
+                        or any(part in ("", ".", "..") for part in file.split("/"))):
+                    continue
+                line = item.get("line")
+                if line is None and symbol is None:
+                    continue
+                location_id = stable_id("L", event_ref, ref.content_digest, file, line, symbol)
+                locations[location_id] = {
+                    "id": location_id, "repo": version["repo"], "commit": ref.commit,
+                    "snapshot_ref": version["snapshot_ref"], "file": file, "line": line,
+                    "symbol": symbol, "matched_by": matched_by,
+                }
+
+        def collect_gaps(result):
+            coverage.update((gap.kind, gap.reason) for gap in result.coverage_gaps if gap.snapshot == ref)
+            if result.status == "partial_coverage":
+                coverage.update(("path_stopped", path.stop_reason) for path in result.paths
+                                if path.start.snapshot == ref and path.stop_reason != "leaf")
+
+        if event.symbol:
+            selected = get(self.connection, self.reader, **query, kind="symbol", symbol=event.symbol)
+            if selected.snapshot == ref:
+                for entity in selected.entities:
+                    evidence = list(entity["evidence"])
+                    definitions = graph(
+                        self.connection, self.reader, **query, kind="symbol", entity_id=entity["id"],
+                        relation_kinds=("defined_in",),
+                    )
+                    collect_gaps(definitions)
+                    for node in definitions.nodes:
+                        if node.ref.snapshot == ref and node.ref.kind == "evidence":
+                            evidence.extend(node.evidence)
+                    remember(evidence, event.symbol, "symbol")
+
+        if not locations and event.error_code:
+            result = locate_error(self.connection, self.reader, **query, code=event.error_code)
+            collect_gaps(result)
+            nodes = {node.ref: node for node in result.nodes if node.ref.snapshot == ref}
+            raises = {
+                relation.ordinal: relation for path in result.paths for relation in path.relations
+                if relation.kind == "raises" and relation.snapshot == ref
+                and relation.target.snapshot == ref and relation.source in nodes
+            }
+            for relation in raises.values():
+                node = nodes[relation.source]
+                symbol = node.entity["attributes"].get("symbol") if node.entity else None
+                evidence = relation.evidence or node.evidence
+                if not evidence:
+                    evidence = tuple(item for path in result.paths for edge in path.relations
+                                     if edge.kind == "defined_in" and edge.source == relation.source
+                                     and edge.target in nodes for item in nodes[edge.target].evidence)
+                remember(evidence, symbol, "error_code")
+
+        return (
+            sorted(locations.values(), key=lambda row: (row["file"], row["line"] or 0, row["id"])),
+            [{"kind": kind, "reason": reason} for kind, reason in sorted(coverage)],
+        )
 
 
 @contextmanager
-def open_dogstack(config: dict | None, *, principal: str, repos, locations=()):
+def open_dogstack(config: dict | None, *, principal: str, repos):
     if config is None or not (dsn := environ.get(config["dsn_env"])):
         yield None
         return
@@ -185,4 +213,4 @@ def open_dogstack(config: dict | None, *, principal: str, repos, locations=()):
         project=config["project"], workspace=config["workspace"],
     )
     with connection:
-        yield DogstackResolver(connection, reader, config, tuple(Locator(**row) for row in locations), repos=repos)
+        yield DogstackResolver(connection, reader, config, repos=repos)
