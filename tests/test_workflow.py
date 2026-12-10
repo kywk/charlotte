@@ -15,7 +15,6 @@ from charlotte.logs import MemoryLogSource
 from charlotte.replay import FIXTURES
 from charlotte.report import view_report
 from charlotte.site import Site, load_events
-from charlotte.source import open_dogstack
 from charlotte.store import CaseStore, RevisionConflict
 from charlotte.workflow import investigate
 
@@ -24,9 +23,19 @@ class WorkflowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.config = read_json(FIXTURES / "replay.json")
-        cls.target = Site(cls.config, FIXTURES).target("demo-blue")
+        cls.site = Site(cls.config, FIXTURES)
+        cls.target = cls.site.target("demo-blue")
         cls.grant = Grant("demo-blue", "engineer", frozenset({"demo-case"}), cls.target.source_repos)
         cls.events = load_events(FIXTURES / "events.json")
+
+    def require_dogstack(self):
+        if "CHARLOTTE_BLUE_DOGSTACK_DSN" not in os.environ:
+            self.skipTest("請透過 fixtures.dogstack.seed 提供 Dogstack 合成資料庫")
+
+    def resolver(self, config=None):
+        self.require_dogstack()
+        site = Site(config, FIXTURES) if config is not None else self.site
+        return site.resolver(self.target, self.grant, "synthetic-blue-owner")
 
     def intake(self, when="14:03", target=None, **clues):
         return Intake.create(target or self.target, "demo-case", "E-17", f"2026-01-15T{when}", **clues)
@@ -68,7 +77,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_trace_and_correlation_timeouts_keep_initial_facts(self):
         logs = MemoryLogSource(self.events, faults={"trace": "timeout", "correlation": "timeout"})
-        with open_dogstack(self.config["dogstack"], FIXTURES) as resolver:
+        with self.resolver() as resolver:
             record = investigate(self.target, self.grant, self.intake("14:22"), logs, resolver=resolver)
         report = view_report(record, self.target, self.grant)
         self.assertEqual(self.docs(report), ["C3-orphan"])
@@ -117,12 +126,12 @@ class WorkflowTests(unittest.TestCase):
 
     def test_source_is_exact_when_artifact_conflicts_or_locator_digest_is_stale(self):
         event = next(event for event in self.events if event.event_id == "c4-history")
-        config = copy.deepcopy(self.config["dogstack"])
-        config["locations"][1]["content_digest"] = "sha256:" + "f" * 64
-        with open_dogstack(config, FIXTURES) as resolver:
+        config = copy.deepcopy(self.config)
+        config["dogstack"]["locations"][1]["content_digest"] = "sha256:" + "f" * 64
+        with self.resolver(config) as resolver:
             conflict = resolver.resolve(self.target, replace(event, artifact_id="counter-1"), "event-reference")
             stale_locator = resolver.resolve(self.target, event, "event-reference")
-        with open_dogstack(self.config["dogstack"], FIXTURES) as resolver:
+        with self.resolver() as resolver:
             code_match = resolver.resolve(self.target, replace(event, symbol=None), "event-reference")
         self.assertEqual(conflict["status"], "no_deployment")
         self.assertEqual(stale_locator["status"], "resolved")
@@ -132,23 +141,23 @@ class WorkflowTests(unittest.TestCase):
 
     def test_missing_snapshot_and_repository_denial_leave_no_commit_or_location(self):
         event = next(event for event in self.events if event.event_id == "c4-history")
-        config = copy.deepcopy(self.config["dogstack"])
-        del config["snapshots"]["release/counter-2"]
-        with open_dogstack(config, FIXTURES) as resolver:
-            pending = resolver.resolve(self.target, event, "event-reference")
-        with open_dogstack(self.config["dogstack"], FIXTURES) as resolver:
+        with self.resolver() as resolver:
+            pending = resolver.resolve(self.target, replace(
+                event, timestamp=event.timestamp.replace(hour=8),
+                artifact_id="counter-pending", instance_id="blue-pending",
+            ), "event-reference")
             unauthorized = resolver.resolve(replace(self.target, source_repos=frozenset()), event, "event-reference")
-        self.assertEqual(unauthorized, pending)
+            absent = resolver.resolve(self.target, replace(event, artifact_id="missing"), "event-reference")
+        self.assertEqual(unauthorized, absent)
         self.assertEqual(pending["status"], "pending_snapshot")
         self.assertIsNone(pending["deployments"][0]["snapshot"])
         self.assertEqual(pending["locations"], [])
 
     def test_cli_refines_saves_and_rechecks_permissions_for_previous_revisions(self):
+        self.require_dogstack()
         config = copy.deepcopy(self.config)
         for target in config["targets"].values():
             target["synthetic_events"] = str(FIXTURES / target["synthetic_events"])
-        snapshots = config["dogstack"]["snapshots"]
-        config["dogstack"]["snapshots"] = {ref: str(FIXTURES / path) for ref, path in snapshots.items()}
         access = {"role": "support", "cases": ["demo-case"]}
         config["readers"] = {pwd.getpwuid(os.getuid()).pw_name: {"demo-blue": access}}
         config["case_db"] = "cases/private.sqlite3"

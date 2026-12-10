@@ -6,7 +6,6 @@ from .domain import Grant, Intake, IntakeError, read_json, stable_id
 from .logs import MemoryLogSource
 from .report import view_report
 from .site import Site, load_events
-from .source import open_dogstack
 from .workflow import investigate
 
 
@@ -47,21 +46,21 @@ def replay(scenario: str, *, view: str = "engineer") -> list[dict]:
     site = Site(config, FIXTURES)
     events = load_events(FIXTURES / "events.json")
     results = []
-    with open_dogstack(config["dogstack"], FIXTURES) as resolver:
-        if resolver is None:
-            raise IntakeError("dogstack_required", "重播需將 Dogstack checkout 加入 PYTHONPATH")
-        for row in config["replays"]:
-            case_id = row["scenario"]
-            if scenario != "all" and case_id != scenario:
-                continue
-            target = site.target(row["target"])
-            grant = Grant(target.scope.target, view, frozenset({case_id}), target.source_repos)
-            intake = Intake.create(target, case_id, **row["intake"])
-            model = _ReplayModel(row["model"]) if "model" in row else None
+    for row in config["replays"]:
+        case_id = row["scenario"]
+        if scenario != "all" and case_id != scenario:
+            continue
+        target = site.target(row["target"])
+        grant = Grant(target.scope.target, view, frozenset({case_id}), target.source_repos)
+        intake = Intake.create(target, case_id, **row["intake"])
+        model = _ReplayModel(row["model"]) if "model" in row else None
+        with site.resolver(target, grant, "synthetic-replay") as resolver:
+            if resolver is None:
+                raise IntakeError("dogstack_required", "重播需連線至 PostgreSQL 的 Dogstack 合成資料集")
             record = investigate(target, grant, intake, MemoryLogSource(events, faults=row.get("faults")),
                                  resolver=resolver, model=model)
-            result = {"scenario": case_id, "variant": row["variant"], "report": view_report(record, target, grant)}
-            if view == "engineer" and model is not None:
-                result["model_input"] = model.packets
-            results.append(result)
+        result = {"scenario": case_id, "variant": row["variant"], "report": view_report(record, target, grant)}
+        if view == "engineer" and model is not None:
+            result["model_input"] = model.packets
+        results.append(result)
     return results

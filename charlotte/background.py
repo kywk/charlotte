@@ -240,7 +240,7 @@ def _apply_result(store, current_access, case_id: str, revision: int, state: dic
         site, target, grant = access
         new = [(queries.event_ref(event), event) for event in result.events if queries.event_ref(event) not in rows]
         if new:
-            with site.resolver(target, grant) as resolver:
+            with site.resolver(target, grant, state["owner"]) as resolver:
                 for ref, event in new:
                     rows[ref] = event_record(event, ref, query.kind, target, resolver, record["timings"])
         elif query.kind == "correlation" and result.status == "complete":

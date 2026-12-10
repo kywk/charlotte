@@ -90,7 +90,7 @@ def _case_command(args) -> dict:
             durable = None
             if target.scope.tenant_id is not None:
                 durable = DurableLookups(store, target, args.case_id, revision, "rules-" + uuid4().hex)
-            with site.resolver(target, grant) as resolver:
+            with site.resolver(target, grant, principal) as resolver:
                 record = investigate(target, grant, intake, site.logs(target), resolver=resolver,
                                      model=None if args.no_model else site.model(target), select=args.select,
                                      durable=durable)

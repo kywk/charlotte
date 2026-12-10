@@ -125,6 +125,8 @@ class _Corgi:
 
 class BackgroundTests(unittest.TestCase):
     def setUp(self):
+        if not {"CHARLOTTE_BLUE_DOGSTACK_DSN", "CHARLOTTE_GREEN_DOGSTACK_DSN"} <= os.environ.keys():
+            self.skipTest("請透過 fixtures.dogstack.seed 提供 Dogstack 合成資料庫")
         self.context = ExitStack()
         self.addCleanup(self.context.close)
         test_root = FIXTURES.parent / ".local"
@@ -136,8 +138,6 @@ class BackgroundTests(unittest.TestCase):
         self.config["case_db"] = self.db.name
         for target in self.config["targets"].values():
             target["synthetic_events"] = str(FIXTURES / target["synthetic_events"])
-        snapshots = self.config["dogstack"]["snapshots"]
-        self.config["dogstack"]["snapshots"] = {key: str(FIXTURES / path) for key, path in snapshots.items()}
         self.clock = datetime(2026, 1, 15, 8, tzinfo=timezone.utc).timestamp()
         self.gateway = _Corgi(self)
         self.context.enter_context(patch.dict(os.environ, KEYS))
@@ -337,7 +337,7 @@ class BackgroundTests(unittest.TestCase):
             row, = report["timeline"]
             self.assertEqual(row["log"]["document_id"], f"C6-{tenant}-document")
             location, = row["source"]["locations"]
-            self.assertEqual((location["snapshot_ref"], location["commit"]), ("release/counter-2", "2" * 40))
+            self.assertEqual((location["snapshot_ref"], location["commit"]), ("dogstack:counter:" + "2" * 40, "2" * 40))
         self.assertNotIn("background", green)
         self.gateway.offline = True
         fallback = self.call("advance")
@@ -382,10 +382,10 @@ class BackgroundTests(unittest.TestCase):
         self.assertNotIn("background", fixed)
         self.assertEqual(fixed["timeline"], blue["timeline"])
         self.assertEqual(len(self.gateway.calls), calls)
-        self.config["dogstack"]["deployments"][1]["snapshot_ref"] = "release/counter-1"
+        self.config["gateway"]["source_datasets"][0]["tenant_ids"] = ["blue"]
         green = self.call("investigate", principal=GREEN, target="demo-green")
-        self.assertEqual(green["timeline"][0]["source"]["status"], "pending_snapshot")
-        self.assertNotIn("release/counter-1", json.dumps(green))
+        self.assertEqual(green["timeline"][0]["source"]["status"], "no_deployment")
+        self.assertNotIn("2" * 40, json.dumps(green))
 
     def test_c9_cancellation_and_failed_execution_keep_fixed_reports(self):
         first = self.intake()

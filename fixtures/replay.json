@@ -49,113 +49,60 @@
     }
   },
   "dogstack": {
-    "snapshots": {
-      "release/counter-1": "snapshots/counter-1.json",
-      "release/counter-2": "snapshots/counter-2.json",
-      "release/counter-3": "snapshots/counter-3.json",
-      "release/inventory-1": "snapshots/inventory-1.json",
-      "release/green-counter-1": "snapshots/green-counter-1.json"
-    },
-    "deployments": [
-      {
-        "target": "demo-blue",
-        "environment": "sandbox",
-        "service": "counter",
-        "release_id": "counter-first",
-        "artifact_id": "counter-1",
-        "instance_id": "blue-primary",
-        "snapshot_ref": "release/counter-1",
-        "effective_from": "2026-01-15T00:00:00Z",
-        "effective_until": "2026-01-15T05:45:00Z"
+    "targets": {
+      "demo-blue": {
+        "consumer": "charlotte-blue",
+        "project": "charlotte-blue",
+        "workspace": "blue-sandbox",
+        "dsn_env": "CHARLOTTE_BLUE_DOGSTACK_DSN",
+        "environment": "replay-demo-blue-sandbox"
       },
-      {
-        "target": "demo-blue",
-        "environment": "sandbox",
-        "service": "counter",
-        "release_id": "counter-second",
-        "artifact_id": "counter-2",
-        "instance_id": "blue-primary",
-        "snapshot_ref": "release/counter-2",
-        "effective_from": "2026-01-15T05:45:00Z",
-        "effective_until": "2026-01-15T06:37:00Z"
-      },
-      {
-        "target": "demo-blue",
-        "environment": "sandbox",
-        "service": "counter",
-        "release_id": "counter-rollback",
-        "artifact_id": "counter-1",
-        "instance_id": "blue-primary",
-        "snapshot_ref": "release/counter-1",
-        "effective_from": "2026-01-15T06:37:00Z"
-      },
-      {
-        "target": "demo-blue",
-        "environment": "sandbox",
-        "service": "counter",
-        "release_id": "counter-canary",
-        "artifact_id": "counter-3",
-        "instance_id": "blue-canary",
-        "snapshot_ref": "release/counter-3",
-        "effective_from": "2026-01-15T06:39:00Z",
-        "effective_until": "2026-01-15T06:50:00Z"
-      },
-      {
-        "target": "demo-blue",
-        "environment": "sandbox",
-        "service": "inventory",
-        "release_id": "inventory-first",
-        "artifact_id": "inventory-1",
-        "instance_id": "inventory-primary",
-        "snapshot_ref": "release/inventory-1",
-        "effective_from": "2026-01-15T00:00:00Z"
-      },
-      {
-        "target": "demo-green",
-        "environment": "sandbox",
-        "service": "counter",
-        "release_id": "green-first",
-        "artifact_id": "green-counter-1",
-        "instance_id": "green-primary",
-        "snapshot_ref": "release/green-counter-1",
-        "effective_from": "2026-01-15T00:00:00Z"
+      "demo-green": {
+        "consumer": "charlotte-green",
+        "project": "charlotte-green",
+        "workspace": "green-sandbox",
+        "dsn_env": "CHARLOTTE_GREEN_DOGSTACK_DSN",
+        "environment": "replay-demo-green-sandbox",
+        "services": {
+          "counter": "green-counter"
+        }
       }
-    ],
+    },
     "locations": [
       {
-        "snapshot_ref": "release/counter-1",
-        "content_digest": "sha256:daacb019b5220527c68f256da14055a69408ab4a931d0d7165bdf59c2dad0d68",
+        "snapshot_ref": "dogstack:counter:1111111111111111111111111111111111111111",
+        "content_digest": "sha256:39dff65ea54b332e4a3b97c3d5a22e4b1ae45e73ecf7a20d631dc975b4ebff60",
         "file": "src/panel.py",
         "symbol": "render_panel",
         "line": 16,
         "error_code": "CHECKOUT_FAILED"
       },
       {
-        "snapshot_ref": "release/counter-2",
-        "content_digest": "sha256:5d6a1d330a9a52f727816016472719f31c03ad8934ad74365daf58bdf4b5e915",
+        "snapshot_ref": "dogstack:counter:2222222222222222222222222222222222222222",
+        "content_digest": "sha256:3f9f7322fdf567af167fa23121f39d63f89e6112cccf48bb38119d34a5ee0fbf",
         "file": "src/panel.py",
         "symbol": "render_panel",
         "line": 28,
         "error_code": "CHECKOUT_FAILED"
       },
       {
-        "snapshot_ref": "release/counter-3",
-        "content_digest": "sha256:a741a4ba858831f3b1869bd1534f103bf6ed5c388385bd52d81ade2fc2928714",
+        "snapshot_ref": "dogstack:counter:3333333333333333333333333333333333333333",
+        "content_digest": "sha256:138bce0597979417a6fe56e78b702a646f3170180352ea8f306c596e6e1c873d",
         "file": "src/panel.py",
         "symbol": "render_panel",
         "line": 31,
         "error_code": "CHECKOUT_FAILED"
       },
       {
-        "snapshot_ref": "release/inventory-1",
-        "content_digest": "sha256:11a1e6c2c64bd0401f612b5b15614ad9a9e72982360611ad2660ab2a42bad878",
+        "snapshot_ref": "dogstack:inventory:4444444444444444444444444444444444444444",
+        "content_digest": "sha256:c41defa38c9da416d0abb2ab62d6b4da062ceecad18565ee93dcaa4f6cc5327e",
         "file": "src/reservations.py",
         "symbol": "reserve_item",
         "line": 14
       },
       {
-        "snapshot_ref": "release/green-counter-1",
-        "content_digest": "sha256:ae6d49bb16f4390b1d636617756fd6182b925df5d1151718b52c27496f3c7b7b",
+        "snapshot_ref": "dogstack:green-counter:5555555555555555555555555555555555555555",
+        "content_digest": "sha256:ef92334153dca8f2678ac32a596366bdde850b2a8bda53aab673ec6c3aa02db2",
         "file": "src/green_panel.py",
         "symbol": "render_panel",
         "line": 9,

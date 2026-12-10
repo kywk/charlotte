@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 
 from charlotte.replay import replay
@@ -8,6 +9,8 @@ from charlotte.report import evidence_ids
 class ReplayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not {"CHARLOTTE_BLUE_DOGSTACK_DSN", "CHARLOTTE_GREEN_DOGSTACK_DSN"} <= os.environ.keys():
+            raise unittest.SkipTest("請透過 fixtures.dogstack.seed 提供 Dogstack 合成資料庫")
         cls.runs = {item["variant"]: item for item in replay("all")}
 
     def report(self, variant):
@@ -58,13 +61,21 @@ class ReplayTests(unittest.TestCase):
 
     def test_c4_preserves_rollback_history_and_canary_ambiguity(self):
         historical, = self.report("rollback")["timeline"]
+        self.assertEqual(historical["source"]["status"], "resolved")
         self.assertEqual(historical["source"]["locations"][0]["commit"], "2" * 40)
+        historical_deployment, = historical["source"]["deployments"]
+        self.assertEqual(
+            {key: historical_deployment[key] for key in ("artifact", "instance", "from", "until")},
+            {"artifact": "counter-2", "instance": "blue-primary",
+             "from": "2026-01-15T05:45:00Z", "until": "2026-01-15T06:37:00Z"},
+        )
         overlap, = self.report("parallel")["timeline"]
         self.assertEqual(overlap["source"]["status"], "ambiguous")
         self.assertEqual({version["snapshot"]["commit"] for version in overlap["source"]["deployments"]},
                          {"1" * 40, "3" * 40})
         self.assertEqual(overlap["source"]["locations"], [])
         exact, = self.report("version_hint")["timeline"]
+        self.assertEqual(exact["source"]["status"], "resolved")
         self.assertEqual(exact["source"]["locations"][0]["commit"], "3" * 40)
 
     def test_c5_offline_model_keeps_evidence_and_rejects_cross_case_tool_use(self):

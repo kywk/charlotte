@@ -155,12 +155,18 @@ class Site:
         key_env = self.project_keys[binding["tenant_id"]]
         return GatewayClient(binding["origin"], os.environ.get(key_env))
 
-    def resolver(self, target: Target, grant: Grant):
-        if target.source_versions is None:
-            return open_dogstack(self.config.get("dogstack"), self.base)
-        repos = target.source_repos & grant.source_repos if grant.role == "engineer" else frozenset()
-        refs = {ref for service, repo, ref, _ in target.source_versions if (service, repo) in repos}
-        return open_dogstack(self.config.get("dogstack"), self.base, snapshot_refs=refs, repos=repos)
+    def resolver(self, target: Target, grant: Grant, principal: str):
+        dogstack = self.config.get("dogstack", {})
+        config = dogstack.get("targets", {}).get(target.scope.target)
+        binding = self.bindings.get(target.scope.target)
+        if config is not None and binding is not None and (
+            config["project"], config["workspace"]
+        ) != (binding["project_id"], binding["workspace_id"]):
+            raise ValueError("Dogstack requires the same Corgi Project and Workspace as the target")
+        repos = target.source_repos
+        if binding is not None:
+            repos = repos & grant.source_repos if grant.role == "engineer" else frozenset()
+        return open_dogstack(config, principal=principal, repos=repos, locations=dogstack.get("locations", ()))
 
     def logs(self, target: Target):
         config = self.config["targets"][target.scope.target]
