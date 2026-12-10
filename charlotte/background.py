@@ -82,8 +82,7 @@ def _selectors(record: dict, target: Target, seed: Search) -> dict:
     ))
 
 
-def _round(record: dict, target: Target, grant: Grant, binding: dict, deadline: float) -> dict:
-    visible = project_timeline(record["timeline"], target, grant)
+def _round(record: dict, target: Target, visible: list[dict], binding: dict, deadline: float) -> dict:
     lookups = lookup_options(_selectors(record, target, _seed(record, target)))
     at = parse_timestamp(record["intake"]["at"])
     gaps = set(record["gaps"]) | source_gaps(visible)
@@ -112,8 +111,9 @@ def _round(record: dict, target: Target, grant: Grant, binding: dict, deadline: 
 
 
 def prepare_background(record: dict, target: Target, grant: Grant, binding: dict, owner: str, deadline: float) -> dict:
+    visible = project_timeline(record["timeline"], target, grant)
     return {"owner": owner, "binding": binding, "selected": record["selected"], "record": None,
-            "rounds": [_round(record, target, grant, binding, deadline)]}
+            "rounds": [_round(record, target, visible, binding, deadline)]}
 
 
 def _result_ref(input_data: dict, identity: dict, version: int) -> str:
@@ -181,7 +181,7 @@ def _apply_result(store, current_access, case_id: str, revision: int, state: dic
     packet = input_data["evidence"]
     sent = {event["id"] for event in packet["events"]}
     sent |= {loc["id"] for event in packet["events"] for loc in event["locations"]}
-    visible = project_timeline(record["timeline"], target, grant)
+    visible = site.project_timeline(record["timeline"], target, grant, state["owner"])
     evidence = sent & evidence_ids(visible)
     source_current = set(round_["source_basis"]) <= source_basis(visible)
     hypotheses = []
@@ -249,14 +249,14 @@ def _apply_result(store, current_access, case_id: str, revision: int, state: dic
     access = current_access()
     if access is None:
         return False
-    _, target, grant = access
+    site, target, grant = access
     record["timeline"] = sorted(rows.values(), key=lambda row: (row["timestamp"], row["id"]))
     record["queries"] += queries.records
     gaps.discard("trace_incomplete")
     if _missing_parents(record["timeline"], dict.__getitem__):
         gaps.add("trace_incomplete")
     record["gaps"] = sorted(gaps)
-    visible = project_timeline(record["timeline"], target, grant)
+    visible = site.project_timeline(record["timeline"], target, grant, state["owner"])
     versions = source_basis(visible)
     evidence = evidence_ids(visible)
     for item in hypotheses:
@@ -272,7 +272,7 @@ def _apply_result(store, current_access, case_id: str, revision: int, state: dic
         durable = DurableLookups(store, target, case_id, revision, input_data["operation_id"])
         durable.start()
         if durable.deadline > time():
-            state["rounds"].append(_round(record, target, grant, state["binding"], durable.deadline))
+            state["rounds"].append(_round(record, target, visible, state["binding"], durable.deadline))
     return True
 
 
@@ -315,7 +315,7 @@ def advance_background(store: CaseStore, get_site, principal: str, target_name: 
     durable.start()
     deadline = min(durable.deadline, parse_timestamp(round_["body"]["input"]["deadline"]).timestamp())
     if "task_id" not in round_:
-        if not set(round_["source_basis"]) <= source_basis(project_timeline(record["timeline"], target, grant)):
+        if not set(round_["source_basis"]) <= source_basis(site.project_timeline(record["timeline"], target, grant, principal)):
             round_["status"] = "access_changed"
         elif round_["submissions"] == 0 and time() >= deadline:
             round_["status"] = "deadline"
@@ -327,7 +327,7 @@ def advance_background(store: CaseStore, get_site, principal: str, target_name: 
             if access is None:
                 return
             site, target, grant = access
-            if not set(round_["source_basis"]) <= source_basis(project_timeline(record["timeline"], target, grant)):
+            if not set(round_["source_basis"]) <= source_basis(site.project_timeline(record["timeline"], target, grant, principal)):
                 round_["status"] = "access_changed"
             else:
                 try:
@@ -356,12 +356,14 @@ def advance_background(store: CaseStore, get_site, principal: str, target_name: 
         store.save_background(target_name, case_id, revision, version, state)
 
 
-def view_case(store: CaseStore, site, target: Target, grant: Grant, revision: int, base: dict) -> dict:
+def view_case(store: CaseStore, site, target: Target, grant: Grant, revision: int, base: dict,
+              *, principal: str) -> dict:
     target.require_record(base, grant)
     name, case_id = target.scope.target, base["intake"]["case_id"]
     pending = store.background(name, case_id, revision)
     if pending is None:
-        view = view_report(base, target, grant)
+        timeline = site.project_timeline(base["timeline"], target, grant, principal)
+        view = view_report(base, target, grant, timeline=timeline)
         if "timings" in base and grant.role == "engineer":
             view["timings"] = base["timings"]
         return {**view, "revision": revision}
@@ -370,7 +372,7 @@ def view_case(store: CaseStore, site, target: Target, grant: Grant, revision: in
     owner = None
     try:
         owner = site.grant(state["owner"], name, case_id)
-        versions = source_basis(project_timeline(record["timeline"], target, owner))
+        versions = source_basis(site.project_timeline(record["timeline"], target, owner, state["owner"]))
     except PermissionError:
         versions = set()
     record = {**record, "hypotheses": [item for item in record["hypotheses"]
@@ -387,7 +389,8 @@ def view_case(store: CaseStore, site, target: Target, grant: Grant, revision: in
         status = "disabled"
     elif "error" in last and status not in _TERMINAL:
         status = "unavailable"
-    view = view_report(record, target, grant)
+    timeline = site.project_timeline(record["timeline"], target, grant, principal)
+    view = view_report(record, target, grant, timeline=timeline)
     if grant.role == "engineer":
         rounds = []
         for number, item in enumerate(state["rounds"], 1):

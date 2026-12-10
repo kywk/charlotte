@@ -82,7 +82,7 @@ def _case_command(args) -> dict:
                 if current is None:
                     raise IntakeError("case_not_found", "查無指定案件修訂")
                 revision, record = current
-                return view_case(store, site, target, grant, revision, record)
+                return view_case(store, site, target, grant, revision, record, principal=principal)
             revision, old = current if current is not None else (None, None)
             if old is not None:
                 target.require_record(old, grant)
@@ -99,7 +99,7 @@ def _case_command(args) -> dict:
                 background = prepare_background(record, target, grant, site.bindings[args.target], principal,
                                                 durable.deadline)
             revision = store.append(record, previous=revision, background=background)
-            return view_case(store, site, target, grant, revision, record)
+            return view_case(store, site, target, grant, revision, record, principal=principal)
     except FileNotFoundError as error:
         raise IntakeError("case_not_found", "找不到案件資料庫") from error
 

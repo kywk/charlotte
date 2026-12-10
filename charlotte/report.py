@@ -60,7 +60,8 @@ def project_timeline(timeline: list[dict], target: Target, grant: Grant) -> list
 
 
 def source_basis(timeline: list[dict]) -> set[str]:
-    return {
+    locations = {item["id"] for row in timeline for item in row["source"].get("locations", ())}
+    return locations | {
         stable_id("V", row["id"], deployment["snapshot"])
         for row in timeline for deployment in row["source"].get("deployments", ())
         if deployment["snapshot"] is not None
@@ -79,7 +80,7 @@ def _progress(record: dict, gaps: set[str]) -> tuple[str, str]:
     return "search_incomplete", "搜尋資料不完整，請保留報案並重試。"
 
 
-def view_report(record: dict, target: Target, grant: Grant) -> dict:
+def view_report(record: dict, target: Target, grant: Grant, *, timeline: list[dict] | None = None) -> dict:
     """Project saved facts using the reader's current access to the case and source repos."""
     intake = record["intake"]
     target.require_record(record, grant)
@@ -100,7 +101,8 @@ def view_report(record: dict, target: Target, grant: Grant) -> dict:
         } for item in record["candidates"]]
         return view
 
-    timeline = project_timeline(record["timeline"], target, grant)
+    if timeline is None:
+        timeline = project_timeline(record["timeline"], target, grant)
     visible = evidence_ids(timeline)
     versions = source_basis(timeline)
     omitted_source = any(current["source"] != previous["source"] for current, previous in zip(timeline, record["timeline"]))

@@ -1,3 +1,4 @@
+import copy
 import io
 import json
 import os
@@ -6,7 +7,7 @@ import tempfile
 import unittest
 from contextlib import ExitStack
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -386,6 +387,73 @@ class BackgroundTests(unittest.TestCase):
         green = self.call("investigate", principal=GREEN, target="demo-green")
         self.assertEqual(green["timeline"][0]["source"]["status"], "no_deployment")
         self.assertNotIn("2" * 40, json.dumps(green))
+
+    def test_c9_tool_grant_binds_identity_and_rejects_expiry(self):
+        from psycopg import connect
+
+        site = Site(self.config, self.config_path.parent)
+        target = site.target("demo-blue")
+        event = next(event for event in load_events(FIXTURES / "events.json") if event.event_id == "c1-display")
+        task = "task:synthetic-grant"
+        now = datetime.now(timezone.utc)
+        claims = {"user_id": BLUE, "project": "charlotte-blue", "workspace": "blue-sandbox",
+                  "task": task, "expires_at": utc_text(now + timedelta(minutes=5)), "purpose": "ignored"}
+        with site.tool_resolver("demo-blue", CASE_ID, claims, task_id=task) as resolver:
+            source = resolver.resolve(target, event, "synthetic-event")
+            self.assertEqual(source["status"], "resolved")
+            self.assertEqual(resolver.reader.purpose, "incident-analysis")
+        for change in (
+            {"expires_at": utc_text(now - timedelta(seconds=1))},
+            {"expires_at": now.replace(tzinfo=None).isoformat()},
+            {"task": "task:other"},
+            {"user_id": GREEN},
+            {"project": "charlotte-green"},
+        ):
+            with self.subTest(change=change), self.assertRaises(PermissionError):
+                site.tool_resolver("demo-blue", CASE_ID, claims | change, task_id=task)
+        with self.assertRaises(PermissionError):
+            site.tool_resolver("demo-green", CASE_ID, claims, task_id=task)
+
+        # The database independently binds the declared consumer to its own login role.
+        foreign_config = copy.deepcopy(self.config)
+        foreign_config["dogstack"]["targets"]["demo-blue"]["dsn_env"] = "CHARLOTTE_GREEN_DOGSTACK_DSN"
+        swapped = Site(foreign_config, self.config_path.parent)
+        with swapped.tool_resolver("demo-blue", CASE_ID, claims, task_id=task) as resolver:
+            denied = resolver.resolve(target, event, "synthetic-event")
+        with site.resolver(target, site.grant(BLUE, "demo-blue", CASE_ID), BLUE) as resolver:
+            absent = resolver.resolve(target, replace(event, artifact_id="missing"), "synthetic-event")
+        self.assertEqual(denied, absent)
+        with connect(os.environ["CHARLOTTE_TEST_DB_ADMIN_DSN"]) as admin:
+            self.assertEqual(admin.execute(
+                "SELECT DISTINCT user_id, purpose FROM access_audit WHERE task_id = %s", (task,),
+            ).fetchall(), [(BLUE, "incident-analysis")])
+
+    def test_c9_dataset_revocation_hides_already_saved_evidence(self):
+        from psycopg import connect
+
+        first = self.intake()
+        self.assertTrue(first["timeline"][0]["source"]["locations"])
+        site = Site(self.config, self.config_path.parent)
+        target = site.target("demo-blue")
+        grant = site.grant(BLUE, "demo-blue", CASE_ID)
+        event = next(event for event in load_events(FIXTURES / "events.json") if event.event_id == "c1-timeout")
+        with connect(os.environ["CHARLOTTE_TEST_DB_ADMIN_DSN"], autocommit=True) as admin:
+            binding = ("checkout-blue", "charlotte-blue", "incident-analysis")
+            admin.execute("DELETE FROM dataset_reader WHERE (dataset_id, consumer_id, purpose) = (%s, %s, %s)", binding)
+            try:
+                with site.resolver(target, grant, BLUE) as resolver:
+                    denied = resolver.resolve(target, event, "synthetic-event")
+                    absent = resolver.resolve(target, replace(event, artifact_id="missing"), "synthetic-event")
+                self.assertEqual(denied, absent)
+                self.assertEqual(denied["status"], "no_deployment")
+                report = self.call("report")
+                self.assertEqual(report["timeline"][0]["source"], denied)
+                self.assertEqual(report["timeline"][-1]["source"], first["timeline"][-1]["source"])
+                self.assertEqual(self.call("advance")["background"]["status"], "access_changed")
+                self.assertEqual(self.gateway.calls, [])
+            finally:
+                admin.execute("INSERT INTO dataset_reader (dataset_id, consumer_id, purpose) VALUES (%s, %s, %s)",
+                              binding)
 
     def test_c9_cancellation_and_failed_execution_keep_fixed_reports(self):
         first = self.intake()

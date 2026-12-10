@@ -9,7 +9,8 @@ from pathlib import Path
 from .domain import Event, Grant, Scope, Target, identifier, parse_timestamp, read_json, text_value
 from .gateway import GatewayClient, gateway_id, gateway_origin
 from .logs import ElkLogSource, ElkTransport, MemoryLogSource
-from .source import open_dogstack
+from .report import project_timeline
+from .source import open_dogstack, verified_tool_grant
 
 
 def _pairs(values) -> frozenset[tuple[str, str]]:
@@ -155,18 +156,43 @@ class Site:
         key_env = self.project_keys[binding["tenant_id"]]
         return GatewayClient(binding["origin"], os.environ.get(key_env))
 
-    def resolver(self, target: Target, grant: Grant, principal: str):
-        dogstack = self.config.get("dogstack", {})
-        config = dogstack.get("targets", {}).get(target.scope.target)
+    def _resolver(self, target: Target, grant: Grant, principal: str, *, tool_grant=None, report=False):
+        config = self.config.get("dogstack", {}).get("targets", {}).get(target.scope.target)
         binding = self.bindings.get(target.scope.target)
         if config is not None and binding is not None and (
             config["project"], config["workspace"]
         ) != (binding["project_id"], binding["workspace_id"]):
             raise ValueError("Dogstack requires the same Corgi Project and Workspace as the target")
         repos = target.source_repos
-        if binding is not None:
+        if binding is not None or report:
             repos = repos & grant.source_repos if grant.role == "engineer" else frozenset()
-        return open_dogstack(config, principal=principal, repos=repos)
+        return open_dogstack(config, principal=principal, repos=repos, tool_grant=tool_grant)
+
+    def resolver(self, target: Target, grant: Grant, principal: str):
+        return self._resolver(target, grant, principal)
+
+    def tool_resolver(self, target_name: str, case_id: str, metadata: dict, *, task_id: str):
+        binding = self.bindings.get(target_name)
+        if binding is None:
+            raise PermissionError("Corgi 工具授權無效")
+        identity = verified_tool_grant(metadata, binding, task_id)
+        principal = identity["user_id"]
+        grant = self.grant(principal, target_name, case_id)
+        return self._resolver(self.target(target_name), grant, principal, tool_grant=identity)
+
+    def project_timeline(self, timeline: list[dict], target: Target, grant: Grant, principal: str) -> list[dict]:
+        visible = project_timeline(timeline, target, grant)
+        if not any(row["source"]["status"] in ("resolved", "ambiguous", "pending_snapshot") for row in visible):
+            return visible
+        with self._resolver(target, grant, principal, report=True) as resolver:
+            for row in visible:
+                source = row["source"]
+                if source["status"] in ("resolved", "ambiguous", "pending_snapshot"):
+                    row["source"] = (
+                        resolver.revalidate(row, source, environment=target.scope.environment)
+                        if resolver is not None else {"status": "unavailable"}
+                    )
+        return visible
 
     def logs(self, target: Target):
         config = self.config["targets"][target.scope.target]
