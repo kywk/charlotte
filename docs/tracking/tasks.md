@@ -15,7 +15,7 @@ CH-02 與 CH-03 可平行執行。部署端案件與真實索引設定保存在�
 
 | 任務 | 實作與驗證位置 |
 |---|---|
-| CH-01 | [固定事件](../../fixtures/events.json)、[部署與定位資料](../../fixtures/replay.json)和[預期輸出](../guides/incident-workflow.md#離線重播與驗收)涵蓋 C1 至 C6。 |
+| CH-01 | [固定事件](../../fixtures/events.json)、[Dogstack 合成資料集](../../fixtures/dogstack)和[預期輸出](../guides/incident-workflow.md#離線重播與驗收)涵蓋 C1 至 C6。 |
 | CH-02 | [日誌來源](../../charlotte/logs.py)與 [ELK 測試](../../tests/test_elk.py)驗證唯讀請求、範圍、截斷、空結果與逾時。 |
 | CH-03 | [Dogstack 解析器](../../charlotte/source.py)與 C4 驗證精確版本、回滾、並存、缺少快照及定位摘要。 |
 | CH-04 | [調查流程](../../charlotte/workflow.py)、[CLI](../../charlotte/__main__.py)與[修訂保存](../../charlotte/store.py)經實際 CLI 受理、篩選和重試驗證。 |
@@ -55,3 +55,5 @@ CH-02 與 CH-03 可平行執行。部署端案件與真實索引設定保存在�
 | CH-14 整合驗收 | QA Agent | CH-11～CH-13 | 新增以本機 PostgreSQL＋合成資料集執行的整合測試，重播 C1–C9。驗收：既有測試全綠＋新整合測試通過，devlog 記錄命令與結果。 |
 
 CH-11 與 CH-12 可平行執行。
+
+本機 PostgreSQL 重播結果及 C4 欄位差異見 [P3 驗收紀錄](devlog/2026-12-11-dogstack-p3.md)。

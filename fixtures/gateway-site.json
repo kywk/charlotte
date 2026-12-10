@@ -2,54 +2,25 @@
   "case_db": "../local/gateway-demo.sqlite3",
   "gateway": {
     "origin": "https://corgi.example.test",
-    "pilot": {
-      "tenant_id": "blue",
-      "workspace_id": "blue-sandbox"
-    },
+    "pilot": {"tenant_id": "blue", "workspace_id": "blue-sandbox"},
     "tenants": {
-      "blue": {
-        "project_id": "charlotte-blue",
-        "project_key_env": "CHARLOTTE_BLUE_PROJECT_KEY"
-      },
-      "green": {
-        "project_id": "charlotte-green",
-        "project_key_env": "CHARLOTTE_GREEN_PROJECT_KEY"
-      }
+      "blue": {"project_id": "charlotte-blue", "project_key_env": "CHARLOTTE_BLUE_PROJECT_KEY"},
+      "green": {"project_id": "charlotte-green", "project_key_env": "CHARLOTTE_GREEN_PROJECT_KEY"}
     },
     "source_datasets": [
       {
         "owner": "synthetic-release-team",
-        "tenant_ids": [
-          "blue",
-          "green"
-        ],
+        "tenant_ids": ["blue", "green"],
         "snapshots": [
-          {
-            "service": "counter",
-            "repo": "synthetic/blue-counter",
-            "snapshot_ref": "dogstack:counter:2222222222222222222222222222222222222222",
-            "content_digest": "sha256:3f9f7322fdf567af167fa23121f39d63f89e6112cccf48bb38119d34a5ee0fbf"
-          }
+          {"service": "counter", "repo": "synthetic/blue-counter", "snapshot_ref": "dogstack:counter:2222222222222222222222222222222222222222", "content_digest": "sha256:3f9f7322fdf567af167fa23121f39d63f89e6112cccf48bb38119d34a5ee0fbf"}
         ]
       },
       {
         "owner": "synthetic-blue-owners",
-        "tenant_ids": [
-          "blue"
-        ],
+        "tenant_ids": ["blue"],
         "snapshots": [
-          {
-            "service": "counter",
-            "repo": "synthetic/blue-counter",
-            "snapshot_ref": "dogstack:counter:1111111111111111111111111111111111111111",
-            "content_digest": "sha256:39dff65ea54b332e4a3b97c3d5a22e4b1ae45e73ecf7a20d631dc975b4ebff60"
-          },
-          {
-            "service": "inventory",
-            "repo": "synthetic/blue-inventory",
-            "snapshot_ref": "dogstack:inventory:4444444444444444444444444444444444444444",
-            "content_digest": "sha256:c41defa38c9da416d0abb2ab62d6b4da062ceecad18565ee93dcaa4f6cc5327e"
-          }
+          {"service": "counter", "repo": "synthetic/blue-counter", "snapshot_ref": "dogstack:counter:1111111111111111111111111111111111111111", "content_digest": "sha256:39dff65ea54b332e4a3b97c3d5a22e4b1ae45e73ecf7a20d631dc975b4ebff60"},
+          {"service": "inventory", "repo": "synthetic/blue-inventory", "snapshot_ref": "dogstack:inventory:4444444444444444444444444444444444444444", "content_digest": "sha256:c41defa38c9da416d0abb2ab62d6b4da062ceecad18565ee93dcaa4f6cc5327e"}
         ]
       }
     ]
@@ -57,108 +28,35 @@
   "readers": {
     "synthetic-blue-owner": {
       "demo-blue": {
-        "tenant_id": "blue",
-        "role": "engineer",
-        "cases": [
-          "demo-incident"
-        ],
-        "source_repos": [
-          [
-            "counter",
-            "synthetic/blue-counter"
-          ],
-          [
-            "inventory",
-            "synthetic/blue-inventory"
-          ]
-        ]
+        "tenant_id": "blue", "role": "engineer", "cases": ["demo-incident"],
+        "source_repos": [["counter", "synthetic/blue-counter"], ["inventory", "synthetic/blue-inventory"]]
       }
     },
     "synthetic-blue-support": {
-      "demo-blue": {
-        "tenant_id": "blue",
-        "role": "support",
-        "cases": [
-          "demo-incident"
-        ]
-      }
+      "demo-blue": {"tenant_id": "blue", "role": "support", "cases": ["demo-incident"]}
     },
     "synthetic-green-owner": {
       "demo-green": {
-        "tenant_id": "green",
-        "role": "engineer",
-        "cases": [
-          "demo-incident"
-        ],
-        "source_repos": [
-          [
-            "counter",
-            "synthetic/blue-counter"
-          ]
-        ]
+        "tenant_id": "green", "role": "engineer", "cases": ["demo-incident"],
+        "source_repos": [["counter", "synthetic/blue-counter"]]
       }
     }
   },
   "targets": {
     "demo-blue": {
-      "gateway": {
-        "tenant_id": "blue",
-        "workspace_id": "blue-sandbox",
-        "agent_id": "incident-analysis"
-      },
-      "environment": "sandbox",
-      "application": "checkout",
-      "services": [
-        "counter",
-        "inventory"
-      ],
-      "default_timezone": "+08:00",
-      "codes": {
-        "E-17": [
-          "CHECKOUT_FAILED"
-        ]
-      },
-      "correlation": true,
-      "analysis_seconds": 30,
-      "followup_limit": 1,
-      "source_repos": [
-        [
-          "counter",
-          "synthetic/blue-counter"
-        ],
-        [
-          "inventory",
-          "synthetic/blue-inventory"
-        ]
-      ],
+      "gateway": {"tenant_id": "blue", "workspace_id": "blue-sandbox", "agent_id": "incident-analysis"},
+      "environment": "sandbox", "application": "checkout", "services": ["counter", "inventory"],
+      "default_timezone": "+08:00", "codes": {"E-17": ["CHECKOUT_FAILED"]},
+      "correlation": true, "analysis_seconds": 30, "followup_limit": 1,
+      "source_repos": [["counter", "synthetic/blue-counter"], ["inventory", "synthetic/blue-inventory"]],
       "synthetic_events": "events.json"
     },
     "demo-green": {
-      "gateway": {
-        "tenant_id": "green",
-        "workspace_id": "green-sandbox",
-        "agent_id": "incident-analysis"
-      },
-      "environment": "sandbox",
-      "application": "other-checkout",
-      "services": [
-        "counter"
-      ],
-      "default_timezone": "+08:00",
-      "codes": {
-        "E-17": [
-          "CHECKOUT_FAILED"
-        ]
-      },
-      "correlation": true,
-      "analysis_seconds": 30,
-      "followup_limit": 1,
-      "source_repos": [
-        [
-          "counter",
-          "synthetic/blue-counter"
-        ]
-      ],
+      "gateway": {"tenant_id": "green", "workspace_id": "green-sandbox", "agent_id": "incident-analysis"},
+      "environment": "sandbox", "application": "other-checkout", "services": ["counter"],
+      "default_timezone": "+08:00", "codes": {"E-17": ["CHECKOUT_FAILED"]},
+      "correlation": true, "analysis_seconds": 30, "followup_limit": 1,
+      "source_repos": [["counter", "synthetic/blue-counter"]],
       "synthetic_events": "events.json"
     }
   },

@@ -23,7 +23,7 @@ DATASET = json.loads((FIXTURES / "dataset.json").read_text(encoding="utf-8"))
 
 def cli(dsn, *args):
     result = subprocess.run(
-        [sys.executable, "-B", "-c", "from dogstack.cli import main; raise SystemExit(main())", *args],
+        [sys.executable, "-B", "-m", "dogstack", *args],
         env={**os.environ, "DOGSTACK_DSN": dsn}, capture_output=True, text=True,
     )
     if result.returncode != 0:

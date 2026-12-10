@@ -1,13 +1,10 @@
 # 受理、排查與交接
 
-> 註：本文件中 Dogstack 舊快照契約、`SnapshotIndex` 與自有 Locator 定位資料的描述，將被 Dogstack ADR 0001（`~/workspace/dogstack/docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md`）取代；改寫計畫見 [P3](../tracking/tasks.md#配合-dogstack-重建p3)。
-
 ## 用合成事件操作一次
 
-在 Charlotte 根目錄執行以下指令，建立僅供目前本機帳號操作的合成站點設定。`local/` 供本機案件與設定使用，已由 Git 忽略。
+在 Charlotte 根目錄執行以下指令，建立僅供目前本機帳號操作的合成站點設定。先完成 [本機 PostgreSQL 準備](../../README.md)。`local/` 供本機案件與設定使用，已由 Git 忽略。
 
 ```sh
-export PYTHONPATH="$PWD/../dogstack${PYTHONPATH:+:$PYTHONPATH}"
 python3 -B - <<'PY'
 import json
 import os
@@ -18,8 +15,6 @@ fixtures = Path("fixtures").resolve()
 config = json.loads((fixtures / "replay.json").read_text())
 for target in config["targets"].values():
     target["synthetic_events"] = str(fixtures / target["synthetic_events"])
-snapshots = config["dogstack"]["snapshots"]
-config["dogstack"]["snapshots"] = {ref: str(fixtures / path) for ref, path in snapshots.items()}
 config["case_db"] = "cases.sqlite3"
 config["readers"] = {pwd.getpwuid(os.getuid()).pw_name: {
     "demo-blue": {"role": "support", "cases": ["demo-intake"]},
@@ -28,14 +23,14 @@ Path("local").mkdir(exist_ok=True, mode=0o700)
 Path("local/synthetic-site.json").write_text(json.dumps(config, indent=2))
 PY
 
+python3 -B -m fixtures.dogstack.seed sh -e <<'SH'
 python3 -B -m charlotte --config local/synthetic-site.json investigate \
   --target demo-blue --case demo-intake --code E-17 --at 2026-01-15T14:10
-
 python3 -B -m charlotte --config local/synthetic-site.json investigate \
   --target demo-blue --case demo-intake --reference demo-ref-second
-
 python3 -B -m charlotte --config local/synthetic-site.json report \
   --target demo-blue --case demo-intake --revision 1
+SH
 ```
 
 第一次受理回傳兩個同碼候選及命中時間，補上參照編號後收斂到第二筆。可用 `--screen`、`--service` 或 `--reference` 增加線索，或用 `--select` 帶入報告中的候選 ID。新案件須提供 `--code` 和 `--at`。時間可自帶 UTC 位移，也可配合 `--timezone Asia/Taipei`。缺少明確時區、沒有站點預設值，或夏令時間使當地時間有歧義時，CLI 回傳需補資訊，搜尋尚未執行。
@@ -80,16 +75,18 @@ python3 -B -m charlotte --config local/synthetic-site.json report \
 }
 ```
 
-- CLI 以本機 OS 帳號識別讀者。多人服務由受信任的部署端驗證登入身分，供應同樣的案件授權並呼叫 `investigate` 和 `view_report`。設定與案件資料庫由服務帳號保管。資料庫要求只對擁有者開放。
+- CLI 以本機 OS 帳號識別讀者。多人服務由受信任的部署端驗證登入身分，供應同樣的案件授權並呼叫 `investigate` 和 `view_case`。設定與案件資料庫由服務帳號保管。資料庫要求只對擁有者開放。
 - `readers` 明列讀者可用的站點和案件。客服可看候選代號、命中時間和待補問題。工程師可回查有權限的事件、查詢與原因證據。程式參照另受站點與讀者的 `(service, repo)` 授權交集限制，既有修訂也依目前授權呈現。
 - 每個 ELK 金鑰只需指定索引或別名的 `read` 權限。站點映射指定單值欄位，識別欄位使用可做精確比對的 keyword，`event_id` 應在站點索引內唯一且可排序。`outcome` 使用 `error`、`timeout` 或 `ok`。其他值記為 `unknown`。[Elasticsearch 搜尋 API](https://www.elastic.co/docs/api/elasticsearch/v8/operation/operation-search)
 - ELK 以 HTTPS 送出固定 `_search`，拒絕重新導向，使用排序、時間窗和筆數上限。回應只取指定欄位，並在 Charlotte 再核對環境、應用、服務、時間與查詢條件。站點未設定選用欄位時，對該欄位的查詢回傳 `unsupported`。[Elasticsearch 欄位投影](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/retrieve-selected-fields)
 
 ## 事發版本與來源參照
 
-站點可在頂層加入 `dogstack`。`snapshots` 將發行快照參照對應至 Dogstack v1 JSON，`deployments` 以 `target` 分配部署生效區間，再由 Dogstack 依環境、服務、事件時間、實例與產物識別篩選。Charlotte 把 CI 匯出的快照載入記憶體索引，以精確的 `snapshot_ref` 查授權快照，記錄 commit、擷取器版本與內容摘要。版本並存時保留所有候選，已選定的事發版本才提供程式位置。[合成快照與部署區間](../../fixtures/replay.json)
+以 `dogstack.targets.<target>` 指定 Dogstack 消費系統 `consumer`、已登記的 `project`／`workspace` 與保存讀者連線字串的環境變數名稱 `dsn_env`。設定 `environment` 可對映 Dogstack 的部署環境，`services` 可把日誌服務名稱對映到 Dogstack 服務識別。省略時沿用日誌欄位。[合成站點範例](../../fixtures/replay.json)
 
-Dogstack v1 的索引入口以操作和欄位關聯為主。目前 `locations` 由部署端提供，逐筆以 `snapshot_ref` 和 `content_digest` 綁定快照，再提供 `file`、`line` 或 `symbol`，以及選用的 `error_code`。有符號時先查精確符號，接著可用錯誤碼定位。Dogstack 部署記錄或快照無法取得時，事件時間線仍可接手。`ambiguous`、`pending_snapshot`、`no_deployment` 和 `unavailable` 各有狀態，定位資料過期則標記 `source_location_missing`。
+Dogstack 依事件時間、環境、服務、實例與產物識別查部署紀錄。並存時保留所有可讀候選。唯一正式快照提供 commit、內容摘要及原始碼位置。有精確堆疊符號時優先採用符號證據，接著可用錯誤碼與 `raises` 關聯定位。部分涵蓋會保留程式位置並附上缺口。[合成部署、快照及證據](../../fixtures/dogstack)
+
+報告使用 `ambiguous`、`pending_snapshot`、`no_deployment` 或 `unavailable` 說明狀態。已保存的參照會依目前案件與 repo 權限和 Dogstack 授權重驗。上一版快照的參照或摘要無法由新版查證時，修訂仍保有事件時間線。
 
 ## 選用的模型分析
 
@@ -109,9 +106,9 @@ Charlotte 只接受已選候選中原先可見的事件代號及已啟用的補�
 ## 離線重播與驗收
 
 ```sh
-python3 -B -m charlotte replay all
-python3 -B -m charlotte replay C6 --view support
-python3 -B -m unittest discover -s tests -v
+python3 -B -m fixtures.dogstack.seed python3 -B -m charlotte replay all
+python3 -B -m fixtures.dogstack.seed python3 -B -m charlotte replay C6 --view support
+python3 -B -m fixtures.dogstack.seed --verify-cli python3 -B -m unittest discover -s tests -v
 ```
 
 | 案例 | 固定輸入及驗收輸出 |
@@ -123,4 +120,4 @@ python3 -B -m unittest discover -s tests -v
 | C5 | `14:50` 模型失效時仍有兩個事件與版本。跨案件補查或引用遭拒，重複 trace 補查也不會送出。 |
 | C6 | 藍、綠站點同為 `15:03`、`E-17` 且共用 trace 及畫面參照。每份報告僅列該站點的事件。合成模型封包可核對 `[REDACTED]`，客服檢視可核對候選與可公開進度。 |
 
-事件可依 `log.document_id` 回到[合成事件](../../fixtures/events.json)，程式座標可依 `snapshot_ref`、commit 和摘要回到[合成快照](../../fixtures/snapshots)。公開驗收使用合成資料和 ELK HTTP 替身。部署端盲測與歷史案件準確度留待有授權的私有環境驗證。
+事件可依 `log.document_id` 回到[合成事件](../../fixtures/events.json)，程式座標可依 `snapshot_ref`、commit 和摘要回到[合成快照](../../fixtures/dogstack)。公開驗收使用合成資料和 ELK HTTP 替身。部署端盲測與歷史案件準確度留待有授權的私有環境驗證。
