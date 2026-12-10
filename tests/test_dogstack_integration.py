@@ -37,6 +37,11 @@ class DogstackIntegrationTests(unittest.TestCase):
                 record_deployment(
                     writer, environment=binding["environment"], service=version["service"],
                     artifact=event.artifact_id, instance=event.instance_id, commit=preview.commit, started_at=at,
+                    release="c4-preview",
+                )
+                record_deployment(
+                    writer, environment=binding["environment"], service=version["service"],
+                    artifact="counter-c4-parallel", instance="blue-parallel", commit=preview.commit, started_at=at,
                 )
                 with site.resolver(target, grant, "synthetic-blue-owner") as resolver:
                     waiting = resolver.resolve(target, event, "synthetic-c4-event")
@@ -48,6 +53,16 @@ class DogstackIntegrationTests(unittest.TestCase):
                     snapshot = ready["deployments"][0]["snapshot"]
                     self.assertEqual(snapshot["content_digest"], preview.content_digest)
                     self.assertEqual(ready["locations"][0]["commit"], preview.commit)
+                    parallel = resolver.resolve(
+                        target, replace(event, instance_id=None, artifact_id=None), "synthetic-c4-event",
+                    )
+                    self.assertEqual(parallel["status"], "resolved")
+                    self.assertEqual(
+                        {(row["artifact"], row["instance"], row["release"]) for row in parallel["deployments"]},
+                        {("counter-c4-preview", "blue-primary", "c4-preview"),
+                         ("counter-c4-parallel", "blue-parallel", None)},
+                    )
+                    self.assertEqual(parallel["locations"], ready["locations"])
             finally:
                 writer.execute("RESET SESSION AUTHORIZATION")
                 # Leave all other replay scenarios independent of this publication.

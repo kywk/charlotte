@@ -71,7 +71,8 @@
       "commit": "1111111111111111111111111111111111111111",
       "started_at": "2026-01-15T00:00:00Z",
       "instance": "blue-primary",
-      "ended_at": "2026-01-15T05:45:00Z"
+      "ended_at": "2026-01-15T05:45:00Z",
+      "release": "counter-first"
     },
     {
       "environment": "replay-demo-blue-sandbox",
@@ -80,7 +81,8 @@
       "commit": "2222222222222222222222222222222222222222",
       "started_at": "2026-01-15T05:45:00Z",
       "instance": "blue-primary",
-      "ended_at": "2026-01-15T06:37:00Z"
+      "ended_at": "2026-01-15T06:37:00Z",
+      "release": "counter-second"
     },
     {
       "environment": "replay-demo-blue-sandbox",
@@ -88,7 +90,8 @@
       "artifact": "counter-1",
       "commit": "1111111111111111111111111111111111111111",
       "started_at": "2026-01-15T06:37:00Z",
-      "instance": "blue-primary"
+      "instance": "blue-primary",
+      "release": "counter-rollback"
     },
     {
       "environment": "replay-demo-blue-sandbox",
@@ -97,7 +100,8 @@
       "commit": "3333333333333333333333333333333333333333",
       "started_at": "2026-01-15T06:39:00Z",
       "instance": "blue-canary",
-      "ended_at": "2026-01-15T06:50:00Z"
+      "ended_at": "2026-01-15T06:50:00Z",
+      "release": "counter-canary"
     },
     {
       "environment": "replay-demo-blue-sandbox",
@@ -105,7 +109,8 @@
       "artifact": "inventory-1",
       "commit": "4444444444444444444444444444444444444444",
       "started_at": "2026-01-15T00:00:00Z",
-      "instance": "inventory-primary"
+      "instance": "inventory-primary",
+      "release": "inventory-first"
     },
     {
       "environment": "replay-demo-green-sandbox",
@@ -113,7 +118,8 @@
       "artifact": "green-counter-1",
       "commit": "5555555555555555555555555555555555555555",
       "started_at": "2026-01-15T00:00:00Z",
-      "instance": "green-primary"
+      "instance": "green-primary",
+      "release": "green-first"
     },
     {
       "environment": "gateway-demo-blue-sandbox",
@@ -121,7 +127,8 @@
       "artifact": "counter-2",
       "commit": "2222222222222222222222222222222222222222",
       "started_at": "2026-01-15T06:00:00Z",
-      "instance": "blue-primary"
+      "instance": "blue-primary",
+      "release": "counter-shared"
     },
     {
       "environment": "gateway-demo-green-sandbox",
@@ -129,14 +136,16 @@
       "artifact": "counter-2",
       "commit": "2222222222222222222222222222222222222222",
       "started_at": "2026-01-15T06:00:00Z",
-      "instance": "green-primary"
+      "instance": "green-primary",
+      "release": "counter-shared"
     },
     {
       "environment": "gateway-demo-blue-sandbox",
       "service": "inventory",
       "artifact": "inventory-1",
       "commit": "4444444444444444444444444444444444444444",
-      "started_at": "2026-01-15T06:00:00Z"
+      "started_at": "2026-01-15T06:00:00Z",
+      "release": "inventory-private"
     },
     {
       "environment": "replay-demo-blue-sandbox",
@@ -144,7 +153,8 @@
       "artifact": "counter-pending",
       "instance": "blue-pending",
       "commit": "5555555555555555555555555555555555555555",
-      "started_at": "2026-01-15T08:00:00Z"
+      "started_at": "2026-01-15T08:00:00Z",
+      "release": "counter-pending"
     }
   ]
 }

@@ -84,7 +84,7 @@ SH
 
 以 `dogstack.targets.<target>` 指定 Dogstack 消費系統 `consumer`、已登記的 `project`／`workspace` 與保存讀者連線字串的環境變數名稱 `dsn_env`。設定 `environment` 可對映 Dogstack 的部署環境，`services` 可把日誌服務名稱對映到 Dogstack 服務識別。省略時沿用日誌欄位。[合成站點範例](../../fixtures/replay.json)
 
-Dogstack 依事件時間、環境、服務、實例與產物識別查部署紀錄。並存時保留所有可讀候選。唯一正式快照提供 commit、內容摘要及原始碼位置。有精確堆疊符號時優先採用符號證據，接著可用錯誤碼與 `raises` 關聯定位。部分涵蓋會保留程式位置並附上缺口。[合成部署、快照及證據](../../fixtures/dogstack)
+Dogstack 依事件時間、環境、服務、實例與產物識別查部署紀錄。每筆可讀候選保留部署區間、實例、產物與發布標籤。並存的部署若都指向同一個正式快照，仍可定位到該 commit。有精確堆疊符號時優先採用符號證據，接著可用錯誤碼與 `raises` 關聯定位。部分涵蓋會保留程式位置並附上缺口。[合成部署、快照及證據](../../fixtures/dogstack)
 
 報告使用 `ambiguous`、`pending_snapshot`、`no_deployment` 或 `unavailable` 說明狀態。已保存的參照會依目前案件與 repo 權限和 Dogstack 授權重驗。上一版快照的參照或摘要無法由新版查證時，修訂仍保有事件時間線。
 

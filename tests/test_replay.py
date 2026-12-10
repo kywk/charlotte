@@ -65,14 +65,17 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(historical["source"]["locations"][0]["commit"], "2" * 40)
         historical_deployment, = historical["source"]["deployments"]
         self.assertEqual(
-            {key: historical_deployment[key] for key in ("artifact", "instance", "from", "until")},
+            {key: historical_deployment[key] for key in ("artifact", "instance", "release", "from", "until")},
             {"artifact": "counter-2", "instance": "blue-primary",
+             "release": "counter-second",
              "from": "2026-01-15T05:45:00Z", "until": "2026-01-15T06:37:00Z"},
         )
         overlap, = self.report("parallel")["timeline"]
         self.assertEqual(overlap["source"]["status"], "ambiguous")
         self.assertEqual({version["snapshot"]["commit"] for version in overlap["source"]["deployments"]},
                          {"1" * 40, "3" * 40})
+        self.assertEqual([version["release"] for version in overlap["source"]["deployments"]],
+                         ["counter-rollback", "counter-canary"])
         self.assertEqual(overlap["source"]["locations"], [])
         exact, = self.report("version_hint")["timeline"]
         self.assertEqual(exact["source"]["status"], "resolved")
