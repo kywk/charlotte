@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "service": "inventory",
+  "repo": "synthetic/blue-inventory",
+  "commit": "4444444444444444444444444444444444444444",
+  "extractor": {
+    "name": "synthetic-ast",
+    "version": "1.0.0"
+  },
+  "config_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "entities": [
+    {
+      "kind": "symbol",
+      "id": "reserve_item",
+      "title": "reserve_item",
+      "summary": "合成服務的程式符號。",
+      "keywords": [
+        "reserve_item"
+      ],
+      "symbol": "reserve_item",
+      "audiences": [
+        "staff"
+      ],
+      "evidence_ids": [
+        "handler"
+      ]
+    },
+    {
+      "kind": "operation",
+      "id": "inventory:GET /demo/inventory",
+      "title": "讀取合成服務 inventory",
+      "summary": "用於案件重播的讀取操作。",
+      "keywords": [
+        "inventory"
+      ],
+      "audiences": [
+        "staff"
+      ],
+      "method": "GET",
+      "route": "/demo/inventory",
+      "effect": "read",
+      "evidence_ids": [
+        "handler"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "implements",
+      "source": {
+        "kind": "symbol",
+        "id": "reserve_item"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "inventory:GET /demo/inventory"
+      },
+      "evidence_ids": [
+        "handler"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "handler",
+      "file": "src/reservations.py",
+      "line": 14,
+      "symbol": "reserve_item",
+      "method": "synthetic"
+    }
+  ],
+  "coverage_gaps": []
+}
