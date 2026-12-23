@@ -27,6 +27,10 @@
 
 清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。其餘 OpenAPI 操作依批次交付。
 
+### 工程證據
+
+讀取 `GET /cases/{id}/investigations/{runId}` 時，具 `evidence:read` 的成員可在完成且已選定的修訂中取得版本查證結果。每筆 `evidence` 的 `relatedIds` 指回事件，`at` 是事件時間。`deployment` 列出 commit、實例、產物、發行標記與區間。`ambiguous_version` 和 `snapshot_not_ready` 僅列部署候選。`location` 包含快照參照、內容摘要、檔名、行號和符號。無法查證時查看 `gaps`。客服檢視省略技術證據和查證缺口。
+
 ## 一次受理
 
 以下請求使用受信任登入身分，帶本次受理生成的 `Idempotency-Key`。遇到內容不足仍可用描述建案。只提供完整 Trace ID 時由站點設定限制最大搜尋範圍。前綴、錯誤碼缺時間時先要求補件。完整與前綴同時輸入時須相符。

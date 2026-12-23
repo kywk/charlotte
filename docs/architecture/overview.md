@@ -2,7 +2,7 @@
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)
 
-本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。事發版本與 AI 分析依[批次計畫](../tracking/implementation-plan.md)接入。
+本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。[第 4 批](../tracking/devlog/phase-4.md)接入 Bloodhound 成品與 Dogstack，工程師按事件查證事發版本。AI 分析留待[第 5 批](../tracking/implementation-plan.md)。
 
 ```mermaid
 flowchart TD
@@ -82,7 +82,7 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 3. 在授權的固定版本內，以 `get` 查堆疊符號，或用 `locate_error` 沿 `raises` 關聯查拋錯位置。接著用 `graph` 與同版 CodeGraph 核對關係，再以 `search` 混合檢索補充可能相關的操作與程式位置。靜態呼叫關係只代表可能路徑，實際有無執行須對照事件。
 4. 讀取同版索引前核對服務、commit、清單及快照摘要。索引缺漏或不符時停用該份補充，保留原來的事件與已驗證的知識庫結果。
 
-**已知缺口**　現有服務索引範例未保證產出 `error_code` 實體和 `symbol → raises → error_code` 關聯。在 Bloodhound 補強產製與合成驗證後，Charlotte 才能依這些關聯定位。尚未涵蓋的服務應顯示缺口。
+**定位範圍**　Bloodhound 開啟 `--incidents` 後可擷取特定 Java 拋錯與轉換。Charlotte 只用可讀的同版 `symbol → raises → error_code` 關聯定位拋錯點。遇到動態程式、缺少索引或讀權不足時保留缺口。
 
 ## 背景分析
 

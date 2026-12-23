@@ -2,6 +2,18 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
+## 第 4 批跨專案重播
+
+沿用下節的空庫、工具與隔離條件。使用 Bloodhound `0554d19`、Dogstack `d993fcd` 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `DOGSTACK_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Dogstack CLI 與套件、CodeGraph、JDK 21，並依 Dogstack 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `DOGSTACK_TEST_DSN`。禁止連向共用環境。
+
+所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–4 批。
+
+```sh
+python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
+```
+
+[合成發布](../../fixtures/dogstack/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Dogstack 容器、資料目錄及工作樹。
+
 ## 第 1–3 批從空庫重播
 
 先將 [.tool-versions](../../.tool-versions) 指定的 Go 1.27.4、Node 22.24.0 和 npm 放上 PATH。還需要 Bash、Python 3、shasum、OpenSSL、本機 Docker Unix socket、Chrome，以及下載公開相依和容器映像的能力。測試使用合成登入服務及多個可記錄請求的 Elasticsearch HTTP 替身。重播腳本會清除繼承的站點設定，不需正式目錄或日誌叢集。

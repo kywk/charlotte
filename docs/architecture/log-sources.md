@@ -69,4 +69,4 @@
 
 [Worker](../../internal/jobs/investigation.go) 在發出查詢及寫回時核對身分、團隊、修訂、租約及來源版本。外部查詢期間不持有資料庫交易。[查詢引擎](../../internal/investigation/engine.go) 同時最多查詢四座來源，先查入口，再追查同環境的下游。完整追蹤碼未附時間時，使用受理時間與上限時間窗。無授權入口時完整度為 unknown。
 
-[事件圖](../../internal/investigation/graph.go) 只使用可追溯的日誌關聯。入口以環境、共用範圍與完整追蹤碼分組，缺少追蹤碼時保留各筆文件。跨座關聯需雙方核准欄位。事發版本的靜態路徑留待[索引交接](index-contract.md)。重播範圍見[第 3 批驗收](../tracking/devlog/phase-3.md)。
+[事件圖](../../internal/investigation/graph.go) 只使用可追溯的日誌關聯。入口以環境、共用範圍與完整追蹤碼分組，缺少追蹤碼時保留各筆文件。跨座關聯需雙方核准欄位。第 4 批可另映射 `instance`、`artifact`、`symbol` 和 `operation`，依[索引交接](index-contract.md)查證已選定的事件。這些值不作為下游關聯鍵。重播範圍見[第 3 批驗收](../tracking/devlog/phase-3.md)。

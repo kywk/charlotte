@@ -2,7 +2,7 @@
 
 追蹤入口為本表。[完整規格](../requirements/spec.md) · [合成驗收](../requirements/acceptance.md) · [批次計畫](implementation-plan.md) · [接手前先讀](handoff/start.md)
 
-**目前交付**　[第 3 批多座日誌調查](devlog/phase-3.md)已驗收，包含前兩批與 LDAP 登入回歸。下一項為第 4A 批 **CH-16**，在 Bloodhound 交付索引產物後接續 CH-28。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
+**目前交付**　[第 4 批事發版本查證](devlog/phase-4.md)已驗收。下一項為第 5 批 **CH-18**，先交付分析管道、受限補查與引用重驗，再接 CH-30。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
 
 - `ready-for-agent` 可領取，`planned` 待依賴，`active` 已領，`blocked` 有具體阻塞，`done` 已有驗收紀錄。領取後寫執行人、日期與證據連結。
 - 依賴欄使用 CH 編號。依賴完成後才轉可領取。主責表示工作角色，可由同一 Agent 依序完成。提交與驗收按[專案細則](../../.agent-rules/tracking.md)執行。
@@ -20,10 +20,10 @@
 | CH-17 | 3 | done | 25 | 日誌 | 多來源設定與連線測試、前綴和精確搜尋、擴窗、欄位映射、授權與完整度。C2、C3、C10、C16、C40。 |
 | CH-26 | 3 | done | 17 | 調查 | 候選分組、衝突與鏡像、換發識別碼、非同步追查、查詢預算、部分重試。C21–C25。 |
 | CH-27 | 3 | done | 26 | 前端與 QA | 來源管理、選取候選、互動事件圖、時間線、來源缺口。驗收第 3 批。 |
-| CH-16 | 4A | active | 15 | Bloodhound | 在 Bloodhound 依[索引契約](../architecture/index-contract.md)核對並補強八類證據與合成 CI 產物。交付版本清單與 C34 的產製端重播。 |
-| CH-28 | 4B | planned | 16、27 | 知識整合 | Python 轉接器、部署解析、版本與授權核對、關聯和混合搜尋、同版 CodeGraph。C1、C4、C15、C34。 |
-| CH-29 | 4B | planned | 28 | 前端與 QA | 圖上點選服務查版本、程式位置與反證。實測跨專案建置、回滾、撤權與摘要不符。 |
-| CH-18 | 5 | planned | 29 | AI | 三管道、分析契約、受限多輪補查、重驗、任務恢復、反證及草稿。C5–C8、C13、C14、C26、C27、C39。 |
+| CH-16 | 4A | done | 15 | Bloodhound | 在 Bloodhound 依[索引契約](../architecture/index-contract.md)核對並補強八類證據與合成 CI 產物。交付版本清單與 C34 的產製端重播。 |
+| CH-28 | 4B | done | 16、27 | 知識整合 | Python 轉接器、部署解析、版本與授權核對、關聯和混合搜尋、同版 CodeGraph。C1、C4、C15、C34。 |
+| CH-29 | 4B | done | 28 | 前端與 QA | 圖上點選服務查版本、程式位置與反證。實測跨專案建置、回滾、撤權與摘要不符。 |
+| CH-18 | 5 | ready-for-agent | 29 | AI | 三管道、分析契約、受限多輪補查、重驗、任務恢復、反證及草稿。C5–C8、C13、C14、C26、C27、C39。 |
 | CH-30 | 5 | planned | 18 | 整合與 QA | 唯讀 MCP、A2A 與資料投影、模型設定及雙角色查證。跨租戶與停用演練 C9、C19、C28。 |
 | CH-31 | 6 | planned | 30 | 檔案與知識 | 附件授權、掃描、辨識、人工修正、案例審核、向量與字面搜尋、撤回及到期清除。C20、C32、C35。 |
 | CH-32 | 6 | planned | 30 | 營運 | 三種通知、重試與稽核、統計、SLA、站點設定與管理 UI。C33、C37。 |
@@ -46,4 +46,6 @@
 | CH-17 | Codex，2026-12-23 | [多座來源、線索與授權範圍](devlog/phase-3.md) | CH-26 |
 | CH-26 | Codex，2026-12-23 | [鏡像、重試與跨服務關聯](devlog/phase-3.md) | CH-27 |
 | CH-27 | Codex，2026-12-23 | [三角色 Chrome 與空庫重播](devlog/phase-3.md) | CH-16 |
-| CH-16 | Codex，2026-12-23 | 以 Bloodhound `bf2bea4` 與 Dogstack `d993fcd` 為基準，依[索引契約](../architecture/index-contract.md)核對合成產物。 | CH-28 |
+| CH-16 | Codex，2026-12-23 | [Bloodhound `0554d19` 產製與重播](devlog/phase-4.md) | CH-28 |
+| CH-28 | Codex，2026-12-23 | [部署解析、建置核對與同版證據](devlog/phase-4.md) | CH-29 |
+| CH-29 | Codex，2026-12-23 | [跨服務案件 API 與 Chrome 版本切換](devlog/phase-4.md) | CH-18 |

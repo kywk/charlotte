@@ -1,19 +1,18 @@
 # Charlotte 開工交接
 
-**下一項是第 4A 批 CH-16，在 Bloodhound 工作區執行。** [第 3 批](../devlog/phase-3.md)已交付多座日誌查詢、缺漏重試、候選確認與工程事件圖。Charlotte 的 CH-28 依賴 CH-16 和已完成的 CH-27。舊 Python CLI 與 SQLite 只供合成回歸對照。
+**下一項是第 5 批 CH-18，接續 CH-30。** [第 4 批](../devlog/phase-4.md)已將事發部署與同版程式位置接入工程事件頁。客服仍使用初步評估。外部分析、受限補查與模型設定尚待交付。
 
 ## 開工順序
 
-1. 讀[主規範](../../../AGENTS.md)、[詞彙表](../../../GLOSSARY.md)、[規格](../../requirements/spec.md)、[任務表](../tasks.md)與[批次計畫](../implementation-plan.md)。開始每個專案前核對實體路徑、該專案 AGENTS、CodeGraph 索引、分支、版本及未提交變更。
-2. 讀[索引交接契約](../../architecture/index-contract.md)與 [C34](../../requirements/acceptance.md)。本機 Bloodhound 入口為 `~/workspace/bloodhound`，該工作區先前有未提交的新版檔案，需重新核對歸屬。Dogstack 套件先前位於 `~/workspace/raggle`，以現況為準。各專案分開提交與驗收。
-3. **CH-16**　從 Bloodhound 的 `docs/examples/ci/` 核對服務建置、版本清單及部署歷程。以合成前端和後端服務對照八類產物，優先查錯誤碼與拋出關聯。建置兩個版本，讓同版有兩次 run，記錄核准版本、清單與快照摘要。驗證錯配與動態缺口，交付 C34 產製端重播及實際 commit。擷取器維護在 Bloodhound。
-4. **CH-28、CH-29**　取得 CH-16 產物後，按[架構](../../architecture/overview.md)、[資料模型](../../architecture/data-model.md)、[介面](../../architecture/interfaces.md)、[OpenAPI](../../architecture/openapi.yaml)及[工作台](../../architecture/workbench.md)接續。從事件時間解析部署、複核讀權與內容摘要，再查同版程式位置。重播 C1、C4、C15、C34，包括回滾、撤權和摘要錯配。第 5 批才接[分析服務](../../architecture/analysis.md)。
+1. 讀[主規範](../../../AGENTS.md)、[領域詞彙](../../../GLOSSARY.md)、[需求](../../requirements/spec.md)、[任務表](../tasks.md)、[批次計畫](../implementation-plan.md)與[合成矩陣](../../requirements/acceptance.md)。核對實體路徑、工作樹、版本及變更歸屬，依依賴領取任務。每次提交前載入 smart-commit。保留 Dropbox／Maestral 狀態。
+2. **CH-18**　從[三種分析管道](../../adr/0004-analysis-providers.md)、[取證與分析契約](../../architecture/analysis.md)、[介面](../../architecture/interfaces.md)及 [OpenAPI](../../architecture/openapi.yaml) 讀取 AgentResponse、Followup 與 Analysis。先固定每輪可用證據清單，再實作補查上限、授權重驗、任務恢復、反證及草稿。驗收 C5–C8、C13、C14、C26、C27、C39。
+3. **CH-30**　整合唯讀 MCP、A2A、模型設定與雙角色檢視。重播 C9、C19、C28，包含停用與跨租戶隔離。送出回覆須有人員確認。前端先讀[工作台](../../architecture/workbench.md)與 Vue 規範。
 
-## Charlotte 接續位置
+## 可接續的程式
 
-- [V5 遷移](../../../db/migration/V5__investigations.sql)保存來源、調查修訂及查詢紀錄。新增版本時同步修改[就緒檢查](../../../internal/platform/health.go)。案件 version 與調查 revision 分開，重試原修訂只補缺漏。
-- [背景工作](../../../internal/jobs/investigation.go)在查詢與寫回前核對授權和租約。[查詢引擎](../../../internal/investigation/engine.go)區分入口與下游完整度。[事件圖](../../../internal/investigation/graph.go)可從事件追溯所有出處。部署版本未確認時保留缺口，勿以最新版替代。
-- [API 投影](../../../internal/cases/runs.go)及[工程事件頁](../../../web/src/EvidenceView.vue)是新增版本證據的入口。保留客服與工程的欄位隔離，不允許靜態關聯冒充已發生的呼叫。修改 Vue 前載入適用規範。
-- [部署指南](../../guides/operations.md)包含 V5、來源設定與 [LDAP](../../guides/ldap.md)。依[驗收指南](../../guides/verification.md)在真實 `~/workspace/` 下建立隔離工作樹、快取及資料庫。只用合成資料，維持 Dropbox／Maestral 原狀。每次提交前載入 smart-commit。
+- [Worker](../../../internal/jobs/investigation.go)處理日誌查詢、租約及授權，[V5](../../../db/migration/V5__investigations.sql)保存修訂與事件。若新增遷移，記得同步更新[就緒檢查](../../../internal/platform/health.go)。案件 version 與調查 revision 各自管理。
+- [修訂投影](../../../internal/cases/runs.go)和[請求處理](../../../internal/cases/server.go)只在工程讀取完成且已選定的修訂時呼叫[版本查證](../../../internal/investigation/knowledge.go)。目前沒有持久化程式位置。分析送件與收件都須依實際身分、案件、修訂及用途重驗，避免採用先前頁面的舊證據。
+- [轉接器](../../../adapters/knowledge.py)使用 Dogstack `d993fcd` 的 `incident-analysis` 讀權，核對 Bloodhound `0554d19` [建置契約](../../architecture/index-contract.md)。靜態與語意命中只供查證。部署設定見[操作指南](../../guides/operations.md)。
+- [工程事件頁](../../../web/src/EvidenceView.vue)可按事件切換版本與位置，並依 `support`、`against` 連結日後的假設。客服不可見技術證據。保留既有 LDAP 與多座日誌驗收。
 
-完成後更新各專案的版本、驗證紀錄、任務狀態及下一個可領項目。
+依[第 4 批重播指南](../../guides/verification.md)在實體 `~/workspace/` 下使用隔離工作樹與專用資料庫。只用合成資料。完成後更新任務、版本、驗收紀錄及下一批入口。

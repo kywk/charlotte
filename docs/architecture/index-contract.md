@@ -1,6 +1,6 @@
 # Bloodhound、Dogstack 與 Charlotte 的交接
 
-各服務在 CI 使用 Bloodhound 的參考腳本。Dogstack 負責受控檢索，Charlotte 只依事發時間查證。新版不依賴 Bloodhound Web 服務。以下是第 4 批的交付契約，含尚待補強的內容。
+各服務在 CI 使用 Bloodhound 的參考腳本。Dogstack 負責受控檢索，Charlotte 只依事發時間查證。新版不依賴 Bloodhound Web 服務。第 4 批合成驗收使用 Bloodhound `0554d19`、Dogstack `d993fcd`，重播方法見[驗收指南](../guides/verification.md)。
 
 ```mermaid
 flowchart LR
@@ -26,6 +26,12 @@ flowchart LR
 - CD 獨立記錄 environment、service、instance、artifact、commit、release、started_at 與 ended_at。採起點含、終點不含。索引尚未發布時可記錄部署，重試建置不改寫上線時間。
 - Dogstack Python client 的消費者用途為 `incident-analysis`。沿用現有部署解析、實體、關聯、證據及字面／向量搜尋。以授權快照內容摘要核對同版 CI 清單。不可直接以索引檔跳過 Dogstack 授權。
 - Charlotte 負責從日誌解析服務、選擇版本、保留引用及缺口。若授權不足、索引內容不符或沒有可讀位置，保留仍獲准的證據。版本鎖定後才可使用該版的精確查詢、CodeGraph 與混合檢索。
+
+## 第 4 批的讀取邊界
+
+在服務首次發布前啟用 `--incidents` 或 `BH_INCIDENT_INDEX=1`。這條路徑要求四份同版檔案齊備。`published.json` 綁定 run 與 manifest.json 的 SHA-256。清單綁定 snapshot.json、codegraph.db、evidence.json 的檔案雜湊。`content_digest` 使用排序鍵、緊湊分隔、UTF-8 的 v3 快照計算，須與 Dogstack 授權快照一致。不要用檔案雜湊替代內容摘要。部署端須保護發布指標與索引目錄，僅允許核准的建置工作寫入。
+
+[查詢程式](../../adapters/knowledge.py)按事件鎖定服務與版本，再以 Dogstack 的精確查詢、關聯和混合搜尋取得可讀證據。[清單檢查](../../adapters/ci_bundle.py)以唯讀 SQLite 核對位置及方法呼叫，不回傳原始碼。附加線索只能佐證已取得讀權的證據 ID。跨服務的實際關聯仍須有日誌依據，未授權的符號、純動態目標或僅有搜尋排名均不足以判定原因。
 
 ## 在 Bloodhound 補強的八項產物
 

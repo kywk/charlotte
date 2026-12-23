@@ -9,10 +9,12 @@
 │   ├── tech-stack.md  # 技術選型
 │   ├── tracking.md  # 工作追蹤
 │   └── verification.md  # 成果驗收
+├── adapters/  # Dogstack 授權查詢與正式建置驗證
+├── fixtures/dogstack/  # 一次性資料庫與合成服務發布
 ├── cmd/charlotte/  # api、worker、all 入口
 ├── internal/
 │   ├── cases/  # 受理、狀態、調查與系統異常 API
-│   ├── investigation/  # 多座日誌查詢、候選分組、事件圖與來源授權
+│   ├── investigation/  # 多座日誌查詢、候選分組、事件圖、來源授權與版本查證
 │   ├── sla/  # 工作日曆、雙期限與暫停
 │   ├── identity/  # 本機、OIDC、LDAP 登入、授權與成員
 │   ├── jobs/  # 領取、租約及恢復

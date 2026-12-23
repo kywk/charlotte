@@ -1,6 +1,6 @@
 # 部署、資料保存與營運
 
-第 3 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+第 4 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
 
 ## 啟動方式
 
@@ -54,6 +54,17 @@ npm ci --prefix web
 4. 同環境且信任同一套追蹤碼的來源才填相同 `traceScope`，留空代表獨立。換發識別碼時，在兩端映射並核准相同的關聯欄位，例如 `requestId` 和 `messageId`。未授權的站點不會收到請求。變更部署授權後同步重啟 API 與 Worker。
 
 時間窗必須嚴格遞增，重複或倒序會被設定 API 拒絕。預設由事發時間前後 5 分鐘查起，完整且零命中才擴至 15、30 分鐘。預設每案 32 次查詢、下游最多 5 輪、累計 15 秒。補件、確認及重試沿用已用次數與時間。可用[設定 API](../architecture/interfaces.md)調整。未配置站點時案件仍可受理，有線索但沒有可查入口時顯示資料不足。
+
+## 啟用事發版本查證
+
+預設關閉。只需在 API 或 all 程序設定。未啟用時仍可查詢日誌。請先閱讀[索引契約](../architecture/index-contract.md)，確認各服務已產製事發索引、完成正式發布及登記部署區間。
+
+1. 使用安裝了相容 Dogstack Python client 與 psycopg 的 Python 3.12 以上環境。將其 bin 放在服務 PATH 前端。設定 `CHARLOTTE_KNOWLEDGE_ADAPTER` 為 [knowledge.py](../../adapters/knowledge.py) 的絕對路徑，與 [ci_bundle.py](../../adapters/ci_bundle.py) 一同部署，服務帳號須可執行前者。
+2. 設定 `CHARLOTTE_KNOWLEDGE_CONFIG` 指向服務帳號可讀的私有 JSON 陣列檔，建議權限 0600。每個物件填入 `tenant`、`team`、`system`、`environment` 及服務名稱陣列 `services`。案件和事件須命中唯一一筆。環境取自日誌來源。實例與產物可用 `instance`、`artifact` 區分並存部署，堆疊符號與操作識別可映射到 `symbol`、`operation`。
+3. 同一物件填入 Dogstack 的 `consumer`、`project`、`workspace`、受限讀者 `dsn` 和私有 `bundleRoot` 的實體絕對路徑。每個 reader 僅給對應資料集的 `incident-analysis` 授權，不能使用 CI 或管理員身分。選配 `roles` 只填該組所有獲准工程人員共同具備的角色，預設空陣列。目錄結構為 `<bundleRoot>/<service>/<commit>/published.json` 及同層的 run 目錄。僅開放讀取。
+4. 選配 `embedding` 物件提供 `model`、`dimensions` 與 `base_url`，須與索引一致，僅接獲准處理錯誤碼或符號的內部相容端點。目前子程序不繼承外部 API 金鑰。未配置時使用字面搜尋。
+
+讀取工程證據時，API 會釋放案件交易後呼叫轉接器，結束時再核對案件權限與調查範圍。每個程序至多四次並行，含等待最長八秒，每次最多查前 32 筆事件。失敗時以缺口顯示。撤銷資料集授權或移除私有綁定後，重新讀取原修訂即可檢查位置是否消失。部署資料、快照和私有設定禁止提交。
 
 ## 部署拓樸
 
