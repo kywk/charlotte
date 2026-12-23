@@ -130,7 +130,9 @@ case "$action" in
         fi
         load_password
         if [[ -z "$net_id" ]]; then
-            net_id=$("${docker_cmd[@]}" network create --label "$owner=$root" "$network")
+            # A busy host can run out of default address pools. Any free block will do.
+            net_id=$("${docker_cmd[@]}" network create --label "$owner=$root" \
+                ${CHARLOTTE_DB_SUBNET:+--subnet "$CHARLOTTE_DB_SUBNET"} "$network")
         fi
         if [[ -z "$pg_id" ]]; then
             pg_id=$(POSTGRES_PASSWORD="$password" "${docker_cmd[@]}" container create \
