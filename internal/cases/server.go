@@ -35,6 +35,9 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 	s := &server{mux, db, []byte(rand.Text())}
 	s.registerDrafts()
 	s.registerSettings()
+	s.registerSources()
+	s.handle(probeRoute, nil)
+	s.handle("POST /api/v1/cases/{id}/investigations/{runId}/retry", retryInvestigation)
 	s.registerIncidents()
 	s.handle("POST /api/v1/cases", createCase)
 	s.handle("GET /api/v1/cases", listCases)
@@ -133,6 +136,9 @@ func (s *server) handle(pattern string, run handler) {
 		}
 		write := r.Method != http.MethodGet
 		ok = slices.Contains(a.Permissions, "cases:read") && (!write || slices.Contains(a.Permissions, "cases:write"))
+		if strings.HasPrefix(r.URL.Path, "/api/v1/log-sources") {
+			ok = slices.Contains(a.Permissions, "sources:manage")
+		}
 		if r.URL.Path == "/api/v1/settings" {
 			ok = slices.Contains(a.Permissions, "members:manage") || ok && slices.Contains(a.Roles, "support_lead")
 		}
@@ -141,7 +147,10 @@ func (s *server) handle(pattern string, run handler) {
 			return
 		}
 		q := &request{ctx: r.Context(), r: r, actor: a, key: s.key}
-		if write && r.Method != http.MethodDelete {
+		handler := run
+		if pattern == probeRoute {
+			handler = s.prepareProbe(q)
+		} else if write && r.Method != http.MethodDelete {
 			typ, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 			q.body = bytes.TrimSpace(b)
@@ -166,7 +175,7 @@ func (s *server) handle(pattern string, run handler) {
 			}
 			q.now = time.Now().UTC().Truncate(time.Microsecond)
 			if write {
-				res, err = q.execute(pattern, run)
+				res, err = q.execute(pattern, handler)
 			} else {
 				res, err = run(q)
 			}

@@ -62,6 +62,9 @@ const owned = ` WHERE tenant_id=$1 AND id=$2 AND worker_id=$3 AND generation=$4
     AND status='running' AND lease_until > clock_timestamp()`
 
 func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
+	if j.kind == "log_investigation" {
+		return j.investigate(ctx, db)
+	}
 	if j.kind == "synthetic_investigation" {
 		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 			// A result belongs only to its original revision. No case transition.

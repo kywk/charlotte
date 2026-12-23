@@ -15,31 +15,21 @@ type runRef struct {
 	Progress string `json:"progress"`
 }
 
-func (q *request) newRun(f *file) error {
-	c := f.Intake.Clues
-	var job *int64
-	f.Progress = "waiting_clues"
-	if c.TraceID != "" || c.OccurredAt != "" && (c.TracePrefix != "" || c.ErrorCode != "") {
-		f.Progress = "searching"
-		err := q.tx.QueryRow(q.ctx, `INSERT INTO jobs(tenant_id,kind) VALUES($1,'synthetic_investigation') RETURNING id`, q.actor.TenantID).Scan(&job)
-		if err != nil {
-			return err
-		}
-	}
-	f.Revision++
-	return q.tx.QueryRow(q.ctx, `INSERT INTO investigations(tenant_id,case_id,revision,progress,clues,job_id)
- VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, q.actor.TenantID, f.ID, f.Revision, f.Progress, c, job).Scan(&f.RunID)
-}
-
 func describeRun(data map[string]any, progress string) {
 	switch progress {
 	case "waiting_clues":
 		data["nextStep"] = "請補充完整追蹤碼，或提供畫面追蹤碼、錯誤碼其中之一及事發時間。"
 	case "searching":
-		data["nextStep"] = "正在執行合成調查，請稍後重新整理。"
+		data["nextStep"] = "正在查詢獲准的日誌來源。"
+	case "awaiting_candidate":
+		data["nextStep"] = "請核對操作時間、參照編號與候選依據，確認後再追查下游。"
+	case "insufficient":
+		data["nextStep"] = "未找到可確認的操作，請補充時間或其他線索。"
+	case "failed":
+		data["nextStep"] = "調查已失效，請確認案件權限及來源設定後重查。"
 	case "completed":
 		data["nextStep"] = "請確認實際影響，再決定如何回覆。"
-		data["assessment"] = map[string]any{"preliminary": true, "summary": "合成調查已完成，尚無實際日誌可判斷原因。",
+		data["assessment"] = map[string]any{"preliminary": true, "summary": "已確認符合線索的操作，仍需核對實際影響。",
 			"nextSteps": []string{"向報案人確認操作結果與影響範圍。"}, "suggestedReply": "我們已受理您的回報，正在確認操作結果。"}
 	}
 }
@@ -68,7 +58,10 @@ func supplement(q *request) (result, error) {
 		return result{}, fail(400, "invalid_supplement")
 	}
 	if input.Candidate != "" {
-		return result{}, fail(422, "unknown_candidate")
+		if input.Clues != (Clues{}) {
+			return result{}, fail(422, "mixed_selection")
+		}
+		return q.confirm(&f, input.Previous, input.Candidate, input.Reason)
 	}
 	c := f.Intake.Clues
 	if input.Previous != "" {
@@ -109,14 +102,7 @@ func investigations(q *request) (result, error) {
 	}
 	const query = `SELECT id,case_id,revision,progress FROM investigations WHERE tenant_id=$1 AND case_id=$2`
 	if runID := q.r.PathValue("runId"); runID != "" {
-		var r runRef
-		err := q.tx.QueryRow(q.ctx, query+" AND id=$3", q.actor.TenantID, id, runID).Scan(&r.ID, &r.CaseID, &r.Revision, &r.Progress)
-		if err != nil {
-			return result{}, err
-		}
-		data := map[string]any{"run": r, "candidates": []any{}, "coverage": []any{}}
-		describeRun(data, r.Progress)
-		return result{status: 200, data: data}, nil
+		return q.projectRun(id, runID)
 	}
 	after, limit, err := q.page()
 	if err != nil {

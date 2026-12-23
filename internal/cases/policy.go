@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"charlotte/internal/identity"
+	"charlotte/internal/investigation"
 	"charlotte/internal/sla"
 
 	"github.com/jackc/pgx/v5"
@@ -20,6 +21,7 @@ type policyView struct {
 }
 
 type policy struct {
+	investigation.Limits
 	Calendar    sla.Calendar     `json:"calendar"`
 	Transitions []transitionRule `json:"transitions"`
 }
@@ -56,13 +58,13 @@ func (s *server) registerSettings() {
 }
 
 func defaultPolicy() policy {
-	return policy{Calendar: sla.Default(), Transitions: []transitionRule{}}
+	return policy{Limits: investigation.Defaults(), Calendar: sla.Default(), Transitions: []transitionRule{}}
 }
 
 const selectPolicy = "SELECT version,settings FROM case_policies WHERE tenant_id=$1"
 
 func (q *request) policy() (policyView, error) {
-	var v policyView
+	v := policyView{Settings: defaultPolicy()}
 	err := q.tx.QueryRow(q.ctx, selectPolicy, q.actor.TenantID).Scan(&v.Version, &v.Settings)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return policyView{Settings: defaultPolicy()}, nil
@@ -93,7 +95,7 @@ func patchSettings(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	var v policyView
+	v := policyView{Settings: defaultPolicy()}
 	if err := q.tx.QueryRow(q.ctx, selectPolicy+" FOR UPDATE", tenant).Scan(&v.Version, &v.Settings); err != nil {
 		return result{}, err
 	}
@@ -104,6 +106,14 @@ func patchSettings(q *request) (result, error) {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		switch name {
+		case "windowsMinutes", "maxCalls", "maxRounds", "totalSeconds":
+			if string(raw) == "null" {
+				return result{}, fail(400, "invalid_limits")
+			}
+			patch, _ := json.Marshal(map[string]json.RawMessage{name: raw})
+			if json.Unmarshal(patch, &v.Settings.Limits) != nil {
+				return result{}, fail(400, "invalid_limits")
+			}
 		case "calendar":
 			c, err := decodeCalendar(dec)
 			if err != nil {
@@ -119,6 +129,9 @@ func patchSettings(q *request) (result, error) {
 		default:
 			return result{}, fail(400, "invalid_settings")
 		}
+	}
+	if !v.Settings.Limits.Valid() {
+		return result{}, fail(400, "invalid_limits")
 	}
 	err = q.tx.QueryRow(q.ctx, `UPDATE case_policies SET settings=$2,version=version+1
 	WHERE tenant_id=$1 RETURNING version`, tenant, v.Settings).Scan(&v.Version)

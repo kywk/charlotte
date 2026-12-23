@@ -225,8 +225,14 @@ func permissions(roles, scopes []string, bearer bool) []string {
 		switch role {
 		case "admin":
 			grant = "members:manage"
+			if !bearer || slices.Contains(scopes, "sources:manage") {
+				grants = append(grants, "sources:manage")
+			}
 		case "support", "support_lead", "engineer", "engineering_lead":
 			grant = "cases:read"
+			if (role == "engineer" || role == "engineering_lead") && (!bearer || slices.Contains(scopes, "evidence:read")) && !slices.Contains(grants, "evidence:read") {
+				grants = append(grants, "evidence:read")
+			}
 			if (!bearer || slices.Contains(scopes, "cases:write")) && !slices.Contains(grants, "cases:write") {
 				grants = append(grants, "cases:write")
 			}

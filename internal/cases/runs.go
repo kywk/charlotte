@@ -1,0 +1,211 @@
+package cases
+
+import (
+	"errors"
+	"slices"
+	"strings"
+
+	"charlotte/internal/investigation"
+	"github.com/jackc/pgx/v5"
+)
+
+func (q *request) runScope(f file) (investigation.Scope, error) {
+	policy, err := q.policy()
+	if err != nil {
+		return investigation.Scope{}, err
+	}
+	sources, err := investigation.Sources(q.ctx, q.tx, q.actor.TenantID, f.TeamID, f.SystemID)
+	return investigation.NewScope(f.TeamID, f.SystemID, sources, policy.Settings.Limits), err
+}
+
+func (q *request) enqueue() (int64, error) {
+	var id int64
+	err := q.tx.QueryRow(q.ctx, `INSERT INTO jobs(tenant_id,kind) VALUES($1,'log_investigation') RETURNING id`, q.actor.TenantID).Scan(&id)
+	return id, err
+}
+
+func (q *request) newRun(f *file) error {
+	return q.startRun(f, "", nil)
+}
+
+func (q *request) startRun(f *file, selected string, prior *investigation.Report) error {
+	c := f.Intake.Clues
+	scope, err := q.runScope(*f)
+	if err != nil {
+		return err
+	}
+	var job *int64
+	f.Progress = "waiting_clues"
+	if c.TraceID != "" || c.OccurredAt != "" && (c.TracePrefix != "" || c.ErrorCode != "") {
+		f.Progress = "searching"
+		id, err := q.enqueue()
+		if err != nil {
+			return err
+		}
+		job = &id
+	}
+	f.Revision++
+	return q.tx.QueryRow(q.ctx, `INSERT INTO investigations(tenant_id,case_id,revision,progress,clues,job_id,actor_id,actor_version,scope,report,selected_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,'')) RETURNING id`, q.actor.TenantID, f.ID, f.Revision, f.Progress, c, job, q.actor.UserID, q.actor.Version, scope, prior, selected).Scan(&f.RunID)
+}
+
+func (q *request) currentReport(f file) (investigation.Report, error) {
+	var scope investigation.Scope
+	var report investigation.Report
+	if f.Progress == "searching" {
+		return report, fail(409, "search_in_progress")
+	}
+	err := q.tx.QueryRow(q.ctx, `SELECT coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb)
+ FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3 FOR UPDATE`, q.actor.TenantID, f.ID, f.RunID).Scan(&scope, &report)
+	if err != nil {
+		return report, err
+	}
+	current, err := q.runScope(f)
+	if err != nil {
+		return report, err
+	}
+	if !scope.Same(current) {
+		return report, fail(409, "source_scope_changed")
+	}
+	if report.Calls >= current.Limits.MaxCalls || report.ElapsedMs >= int64(current.Limits.TotalSeconds*1000) {
+		return report, fail(429, "query_limit")
+	}
+	return report, nil
+}
+
+func (q *request) confirm(f *file, previous, candidate, reason string) (result, error) {
+	if previous != f.RunID || candidate == "" || f.Progress != "awaiting_candidate" {
+		return result{}, fail(422, "invalid_candidate")
+	}
+	report, err := q.currentReport(*f)
+	if err != nil {
+		return result{}, err
+	}
+	if !report.HasCandidate(candidate) {
+		return result{}, fail(422, "unknown_candidate")
+	}
+	// Reuse the exact entry observations the operator saw, never an unrelated revision.
+	report.Downstream = nil
+	if err = q.startRun(f, candidate, &report); err != nil {
+		return result{}, err
+	}
+	if err = q.save(f, f.Status, "select_candidate", reason, ""); err != nil {
+		return result{}, err
+	}
+	return result{202, runRef{f.RunID, f.ID, f.Revision, f.Progress}, f.Version}, nil
+}
+
+func retryInvestigation(q *request) (result, error) {
+	if !slices.Contains(q.actor.Permissions, "evidence:read") {
+		return result{}, fail(403, "forbidden")
+	}
+	var input struct {
+		Reason    string   `json:"reason"`
+		SourceIDs []string `json:"sourceIds"`
+	}
+	if err := q.decode(&input); err != nil {
+		return result{}, err
+	}
+	if strings.TrimSpace(input.Reason) == "" || input.SourceIDs != nil && len(input.SourceIDs) == 0 {
+		return result{}, fail(400, "invalid_retry")
+	}
+	f, err := q.load(q.r.PathValue("id"), true)
+	if err != nil {
+		return result{}, err
+	}
+	if err = q.match(f.Version); err != nil {
+		return result{}, err
+	}
+	if f.RunID != q.r.PathValue("runId") || f.Status == "closed" || f.Status == "resolved" {
+		return result{}, fail(409, "stale_investigation")
+	}
+	report, err := q.currentReport(f)
+	if err != nil {
+		return result{}, err
+	}
+	missing := report.Missing()
+	if len(missing) == 0 {
+		return result{}, fail(409, "nothing_to_retry")
+	}
+	if input.SourceIDs == nil {
+		input.SourceIDs = missing
+	}
+	for _, id := range input.SourceIDs {
+		if !slices.Contains(missing, id) {
+			return result{}, fail(422, "not_missing")
+		}
+	}
+	id, err := q.enqueue()
+	if err != nil {
+		return result{}, err
+	}
+	_, err = q.tx.Exec(q.ctx, `UPDATE investigations SET job_id=$3,actor_id=$4,actor_version=$5,retry_ids=$6,progress='searching'
+ WHERE tenant_id=$1 AND id=$2`, q.actor.TenantID, f.RunID, id, q.actor.UserID, q.actor.Version, input.SourceIDs)
+	if err != nil {
+		return result{}, err
+	}
+	if err = q.save(&f, f.Status, "retry_sources", input.Reason, ""); err != nil {
+		return result{}, err
+	}
+	return result{202, runRef{f.RunID, f.ID, f.Revision, "searching"}, f.Version}, nil
+}
+
+func (q *request) projectRun(id, runID string) (result, error) {
+	f, err := q.load(id, false)
+	if err != nil {
+		return result{}, err
+	}
+	var ref runRef
+	var scope investigation.Scope
+	var report investigation.Report
+	err = q.tx.QueryRow(q.ctx, `SELECT id,case_id,revision,progress,coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb)
+ FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`, q.actor.TenantID, id, runID).Scan(&ref.ID, &ref.CaseID, &ref.Revision, &ref.Progress, &scope, &report)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return result{}, fail(404, "not_found")
+	}
+	if err != nil {
+		return result{}, err
+	}
+	data := map[string]any{"run": ref, "candidates": []any{}, "coverage": []any{}}
+	describeRun(data, ref.Progress)
+	if len(report.Coverage) == 0 {
+		return result{status: 200, data: data}, nil
+	}
+	current, err := q.runScope(f)
+	if err != nil {
+		return result{}, err
+	}
+	if !scope.Same(current) {
+		data["nextStep"] = "來源範圍已變更，請重新調查。"
+		delete(data, "assessment")
+		return result{status: 200, data: data}, nil
+	}
+	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
+	if engineering {
+		data["evidence"] = report.Evidence
+		if report.Evidence == nil {
+			delete(data, "evidence")
+		}
+		if len(report.Gaps) > 0 {
+			data["gaps"] = report.Gaps
+		}
+	} else {
+		for i := range report.Coverage {
+			report.Coverage[i].Sources = nil
+		}
+	}
+	data["coverage"] = report.Coverage
+	data["candidates"] = report.Candidates
+	if report.SelectedID != "" {
+		data["selectedId"] = report.SelectedID
+	}
+	if ref.Progress != "searching" {
+		if len(report.Gaps) > 0 {
+			data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
+			data["assessment"] = map[string]any{"preliminary": true, "summary": "目前資料不足以判定異常原因。", "nextSteps": []string{"補充線索或請工程人員查證缺漏來源。"}}
+		} else if report.Coverage[0].Coverage == "unknown" {
+			data["nextStep"] = "沒有可查詢的入口，請確認系統與來源設定。"
+		}
+	}
+	return result{status: 200, data: data}, nil
+}
