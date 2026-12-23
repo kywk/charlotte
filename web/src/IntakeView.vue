@@ -5,6 +5,9 @@ import { api, HttpError, json } from './api'
 import { clueLabels, priorities, progress, statuses, useOperation, write,
   type Clues, type Draft, type Intake, type Page, type Receipt } from './desk'
 import { useResource } from './useResource'
+import { useAttachments } from './useAttachments'
+import AttachmentPanel from './AttachmentPanel.vue'
+import RecognitionPanel from './RecognitionPanel.vue'
 
 const { data: systems, error: systemError, run: reloadSystems } = useResource(api.systems)
 const { data: drafts, error: draftError, run: reloadDrafts } = useResource(async signal => {
@@ -18,7 +21,15 @@ const { data: drafts, error: draftError, run: reloadDrafts } = useResource(async
   } while (cursor)
   return items
 })
-const { busy, error, run } = useOperation()
+const { busy, error, run } = useOperation({
+  unknown_attachment: '有附件已封鎖或過期，無法隨案受理。清單已更新，請確認後再送出。',
+})
+const files = useAttachments('draftId')
+const { items: attachments, uploading } = files
+const excluded = ref(new Set<string>())
+const usable = (state: string) => state === 'scanning' || state === 'available'
+const attachmentIds = computed(() => attachments.value
+  .filter(item => usable(item.state) && !excluded.value.has(item.id)).map(item => item.id))
 const form = ref<Intake & { clues: Clues }>({ clues: {} })
 const current = shallowRef<Draft>()
 const receipt = shallowRef<Receipt>()
@@ -35,6 +46,8 @@ function load(draft?: Draft) {
   form.value = { ...draft?.input, clues: { ...draft?.input.clues } }
   baseline.value = serialize(form.value)
   suggestions.value = {}
+  excluded.value.clear()
+  files.reset(draft?.attachments)
   receipt.value = undefined
   error.value = notice.value = ''
   pending.clear()
@@ -79,26 +92,82 @@ const prefixError = computed(() => {
 })
 const canSubmit = computed(() => form.value.description || Object.values(form.value.clues).some(Boolean))
 
-function submit(save: boolean) {
+// The same content keeps its key, so a retry after a lost answer cannot create a second record.
+async function send<T>(path: string, input: Intake & { draftId?: string }, signal: AbortSignal,
+  options: { version?: number; method?: string } = {}) {
+  const body = serialize(input)
+  const attempt = pending.get(path)
+  const key = attempt?.body === body ? attempt.key : crypto.randomUUID()
+  pending.set(path, { body, key })
+  const result = await write<T>(path, JSON.parse(body), signal, { ...options, key })
+  pending.delete(path)
+  return result
+}
+
+async function saveDraft(signal: AbortSignal) {
+  const draft = current.value
+  // Attachments belong to the draft itself and are chosen again when the case is created.
+  const input = { ...form.value, attachmentIds: undefined }
+  current.value = await send<Draft>(draft ? '/drafts/' + encodeURIComponent(draft.id) : '/drafts', input, signal,
+    { version: draft?.version, method: draft ? 'PUT' : 'POST' })
+  baseline.value = serialize(form.value)
+}
+
+function save() {
   notice.value = ''
   void run(async signal => {
-    const draft = current.value
-    const path = save ? draft ? '/drafts/' + encodeURIComponent(draft.id) : '/drafts' : '/cases'
-    const payload = { ...form.value, draftId: save ? undefined : draft?.id }
-    const body = serialize(payload)
-    const attempt = pending.get(path)
-    const key = attempt?.body === body ? attempt.key : crypto.randomUUID()
-    pending.set(path, { body, key })
-    if (save) {
-      current.value = await write<Draft>(path, JSON.parse(body), signal, {
-        key, version: draft?.version, method: draft ? 'PUT' : 'POST',
-      })
-      baseline.value = serialize(form.value)
-      notice.value = '草稿已儲存。'
-    } else {
-      receipt.value = await write<Receipt>(path, JSON.parse(body), signal, { key })
+    await saveDraft(signal)
+    notice.value = '草稿已儲存。'
+    await reloadDrafts()
+  })
+}
+
+async function attach(chosen: File[]) {
+  if (!current.value) {
+    notice.value = ''
+    if (prefixError.value) {
+      error.value = '請先修正追蹤碼前綴，再重新選擇檔案。'
+      return
     }
-    pending.delete(path)
+    await run(async signal => {
+      await saveDraft(signal)
+      notice.value = '已自動儲存草稿，附件會跟著草稿保留。'
+      void reloadDrafts()
+    })
+    if (!current.value) {
+      if (error.value) error.value += '附件尚未上傳，請再選擇一次。'
+      return
+    }
+  }
+  files.add(chosen, current.value.id)
+}
+
+function choose(id: string, event: Event) {
+  if ((event.target as HTMLInputElement).checked) excluded.value.delete(id)
+  else excluded.value.add(id)
+}
+
+function adopt(key: keyof Clues, value: string) {
+  form.value.clues[key] = value
+}
+
+function submit() {
+  if (uploading.value) return
+  notice.value = ''
+  void run(async signal => {
+    const draftId = current.value?.id
+    try {
+      receipt.value = await send<Receipt>('/cases', {
+        ...form.value, draftId, attachmentIds: attachmentIds.value.length ? attachmentIds.value : undefined,
+      }, signal)
+    } catch (cause) {
+      if (draftId && cause instanceof HttpError && cause.code === 'unknown_attachment') {
+        const draft = await json<Draft>('/drafts/' + encodeURIComponent(draftId), { signal })
+        files.reset(draft.attachments)
+      }
+      throw cause
+    }
+    files.reset()
     await reloadDrafts()
   })
 }
@@ -114,7 +183,7 @@ function submit(save: boolean) {
     <ElButton type="primary" @click="load()">受理下一件</ElButton>
   </section>
   <section v-else class="desk">
-    <form autocomplete="off" @submit.prevent="submit(false)">
+    <form autocomplete="off" @submit.prevent="submit">
       <fieldset :disabled="busy">
         <div class="columns">
           <div>
@@ -149,11 +218,23 @@ function submit(save: boolean) {
             </label>
           </div>
         </div>
+        <h2 class="files">附件</h2>
+        <AttachmentPanel :files="files" writable :disabled="busy" @add="attach">
+          <template #item="{ item }">
+            <label v-if="usable(item.state)" class="include">
+              <input type="checkbox" :checked="!excluded.has(item.id)" @change="choose(item.id, $event)"> 隨案件送出
+            </label>
+            <p v-if="excluded.has(item.id)">受理後會刪除這個附件。</p>
+            <p v-if="item.state === 'scanning'">不必等候掃描，可先受理。</p>
+            <RecognitionPanel v-if="item.state === 'available'" :attachment="item" :current="form.clues" @adopt="adopt" />
+          </template>
+        </AttachmentPanel>
         <p v-if="notice" role="status">{{ notice }}</p>
+        <p v-if="uploading" role="status">附件上傳中，完成後即可受理。</p>
         <p v-if="error" role="alert">{{ error }}</p>
         <div class="actions">
-          <ElButton :disabled="!!prefixError" @click="submit(true)">儲存草稿</ElButton>
-          <ElButton native-type="submit" type="primary" :disabled="!canSubmit || !!prefixError">
+          <ElButton :disabled="!!prefixError" @click="save">儲存草稿</ElButton>
+          <ElButton native-type="submit" type="primary" :disabled="!canSubmit || !!prefixError || uploading">
             {{ form.clues.traceId || form.clues.occurredAt ? '受理並調查' : '受理' }}
           </ElButton>
         </div>
@@ -177,5 +258,7 @@ function submit(save: boolean) {
 <style scoped>
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; overflow-wrap: anywhere; }
+.files { margin-top: 28px; }
+.include { margin: 6px 0 0; font-weight: 400; }
 summary { cursor: pointer; margin-top: 18px; }
 </style>

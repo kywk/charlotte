@@ -12,10 +12,12 @@ export const useSession = defineStore('session', () => {
   // Mirrors the server's checks for whole pages.
   const pages = computed(() => ({
     metrics: canRead.value && has('metrics:read'),
+    knowledge: canRead.value || has('knowledge:review'),
     settings: canManage.value || user.value?.roles.includes('support_lead'),
     deliveries: canManage.value,
     audit: has('audit:read'),
   }))
+  const canReview = computed(() => has('knowledge:review'))
   const canWrite = computed(() => canRead.value && user.value?.permissions.includes('cases:write'))
 
   function set(next?: Session, message = '') {
@@ -41,5 +43,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, notice, checking, canManage, canRead, canWrite, pages, set, verify }
+  return { user, notice, checking, canManage, canRead, canWrite, canReview, pages, set, verify }
 })

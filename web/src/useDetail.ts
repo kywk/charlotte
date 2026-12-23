@@ -28,7 +28,8 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
     } catch (cause) {
       if (signal.aborted) return
       const { status, code } = cause instanceof HttpError ? cause : { status: 0, code: '' }
-      if (status === 401 || status === 403 || status === 404) {
+      // A refusal with its own message leaves the resource readable.
+      if ([401, 403, 404].includes(status) && !messages[code]) {
         clear()
         error.value = '資料不存在或已無權存取。'
         if (status !== 404) await session.verify()

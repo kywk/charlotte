@@ -1,4 +1,5 @@
 import { HttpError, json } from './api'
+import type { Attachment } from './attachments'
 
 export const statuses = {
   new: '新報案', queued: '待分派', working: '處理中', waiting: '待補資料',
@@ -46,6 +47,7 @@ export interface CaseDetail {
   nextStep: string
   allowedActions: string[]
   incidentIds?: string[]
+  attachments: Attachment[]
   assessment?: Assessment
 }
 export const sourceStates = {

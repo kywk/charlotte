@@ -15,7 +15,7 @@ const dark = shallowRef(false)
 const leaving = shallowRef(false)
 const identity = computed(() => JSON.stringify(session.user))
 const canManageSources = computed(() => session.canManage && session.user?.roles.includes('admin'))
-const pageNames = { metrics: '統計', settings: '站點設定', deliveries: '投遞紀錄', audit: '稽核紀錄' }
+const pageNames = { knowledge: '知識庫', metrics: '統計', settings: '站點設定', deliveries: '投遞紀錄', audit: '稽核紀錄' }
 const page = computed(() => route.meta.page as keyof typeof pageNames | undefined)
 const denied = computed(() => {
   if (page.value) return !session.pages[page.value]
@@ -78,6 +78,7 @@ onUnmounted(() => {
         <RouterLink to="/cases">案件中心</RouterLink>
         <RouterLink to="/incidents">系統異常</RouterLink>
       </template>
+      <RouterLink v-if="session.pages.knowledge" to="/knowledge">知識庫</RouterLink>
       <RouterLink v-if="session.pages.metrics" to="/metrics">統計</RouterLink>
       <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
       <RouterLink v-if="session.canManage" to="/analysis-provider">分析管道</RouterLink>

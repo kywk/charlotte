@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, shallowRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { HttpError, json } from './api'
@@ -8,6 +8,10 @@ import { actions, fields, incidentList, progress, providerStates, repairs, resou
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
 import EvidenceView from './EvidenceView.vue'
 import CoverageView from './CoverageView.vue'
+import AttachmentPanel from './AttachmentPanel.vue'
+import ProposalForm from './ProposalForm.vue'
+import { audiences, emptyProposal, type Article } from './knowledge'
+import { useAttachments } from './useAttachments'
 import { useDetail } from './useDetail'
 
 const route = useRoute()
@@ -22,6 +26,9 @@ function resetRetry() {
   Object.assign(retry, { sourceId: '', reason: '', runId: '' })
 }
 const reply = reactive({ body: '', confirmed: false, channel: 'phone', contactedAt: '' })
+const files = useAttachments('caseId')
+const proposal = ref(emptyProposal())
+const proposed = shallowRef('')
 const format = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
 const prefixPattern = String.raw`(?:\S{6}|\S{8})`
 const eventNames: Record<string, string> = {
@@ -64,7 +71,14 @@ const { data, busy, error, notice, reload, save } = useDetail(() => id.value, lo
   resetClues()
   resetReply()
   resetRetry()
+  files.reset()
+  proposal.value = emptyProposal()
+  proposed.value = ''
   tab.value = 'case'
+}, {
+  invalid_article: '請填寫所有欄位。標題 200 字、其他欄位各 4,000 字以內。',
+  invalid_audience: '找不到指定的團隊，請核對團隊代碼。',
+  case_not_resolved: '案件已不是已解決或結案，暫時無法提出案例。',
 })
 const detail = computed(() => data.value?.detail)
 const record = computed(() => detail.value?.record)
@@ -76,6 +90,7 @@ const canReply = computed(() => detail.value?.allowedActions.includes('reply'))
 const engineer = computed(() => session.user?.roles.some(role => role === 'engineer' || role === 'engineering_lead'))
 const editing = shallowRef(false)
 const active = computed(() => record.value?.status !== 'closed')
+const canPropose = computed(() => session.canWrite && ['resolved', 'closed'].includes(record.value?.status ?? ''))
 const canInvestigate = computed(() => active.value && session.canWrite && record.value?.status !== 'resolved')
 const running = computed(() => ['searching', 'verifying', 'analyzing'].includes(current.value ?? ''))
 const stalled = computed(() => ['unknown', 'failed', 'cancelled'].includes(data.value?.run?.providerState ?? ''))
@@ -86,6 +101,10 @@ const gaps = computed(() => engineer.value ? [...new Set((data.value?.run?.cover
 const hasDraft = computed(() => !!(operation.action || operation.reason || reply.body || reply.contactedAt ||
   retry.reason || retry.sourceId || supplement.reason || supplement.candidateId || Object.values(supplement.clues).some(Boolean)))
 
+// Pending uploads survive a reload of the case.
+watch(data, value => {
+  if (value) files.merge(value.detail.attachments)
+})
 watch(data, value => {
   if (!value) {
     editing.value = false
@@ -147,6 +166,16 @@ function investigate() {
   }
   if (clues.occurredAt) clues.occurredAt = new Date(clues.occurredAt).toISOString()
   void save(endpoint, { reason, previousRunId: record.value.runId, clues }, record.value.version, resetClues)
+}
+
+function propose() {
+  const { title, symptoms, confirmedCause, solution } = proposal.value
+  void save('/knowledge', {
+    caseId: id.value, title, symptoms, confirmedCause, solution, audiences: audiences(proposal.value),
+  }, undefined, result => {
+    proposed.value = (result as Article).id
+    proposal.value = emptyProposal()
+  })
 }
 
 function useSuggestion(body?: string) {
@@ -223,8 +252,11 @@ function logReply() {
               <p v-if="detail.intake?.contact">聯絡資訊　{{ detail.intake.contact }}</p>
               <p v-for="(value, key) in detail.intake?.clues" :key="key">{{ fields[key] }}　{{ value }}</p>
               <p v-if="detail.intake?.externalRef">外部編號　{{ detail.intake.externalRef }}</p>
-              <p v-if="detail.intake?.attachmentIds?.length">附件　{{ detail.intake.attachmentIds.join('、') }}</p>
             </details>
+          </section>
+          <section aria-labelledby="attachments">
+            <h2 id="attachments">附件</h2>
+            <AttachmentPanel :files="files" :writable="active && session.canWrite" @add="files.add($event, id)" />
           </section>
           <section v-if="data.run">
             <h2>調查進度 · 第 {{ data.run.run.revision }} 版</h2>
@@ -305,6 +337,15 @@ function logReply() {
                 <ElButton type="primary" native-type="submit" :disabled="busy || !operation.action || !available.includes(operation.action)">確認操作</ElButton>
               </fieldset>
             </form>
+          </section>
+          <section v-if="canPropose || proposed">
+            <h2 id="proposal">案例知識</h2>
+            <p v-if="proposed">案例已送出審核。<RouterLink :to="{ path: '/knowledge', query: { id: proposed } }">查看提案</RouterLink></p>
+            <ProposalForm v-if="canPropose && proposal.open" v-model="proposal" :busy="busy" @submit="propose" @cancel="proposal = emptyProposal()" />
+            <template v-else-if="canPropose">
+              <p>把已確認的原因與解法分享給其他團隊，審核後才能搜尋。</p>
+              <ElButton @click="proposal.open = true">提出案例</ElButton>
+            </template>
           </section>
           <section v-if="active && canReply">
             <h2 id="reply" tabindex="-1">客服回覆</h2>

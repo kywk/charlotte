@@ -28,14 +28,14 @@ export class HttpError extends Error {
   constructor(readonly status: number, readonly code = '') { super(String(status)) }
 }
 
-async function request(path: string, init: RequestInit = {}) {
+export async function request(path: string, init: RequestInit = {}, timeout = 15000) {
   const response = await fetch('/api/v1' + path, {
     credentials: 'same-origin', cache: 'no-store',
     ...init,
-    signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+    signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
     headers: {
       ...(init.method && { 'X-Charlotte-CSRF': '1' }),
-      ...(init.body && { 'Content-Type': 'application/json' }),
+      ...(typeof init.body === 'string' && { 'Content-Type': 'application/json' }),
       ...init.headers,
     },
   })
@@ -46,8 +46,8 @@ async function request(path: string, init: RequestInit = {}) {
   return response
 }
 
-export async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  return (await request(path, init)).json()
+export async function json<T>(path: string, init?: RequestInit, timeout?: number): Promise<T> {
+  return (await request(path, init, timeout)).json()
 }
 
 async function list<T>(path: string, signal: AbortSignal) {
