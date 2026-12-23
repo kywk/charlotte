@@ -62,6 +62,7 @@ async function list<T>(path: string, signal: AbortSignal) {
 export const api = {
   me: () => json<Session>('/me'),
   login: (data: Login) => json<Session>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  ldap: (data: Login) => json<Session>('/auth/ldap', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   callback: (code: string, state: string) =>
     json<Session>('/auth/oidc/callback?' + new URLSearchParams({ code, state })),

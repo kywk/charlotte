@@ -24,6 +24,7 @@ type Server struct {
 	DB        *pgxpool.Pool
 	secure    bool
 	oidc      *oidcLogin
+	ldap      *ldapLogin
 	dummyHash string
 }
 
@@ -50,6 +51,10 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) error {
 	if err := s.configureOIDC(); err != nil {
 		return err
 	}
+	if err := s.configureLDAP(); err != nil {
+		return err
+	}
+	mux.HandleFunc("POST /api/v1/auth/ldap", s.loginLDAP)
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", s.startOIDC)
@@ -151,17 +156,26 @@ func csrfOK(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Tenant   string `json:"tenant"`
-		Username string `json:"username"`
-		Password string `json:"password"`
-	}
-	if !csrfOK(w, r) || !decode(w, r, &in) {
-		return
+type loginInput struct {
+	Tenant   string `json:"tenant"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func (in *loginInput) valid(w http.ResponseWriter, r *http.Request) bool {
+	if !csrfOK(w, r) || !decode(w, r, in) {
+		return false
 	}
 	if !identifier.MatchString(in.Tenant) || in.Username == "" || in.Password == "" {
 		problem(w, 400, "invalid_login")
+		return false
+	}
+	return true
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	var in loginInput
+	if !in.valid(w, r) {
 		return
 	}
 	var hash string
