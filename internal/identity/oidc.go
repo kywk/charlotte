@@ -83,7 +83,7 @@ func (s *Server) startOIDC(w http.ResponseWriter, r *http.Request) {
 	}
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	tenant := q.Get("tenant")
-	if err != nil || q.Has("tenant") && (len(q["tenant"]) != 1 || !loginTenant.MatchString(tenant)) {
+	if err != nil || q.Has("tenant") && (len(q["tenant"]) != 1 || !identifier.MatchString(tenant)) {
 		problem(w, 400, "invalid_tenant")
 		return
 	}

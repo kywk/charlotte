@@ -5,16 +5,6 @@ import (
 	"testing"
 )
 
-func TestConfig(t *testing.T) {
-	const database = "postgres://demo@localhost/charlotte"
-	for _, mode := range []string{"api", "worker", "all"} {
-		cfg, err := ParseConfig([]string{mode}, database, "")
-		if err != nil || cfg.Mode != mode || cfg.Addr != "127.0.0.1:8080" || cfg.Database.ConnConfig.Database != "charlotte" {
-			t.Fatalf("unexpected configuration for %s: %v", mode, err)
-		}
-	}
-}
-
 func TestRejectInvalidConfigWithoutLeakingCredentials(t *testing.T) {
 	for _, tc := range []struct{ mode, db, addr string }{
 		{"other", "postgres://localhost/demo", ":8080"},

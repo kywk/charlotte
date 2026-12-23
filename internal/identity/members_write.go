@@ -27,7 +27,7 @@ func (c *memberChange) validate(create bool) bool {
 	if c.PrincipalID == nil && c.TeamIDs == nil && c.Roles == nil && c.Active == nil {
 		return false
 	}
-	if c.PrincipalID != nil && !memberIdentifier.MatchString(*c.PrincipalID) {
+	if c.PrincipalID != nil && !identifier.MatchString(*c.PrincipalID) {
 		return false
 	}
 	if c.Roles != nil && len(*c.Roles) == 0 {
@@ -39,7 +39,7 @@ func (c *memberChange) validate(create bool) bool {
 			continue
 		}
 		for _, id := range *ids {
-			if !memberIdentifier.MatchString(id) {
+			if !identifier.MatchString(id) {
 				return false
 			}
 		}
@@ -55,7 +55,7 @@ func (s *Server) writeMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.Header.Get("Idempotency-Key")
-	if len(r.Header.Values("Idempotency-Key")) != 1 || !memberIdentifier.MatchString(key) {
+	if len(r.Header.Values("Idempotency-Key")) != 1 || !identifier.MatchString(key) {
 		problem(w, 400, "invalid_idempotency_key")
 		return
 	}
@@ -64,7 +64,7 @@ func (s *Server) writeMember(w http.ResponseWriter, r *http.Request) {
 	op, status, match := "createMember", 201, ""
 	if !create {
 		op, status, match = "updateMember", 200, r.Header.Get("If-Match")
-		if !memberIdentifier.MatchString(id) || match == "" || len(r.Header.Values("If-Match")) != 1 {
+		if !identifier.MatchString(id) || match == "" || len(r.Header.Values("If-Match")) != 1 {
 			problem(w, 400, "invalid_precondition")
 			return
 		}

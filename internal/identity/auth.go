@@ -10,7 +10,6 @@ import (
 	"mime"
 	"net/http"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -152,8 +151,6 @@ func csrfOK(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-var loginTenant = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
-
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Tenant   string `json:"tenant"`
@@ -163,7 +160,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !csrfOK(w, r) || !decode(w, r, &in) {
 		return
 	}
-	if !loginTenant.MatchString(in.Tenant) || in.Username == "" || in.Password == "" {
+	if !identifier.MatchString(in.Tenant) || in.Username == "" || in.Password == "" {
 		problem(w, 400, "invalid_login")
 		return
 	}
@@ -203,19 +200,27 @@ func scanActor(row pgx.Row, bearer bool) (Actor, error) {
 	var a Actor
 	var scopes []string
 	err := row.Scan(&a.TenantID, &a.MemberID, &a.UserID, &a.Version, &a.Roles, &a.TeamIDs, &scopes)
-	a.Permissions = []string{}
-	for _, permission := range []string{"cases:read", "members:manage"} {
-		if bearer && !slices.Contains(scopes, permission) {
+	a.Permissions = permissions(a.Roles, scopes, bearer)
+	return a, err
+}
+
+func permissions(roles, scopes []string, bearer bool) []string {
+	grants := []string{}
+	for _, role := range roles {
+		var grant string
+		switch role {
+		case "admin":
+			grant = "members:manage"
+		case "support", "support_lead", "engineer", "engineering_lead":
+			grant = "cases:read"
+		default:
 			continue
 		}
-		for _, role := range a.Roles {
-			if permission == "members:manage" && role == "admin" || permission == "cases:read" && slices.Contains([]string{"support", "support_lead", "engineer", "engineering_lead"}, role) {
-				a.Permissions = append(a.Permissions, permission)
-				break
-			}
+		if (!bearer || slices.Contains(scopes, grant)) && !slices.Contains(grants, grant) {
+			grants = append(grants, grant)
 		}
 	}
-	return a, err
+	return grants
 }
 
 const sessionLife = 8 * time.Hour

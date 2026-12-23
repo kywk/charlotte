@@ -38,6 +38,7 @@ paths:
     get:
       operationId: finishOidc
       summary: 完成登入並建立工作階段
+      description: 工作台在 /auth/callback 取得 code 和 state 後，由原瀏覽器攜帶發起時的 Cookie 呼叫本操作。
       tags:
       - auth
       security: []
@@ -70,6 +71,13 @@ paths:
       tags:
       - auth
       security: []
+      parameters:
+      - name: X-Charlotte-CSRF
+        in: header
+        required: true
+        schema:
+          type: string
+          const: '1'
       requestBody:
         required: true
         content:
@@ -91,6 +99,8 @@ paths:
       summary: 終止登入
       tags:
       - auth
+      parameters:
+      - $ref: '#/components/parameters/CookieWrite'
       responses:
         '204':
           description: 已完成
@@ -152,6 +162,7 @@ paths:
     get:
       operationId: listSystems
       summary: 可選的發生系統
+      description: 需 cases:read 權限。僅回傳目前租戶中透過成員團隊可見的系統。
       tags:
       - systems
       parameters:
@@ -170,6 +181,7 @@ paths:
     get:
       operationId: listTeams
       summary: 可分派團隊
+      description: 需 cases:read 權限。僅回傳目前租戶中成員所屬的團隊。
       tags:
       - teams
       parameters:
@@ -1472,9 +1484,11 @@ paths:
     post:
       operationId: createMember
       summary: 新增成員
+      description: 需 members:manage 權限。principalId 必須在目前租戶的身分目錄中。
       tags:
       - members
       parameters:
+      - $ref: '#/components/parameters/CookieWrite'
       - $ref: '#/components/parameters/Idempotency'
       requestBody:
         required: true
@@ -1528,9 +1542,11 @@ paths:
     patch:
       operationId: updateMember
       summary: 變更或停用成員
+      description: 需 members:manage 權限。更新成功會使該成員原有的工作階段與 Bearer 權杖失效。
       tags:
       - members
       parameters:
+      - $ref: '#/components/parameters/CookieWrite'
       - name: id
         in: path
         required: true
@@ -1659,6 +1675,14 @@ components:
       type: http
       scheme: bearer
   parameters:
+    CookieWrite:
+      name: X-Charlotte-CSRF
+      in: header
+      description: 使用工作階段 Cookie 時必填。Bearer 請求可省略。
+      required: false
+      schema:
+        type: string
+        const: '1'
     Idempotency:
       name: Idempotency-Key
       in: header

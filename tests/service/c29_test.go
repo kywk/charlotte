@@ -150,6 +150,7 @@ func TestC29(t *testing.T) {
 		t.Fatal("administration does not grant case access")
 	}
 	admin.request("GET", "/members/e1", 404, nil)
+	admin.request("GET", "/systems", 403, nil)
 	page := admin.request("GET", "/members?limit=1", 200, nil)
 	if len(page.Items) != 1 || page.NextCursor == "" {
 		t.Fatal("missing member page")
@@ -159,6 +160,7 @@ func TestC29(t *testing.T) {
 		t.Fatal("member pagination escaped tenant or repeated a result")
 	}
 	member := map[string]any{"principalId": "new-user", "teamIds": []string{"desk"}, "roles": []string{"reviewer"}, "active": true}
+	admin.request("POST", "/members", 403, member, "Idempotency-Key", "create-reviewer", "X-Charlotte-CSRF", "")
 	create := func(want int) response {
 		return admin.request("POST", "/members", want, member, "Idempotency-Key", "create-reviewer")
 	}
@@ -183,10 +185,12 @@ func TestC29(t *testing.T) {
 	stale.http.Jar.SetCookies(u, east.http.Jar.Cookies(u))
 	east.request("POST", "/auth/logout", 204, nil)
 	stale.request("GET", "/me", 401, nil)
-	var audits int
-	must(t, database(t).QueryRow(t.Context(), "SELECT count(*) FROM audit_events WHERE tenant_id='west' AND principal_id='supervisor'").Scan(&audits))
-	if audits < 3 {
-		t.Fatal("missing member audit trail")
+	var created, updated int
+	must(t, database(t).QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE action='createMember'),
+		count(*) FILTER (WHERE action='updateMember' AND resource_id='w1')
+		FROM audit_events WHERE tenant_id='west' AND principal_id='supervisor' AND result='success'`).Scan(&created, &updated))
+	if created != 1 || updated != 2 {
+		t.Fatalf("expected one creation and two changes, got %d and %d", created, updated)
 	}
 	if os.Getenv("CHARLOTTE_BROWSER") == "1" {
 		t.Run("Workbench", func(t *testing.T) { workbench(t, origin, base, data.password) })

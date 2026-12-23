@@ -29,7 +29,7 @@ type memberChoice struct {
 	Name string `json:"name"`
 }
 
-var memberIdentifier = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+var identifier = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 const memberSelect = `
  SELECT m.id,m.version,m.principal_id,m.active,
@@ -57,6 +57,10 @@ func (s *Server) registerMembers(mux *http.ServeMux) {
 				return
 			}
 			if resource == "members" && !canManageMembers(w, a) {
+				return
+			}
+			if resource != "members" && !slices.Contains(a.Permissions, "cases:read") {
+				problem(w, 403, "forbidden")
 				return
 			}
 			s.memberPage(w, r, a, resource, key)
@@ -93,7 +97,7 @@ func (s *Server) getMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if !memberIdentifier.MatchString(id) {
+	if !identifier.MatchString(id) {
 		problem(w, 400, "invalid_id")
 		return
 	}
@@ -140,7 +144,7 @@ func (s *Server) memberPage(w http.ResponseWriter, r *http.Request, a Actor, res
 			return
 		}
 		after = string(raw[sha256.Size:])
-		if !memberIdentifier.MatchString(after) || !hmac.Equal(raw[:sha256.Size], memberCursorMAC(key, a, resource, after)) {
+		if !identifier.MatchString(after) || !hmac.Equal(raw[:sha256.Size], memberCursorMAC(key, a, resource, after)) {
 			problem(w, 400, "invalid_cursor")
 			return
 		}
