@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef } from 'vue'
 import { ElButton } from 'element-plus'
+import { identifier, validEndpoint } from './endpoint'
 import { fieldNames, type SourceInput } from './useSources'
 
 const { source, busy, error } = defineProps<{ source: SourceInput | null; busy: boolean; error: string }>()
 const emit = defineEmits<{ save: [input: SourceInput]; cancel: [] }>()
-const identifier = '[A-Za-z0-9._\\-]{1,128}'
 const draft = reactive({
   name: source?.name ?? '',
   endpoint: source?.endpoint ?? '',
@@ -27,17 +27,6 @@ const draft = reactive({
 const split = (text: string) => [...new Set(text.split(/[,，]/).map(item => item.trim()).filter(Boolean))]
 const validation = shallowRef('')
 const needsRef = computed(() => draft.authMode !== 'none')
-
-function validEndpoint(value: string) {
-  try {
-    const url = new URL(value)
-    const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(url.hostname)
-    return !url.username && !url.password && !/[?#]/.test(value) &&
-      (url.protocol === 'https:' || (url.protocol === 'http:' && local))
-  } catch {
-    return false
-  }
-}
 
 function submit() {
   const indices = split(draft.indices)

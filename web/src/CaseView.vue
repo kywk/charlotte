@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef, watch } from 'vue'
+import { computed, nextTick, reactive, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { HttpError, json } from './api'
@@ -78,6 +78,7 @@ const editing = shallowRef(false)
 const active = computed(() => record.value?.status !== 'closed')
 const canInvestigate = computed(() => active.value && session.canWrite && record.value?.status !== 'resolved')
 const running = computed(() => ['searching', 'verifying', 'analyzing'].includes(current.value ?? ''))
+const stalled = computed(() => ['unknown', 'failed', 'cancelled'].includes(data.value?.run?.providerState ?? ''))
 const gaps = computed(() => engineer.value ? [...new Set((data.value?.run?.coverage ?? [])
   .flatMap(phase => phase.sources ?? [])
   .filter(source => source.status !== 'complete' || source.truncated)
@@ -155,6 +156,14 @@ function useSuggestion(body?: string) {
   reply.confirmed = false
 }
 
+async function goTo(target: string) {
+  tab.value = 'work'
+  await nextTick()
+  const heading = document.getElementById(target)
+  heading?.scrollIntoView({ block: 'start' })
+  heading?.focus({ preventScroll: true })
+}
+
 function useCurrentTime() {
   const now = new Date()
   reply.contactedAt = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 23)
@@ -196,6 +205,11 @@ function logReply() {
             <small>下一步</small>
             <h2>{{ detail.nextStep }}</h2>
             <p v-if="data.run && data.run.nextStep !== detail.nextStep">{{ data.run.nextStep }}</p>
+            <div v-if="stalled" class="bar" role="group" aria-label="分析未完成的後續處理">
+              <ElButton v-if="engineer && data.run?.evidence?.length" @click="goTo('timeline')">查看事件時間線</ElButton>
+              <ElButton v-if="canInvestigate && !running" @click="goTo('supplement')">補充線索重新調查</ElButton>
+              <ElButton v-if="active && canReply" @click="goTo('reply')">前往客服回覆</ElButton>
+            </div>
             <p v-for="q in assessment?.questions" :key="q">待補問　{{ q }}</p>
             <template v-if="assessment">
               <h2>{{ assessment.preliminary ? '初步研判' : '研判摘要' }}</h2>
@@ -293,7 +307,7 @@ function logReply() {
             </form>
           </section>
           <section v-if="active && canReply">
-            <h2>客服回覆</h2>
+            <h2 id="reply" tabindex="-1">客服回覆</h2>
             <template v-if="assessment?.suggestedReply">
               <p>建議回覆草稿，尚未送出　{{ assessment.suggestedReply }}</p>
               <ElButton :disabled="busy || !!reply.body.trim()"
@@ -315,7 +329,7 @@ function logReply() {
             </form>
           </section>
           <section v-if="canInvestigate">
-            <h2>補件與確認候選</h2>
+            <h2 id="supplement" tabindex="-1">補件與確認候選</h2>
             <p v-if="data.run">目前調查 · 第 {{ data.run.run.revision }} 版</p>
             <form @submit.prevent="investigate">
               <fieldset :disabled="busy || running">
