@@ -57,11 +57,14 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 }
 
 type request struct {
-	ctx       context.Context
-	tx        pgx.Tx
-	actor     identity.Actor
-	lookup    *investigation.Lookup
-	project   func([]investigation.Evidence, []string)
+	ctx     context.Context
+	tx      pgx.Tx
+	actor   identity.Actor
+	lookup  *investigation.Lookup
+	project func([]investigation.Evidence, []string)
+	// Set by a read that needs an outside answer before it can run again.
+	fetch     func()
+	vector    *queryVector
 	r         *http.Request
 	body, key []byte
 	now       time.Time
@@ -231,6 +234,12 @@ func (s *server) handle(pattern string, run handler) {
 				extra, gaps = nil, nil
 			}
 		}
+		if err == nil && !write && q.fetch != nil {
+			// Always read again: access may have changed during the external call.
+			q.fetch()
+			q.fetch = nil
+			err = pgx.BeginFunc(q.ctx, s.db, process)
+		}
 		if err == nil && q.project != nil {
 			q.project(extra, gaps)
 		}
@@ -289,10 +298,15 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 			Record  struct{ ID string }
 			CaseID  string
 			CaseIDs []string
+			// Set when the receipt holds a reference instead of the answer.
+			ArticleID string
 		}
 		if len(saved.Data) > 0 && saved.Data[0] == '{' {
 			if err := json.Unmarshal(saved.Data, &data); err != nil {
 				return result{}, err
+			}
+			if data.ArticleID != "" {
+				return q.replayArticle(saved, data.ArticleID)
 			}
 			for _, id := range append(data.CaseIDs, data.CaseID, data.Record.ID) {
 				if id != "" {
@@ -311,7 +325,11 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	raw, err := json.Marshal(res.data)
+	answer := res.data
+	if v, ok := answer.(interface{ reference() any }); ok {
+		answer = v.reference()
+	}
+	raw, err := json.Marshal(answer)
 	if err != nil {
 		return result{}, err
 	}

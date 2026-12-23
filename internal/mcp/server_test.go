@@ -51,6 +51,13 @@ func setup(grants ...string) *harness {
 	mux.HandleFunc("GET /api/v1/cases/c1", read(`{"record":{"id":"c1"},"intake":{"contact":"private-contact"},"events":[],"allowedActions":["assign"]}`))
 	mux.HandleFunc("GET /api/v1/cases/c1/investigations/r1", read(`{"run":{"id":"r1"},"candidates":[],"assessment":{"summary":"guess"},
  "evidence":[{"id":"late","at":"2026-01-02T02:15:01.5Z"},{"id":"early","at":"2026-01-02T10:15:01+08:00"}]}`))
+	mux.HandleFunc("GET /api/v1/knowledge", func(w http.ResponseWriter, r *http.Request) {
+		body := `{"items":[]}`
+		if v := r.URL.Query(); v.Get("status") == "approved" && v.Get("q") == "a&b=c" {
+			body = `{"items":[{"id":"k1","title":"合成案例","symptoms":"s","confirmedCause":"c","solution":"d","caseId":"private-case","reviewReason":"private-reason"}]}`
+		}
+		read(body)(w, r)
+	})
 	mux.HandleFunc("GET /api/v1/cases/down", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) })
 	mux.HandleFunc("GET /api/v1/cases/revoked", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) })
 	return h
@@ -216,7 +223,9 @@ func TestToolResultsAndAudit(t *testing.T) {
 		"summary":    {"case_summary", `{"caseId":"c1"}`, "mcp:case_summary success c1", []string{`"record"`}, []string{"private-contact", "allowedActions"}},
 		"candidates": {"case_candidates", `{"caseId":"c1","runId":"r1"}`, "mcp:case_candidates success c1/r1", []string{`"candidates"`}, []string{"evidence", "guess"}},
 		"evidence":   {"source_evidence", `{"caseId":"c1","runId":"r1","evidenceId":"late"}`, "mcp:source_evidence success c1/r1/late", []string{"late"}, []string{"early"}},
-		"no history": {"search_cases_knowledge", `{"query":"private-words"}`, "mcp:search_cases_knowledge success ", []string{`"items":[]`, "尚無核准"}, []string{"private-words"}},
+		"no history": {"search_cases_knowledge", `{"query":"private-words"}`, "mcp:search_cases_knowledge success ", []string{`"items":[]`, "查無"}, []string{"private-words"}},
+		"history": {"search_cases_knowledge", `{"query":"a&b=c"}`, "mcp:search_cases_knowledge success ",
+			[]string{"合成案例", `"confirmedCause":"c"`, "歷史案例只供查證方向，不代表本案原因相同。"}, []string{"private-case", "private-reason"}},
 
 		"unknown evidence": {"source_evidence", `{"caseId":"c1","runId":"r1","evidenceId":"x"}`, "mcp:source_evidence not_found ", []string{"not_found"}, nil},
 		"unknown case":     {"case_summary", `{"caseId":"c9"}`, "mcp:case_summary not_found ", []string{"not_found"}, nil},

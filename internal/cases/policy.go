@@ -275,6 +275,11 @@ func patchSettings(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
+	if _, ok := fields["knowledgeRef"]; ok {
+		if err := q.embedAgain(); err != nil {
+			return result{}, err
+		}
+	}
 	return q.settings(v), nil
 }
 
