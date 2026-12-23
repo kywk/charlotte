@@ -66,6 +66,8 @@ type Event struct {
 	At                                              time.Time
 	Origin                                          Origin
 	TraceID, Service, EventID, Reference, ErrorCode string
+	Outcome                                         string `json:",omitempty"`
+	Message                                         string `json:",omitempty"`
 	SpanID, ParentSpanID                            string
 	Keys                                            map[string]string
 }
@@ -95,6 +97,7 @@ type Candidate struct {
 type Evidence struct {
 	ID         string      `json:"id"`
 	Kind       string      `json:"kind"`
+	Outcome    string      `json:"outcome,omitempty"`
 	Summary    string      `json:"summary"`
 	At         time.Time   `json:"at"`
 	Service    string      `json:"service,omitempty"`

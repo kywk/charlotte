@@ -2478,6 +2478,9 @@ components:
           - location
           - deployment
           - link
+        outcome:
+          type: string
+          enum: [ok, error, timeout, unknown]
         origins:
           type: array
           description: 工程檢視保留事件所有副本的出處與原始時間
@@ -3049,6 +3052,15 @@ components:
           type: boolean
         fields:
           type: object
+          properties:
+            outcome:
+              type: string
+              minLength: 1
+              description: 執行結果或 HTTP 狀態碼欄位，僅供讀取
+            message:
+              type: string
+              minLength: 1
+              description: 訊息欄位，僅保留遮罩後前 300 字
           additionalProperties:
             type: string
             minLength: 1

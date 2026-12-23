@@ -2,10 +2,13 @@ package investigation
 
 import (
 	"encoding/json"
+	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type elasticJSON map[string]any
@@ -88,7 +91,7 @@ func elasticQuery(s Source, q Query) (elasticJSON, func(Event) bool) {
 		filters = append(filters, elasticJSON{"terms": elasticJSON{s.Fields["service"]: s.Services}})
 	}
 	var fields []string
-	for _, name := range elasticNames {
+	for _, name := range slices.Concat(elasticNames, []string{"outcome", "message"}) {
 		if path := s.Fields[name]; path != "" {
 			fields = append(fields, path)
 		}
@@ -131,12 +134,23 @@ func elasticEvent(s Source, row elasticHit, loc *time.Location) (Event, bool) {
 		return Event{}, false
 	}
 	delete(values, "timestamp")
-	return Event{
+	event := Event{
 		At: at.UTC(), Origin: Origin{SourceID: s.ID, Index: row.Index, DocumentID: row.ID, OriginalTime: raw},
 		TraceID: values["traceId"], ErrorCode: values["errorCode"], Service: values["service"],
 		EventID: values["eventId"], Reference: values["reference"], SpanID: values["spanId"],
 		ParentSpanID: values["parentSpanId"], Keys: values,
-	}, true
+	}
+	event.Outcome = "unknown"
+	if path := s.Fields["outcome"]; path != "" {
+		event.Outcome = normalizeOutcome(elasticValue(row.Source, path))
+	} else if event.ErrorCode != "" {
+		event.Outcome = "error"
+	}
+	if path := s.Fields["message"]; path != "" {
+		msg := []rune(NewMasker(event.Identifiers())(strings.TrimSpace(elasticValue(row.Source, path))))
+		event.Message = string(msg[:min(300, len(msg))])
+	}
+	return event, true
 }
 
 func elasticValue(source map[string]any, path string) string {
@@ -178,4 +192,100 @@ func elasticTime(raw string, loc *time.Location) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
+}
+
+func normalizeOutcome(raw string) string {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	switch value {
+	case "ok", "success", "successful", "succeeded", "pass", "passed", "complete", "completed", "true", "成功":
+		return "ok"
+	case "error", "failed", "failure", "fail", "exception", "fatal", "false", "失敗", "錯誤":
+		return "error"
+	case "timeout", "timedout", "timed out", "time_out", "time-out", "deadline exceeded", "逾時", "超時":
+		return "timeout"
+	}
+	code, _ := strconv.Atoi(value)
+	switch {
+	case code == 408 || code == 504:
+		return "timeout"
+	case code >= 200 && code < 400:
+		return "ok"
+	case code >= 400 && code < 600:
+		return "error"
+	}
+	return "unknown"
+}
+
+func (e Event) Identifiers() []string {
+	ids := []string{e.TraceID, e.EventID, e.Reference, e.SpanID, e.ParentSpanID, e.Origin.DocumentID}
+	for k, v := range e.Keys {
+		switch k {
+		case "errorCode", "service", "operation", "symbol":
+		default:
+			ids = append(ids, v)
+		}
+	}
+	return ids
+}
+
+var possibleIPv6 = regexp.MustCompile(`(?i)[a-f0-9:]*:[a-f0-9:]*:[a-f0-9:.]*`)
+
+var sensitiveText = regexp.MustCompile(`(?i)` + strings.Join([]string{
+	`["']?[\w.-]*(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|authorization|credential|密碼|權杖)["']?\s*[:=]\s*(?:bearer\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;，。}]+)`,
+	`bearer\s+[^\s,;，。}"']+`,
+	`(?:[a-z][a-z0-9+.-]*://|www\.)[^\s<>"'，。]+`,
+	`[\w.%+-]+@[\w.-]+\.[a-z]{2,}`,
+	`eyJ[\w-]*\.[\w-]+\.[\w-]*`,
+	`[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|[a-f0-9]{16,}`,
+	`(?:\d{1,3}\.){3}\d{1,3}`,
+	`[a-z][1289]\d{8}`,
+	`(?:\+?\d{1,3}[- .]?)?\(?\d{2,4}\)?[- .]?\d{3,4}[- .]?\d{3,4}(?:[- ]?\d{3,4})*\d*|\d{8,}`,
+}, "|"))
+
+// NewMasker compiles the known identifiers once for the entire round.
+func NewMasker(known []string) func(string) string {
+	var terms []string
+	for _, id := range known {
+		id = strings.TrimSpace(id)
+		if utf8.RuneCountInString(id) >= 4 {
+			terms = append(terms, regexp.QuoteMeta(id))
+		}
+	}
+	var ids *regexp.Regexp
+	if len(terms) > 0 {
+		slices.Sort(terms)
+		var err error
+		ids, err = regexp.Compile("(?i)" + strings.Join(slices.Compact(terms), "|"))
+		if err != nil {
+			return func(string) string { return "[遮罩]" }
+		}
+		ids.Longest()
+	}
+	return func(text string) string {
+		// Match the original text so a numeric mask cannot split a known ID.
+		spans := sensitiveText.FindAllStringIndex(text, -1)
+		if ids != nil {
+			spans = append(spans, ids.FindAllStringIndex(text, -1)...)
+		}
+		for _, span := range possibleIPv6.FindAllStringIndex(text, -1) {
+			if ip, err := netip.ParseAddr(text[span[0]:span[1]]); err == nil && ip.Is6() {
+				spans = append(spans, span)
+			}
+		}
+		if len(spans) == 0 {
+			return text
+		}
+		slices.SortFunc(spans, func(a, b []int) int { return a[0] - b[0] })
+		var out strings.Builder
+		end := 0
+		for _, span := range spans {
+			if span[0] >= end {
+				out.WriteString(text[end:span[0]])
+				out.WriteString("[遮罩]")
+			}
+			end = max(end, span[1])
+		}
+		out.WriteString(text[end:])
+		return out.String()
+	}
 }
