@@ -13,13 +13,18 @@
 ├── fixtures/dogstack/  # 一次性資料庫與合成服務發布
 ├── cmd/charlotte/  # api、worker、all 入口
 ├── internal/
-│   ├── cases/  # 受理、狀態、調查與系統異常 API
+│   ├── cases/  # 受理、調查、異常、附件、知識、統計與設定 API
 │   ├── analysis/  # 分析管道、送件遮罩、回覆契約與引用核對
 │   ├── investigation/  # 多座日誌查詢、候選分組、事件圖、來源授權與版本查證
+│   ├── files/  # 附件儲存與掃描
+│   ├── knowledge/  # 案例遮罩、向量與搜尋排序
+│   ├── notify/  # 通知事件、投遞與重試
+│   ├── retention/  # 保存類別與核准天數
+│   ├── sites/  # 辨識、向量與通知端點的部署核准
 │   ├── sla/  # 工作日曆、雙期限與暫停
 │   ├── identity/  # 本機、OIDC、LDAP 登入、授權與成員
 │   ├── mcp/  # 唯讀 MCP 工具與稽核
-│   ├── jobs/  # 領取、租約、調查與分析輪次、恢復
+│   ├── jobs/  # 領取、租約、調查、分析、辨識、投遞與到期清除
 │   └── platform/  # 設定、健康與指標
 ├── db/migration/  # Flyway 版本化遷移
 ├── deploy/  # 合成資料庫與驗收腳本

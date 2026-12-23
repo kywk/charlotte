@@ -1,6 +1,6 @@
 # 部署、資料保存與營運
 
-第 5 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+第 6 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
 
 ## 啟動方式
 
@@ -24,7 +24,7 @@ go build -o .local/charlotte ./cmd/charlotte
 npm ci --prefix web
 ```
 
-[版本檔](../../deploy/versions.sh) 固定 PostgreSQL 16.11 Alpine 和 Flyway 13.13.0。資料庫只開放本機隨機埠，`url` 的輸出含密碼，不記入日誌。Flyway 只讀掛載 [db/migration](../../db/migration/)。`bash deploy/db.sh psql` 接受標準輸入的 SQL。空庫不附任何租戶或預設密碼。
+[版本檔](../../deploy/versions.sh) 固定含 pgvector 的 PostgreSQL 16 映像（以摘要鎖定）和 Flyway 13.13.0。Docker 預設位址池用盡時，以 `CHARLOTTE_DB_SUBNET` 指定空閒網段。資料庫只開放本機隨機埠，`url` 的輸出含密碼，不記入日誌。Flyway 只讀掛載 [db/migration](../../db/migration/)。`bash deploy/db.sh psql` 接受標準輸入的 SQL。空庫不附任何租戶或預設密碼。
 
 | 目的 | 同一組環境變數下的前景命令 |
 |---|---|
@@ -37,7 +37,7 @@ npm ci --prefix web
 
 **身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 6 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V6](../../db/migration/V6__analyses.sql) 並執行 validate，再啟動新版 API 與 Worker。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。異常修復只寫入 notification_outbox，未接外送服務。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 7 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V7](../../db/migration/V7__operations.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
 
 **工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
 
@@ -93,6 +93,57 @@ API 與 all 程序固定提供 `POST /mcp`，Worker 不提供。未配置具 `mc
 
 工具結果含報案文字與日誌摘要，接收的 Agent 應視為資料，不得當成指令執行。
 
+## 啟用附件與辨識
+
+未設定 `CHARLOTTE_ATTACHMENTS` 或內容無效時，上傳回 503，案件仍可用文字受理。API 與 Worker 須使用相同設定，並能存取同一份儲存。
+
+1. 選擇儲存與掃描方式。`file` 的目錄須先存在，並填實體絕對路徑。
+
+   ```sh
+   export CHARLOTTE_ATTACHMENTS='{"store":"file","path":"/srv/charlotte/files","scanner":{"clamd":"127.0.0.1:3310"}}'
+   ```
+
+2. `store` 為 `s3` 時改填 `endpoint`、`bucket`、`region`、`accessKey` 與 `secretKey`。正式端點使用 HTTPS。
+3. `scanner` 必填。`format-only` 只核對檔案格式，不掃描惡意內容。clamd 連線未加密，檔案會以明文傳送，須放在本機或隔離網路。
+4. 需要辨識圖片或 PDF 時，以 `CHARLOTTE_RECOGNITION_SITES` 核准端點，再由管理員於「站點設定」開啟。
+
+   ```sh
+   export CHARLOTTE_RECOGNITION_SITES='[{"tenantId":"demo","id":"local-ocr","kind":"ocr","endpoint":"http://127.0.0.1:18081/ocr"}]'
+   ```
+
+5. `kind` 為 `ocr` 或 `multimodal`，後者另填 `model`。部署外的服務加上 `"external":true`，每次送出還須由上傳者同意。未標示時視為內部服務，不會詢問。每個租戶的每種方式只核准一個服務，核准多個時畫面無法選擇。
+
+單檔上限 10 MiB，每份草稿或案件最多 20 個，接受 PNG、JPEG、PDF 與 UTF-8 文字。文字檔只在本機解析。掃描完成前不可下載或辨識。檔案遺失或 Worker 的儲存設定有誤時，附件停在掃描中，每 30 秒重試。辨識送出後若中斷，標示為無法確認且不重送。
+
+**孤兒檔**　程序在寫入檔案後、提交資料庫前被強制終止時，儲存區可能留下沒有紀錄的檔案，到期清除不會處理。需要時停止服務，比對 attachments 的 store_key 後人工移除。
+
+## 啟用案例知識搜尋
+
+未配置向量模型時採字面搜尋。以 `CHARLOTTE_EMBEDDING_SITES` 核准 OpenAI 相容的向量端點後，管理員於「站點設定」選用。
+
+```sh
+export CHARLOTTE_EMBEDDING_SITES='[{"tenantId":"demo","id":"small","kind":"embedding","endpoint":"http://127.0.0.1:18082/v1","model":"synthetic","dimensions":384}]'
+```
+
+- 核准的案例與查詢文字會送往此端點。查詢逾三秒或失敗時退回字面搜尋。
+- 同一 `id` 換模型、維度或重新核准後，管理員須重新儲存設定，才會重建向量。
+- 餘弦距離上限 0.4 與字面涵蓋率 0.3 是暫定值，上線前以實際模型校準。
+- 送出提案時遮罩本案的聯絡資訊與識別碼。只有一個字的識別值無法遮罩，須由審核人員確認。
+
+## 啟用通知外送
+
+站內通知固定提供。Email 與 Webhook 以 `CHARLOTTE_NOTIFY_SITES` 核准後，再由管理員勾選目的地。
+
+```sh
+export CHARLOTTE_NOTIFY_SITES='[{"tenantId":"demo","id":"mail","kind":"email","endpoint":"smtp://127.0.0.1:1025","from":"charlotte@example.test"},{"tenantId":"demo","id":"hook","kind":"webhook","endpoint":"http://127.0.0.1:18083/notify","credential":"synthetic-secret"}]'
+```
+
+- **Email**　正式主機用 `smtps` 或 `submission`（STARTTLS），`smtp` 限本機回送。`credential` 填 `帳號:密碼`。收件地址由部署端寫入 directory.email。
+- **Webhook**　`credential` 必填，用來簽章。收件端以 `X-Charlotte-Timestamp`、句點與原始本文計算 HMAC-SHA256，比對 `X-Charlotte-Signature` 的 `v1=` 值，再以 `X-Charlotte-Event-ID` 去重。
+- **連結**　Worker 也須設定 `CHARLOTTE_ORIGIN`，否則外送內容沒有案件連結。
+- **重試**　暫時失敗依序等待 30 秒、2 分、10 分與 30 分，共五次。之後由管理員在「投遞紀錄」重試。Worker 中斷也計入次數，第五次中斷時可能再補送一次。
+- **取消**　換人、異常退回或解除關聯後，尚未送出的通知會取消。每次送出前重驗核准與收件權限。
+
 ## 部署拓樸
 
 ```mermaid
@@ -123,6 +174,25 @@ flowchart LR
 
 租戶政策分項設定期限，採用部署端核准的值。未配置時顯示待設定，不以猜測的天數刪除資料。到期先停止存取，再由可重試工作清除本體、索引、快取與衍生資料，保留處理時間、結果及必要稽核識別。備份依相同政策管理，還原後再次套用到期與撤回清單。
 
+部署端先以 `CHARLOTTE_RETENTION` 核准每個租戶各類別的天數範圍，管理員再於「站點設定」選定天數。
+
+```sh
+export CHARLOTTE_RETENTION='[{"tenantId":"demo","category":"attachment","minDays":30,"maxDays":365}]'
+```
+
+| category | 起算 | 清除內容 |
+|---|---|---|
+| `draft` | 最後更新 | 草稿及其附件 |
+| `attachment` | 上傳 | 檔案、檔名與辨識結果 |
+| `contact` | 結案 | 聯絡資訊 |
+| `evidence` | 結案 | 日誌證據、線索與查詢結果。保留已用額度。 |
+| `analysis` | 結案 | 送件內容與分析結果 |
+| `case` | 結案 | 整件案件及其附件、調查與通知。已核准的案例保留，移除來源案號。 |
+| `knowledge` | 審核 | 案例、向量與審核歷程 |
+| `audit` | 操作 | 稽核紀錄 |
+
+Worker 每小時清除一次。未結案的案件不會清除。撤回核准後停止刪除並記錄一筆稽核，但已到期的內容仍不顯示。未審核的提案沒有到期日，整案清除後仍保留遮罩後的文字，須由審核人員駁回。異常歷程中的關聯理由與案件識別碼不屬於任何類別，會持續保留。日誌證據清除後才提出或審核案例時，只能依案件欄位與一般規則遮罩。操作收據以全文比對清除，量大時須留意耗時，尚未做負載測試。
+
 | 類別 | 保存內容與清理範圍 |
 |---|---|
 | 案件、草稿及聯絡 | 案件歷程、實際回覆、個資與草稿分範圍授權。到期清理受影響的搜尋、副本及索引。 |
@@ -142,4 +212,6 @@ flowchart LR
 | 找不到程式 | 事發部署、正式快照、run 及清單摘要 | 修補同版索引，保留事件時間線。 |
 | AI 遲無結果 | 原操作識別、目的地、外部任務與租約 | 查詢已知任務或標記待確認，不跨管道重送。 |
 | 佇列堆積 | 延遲來源、租約及併發上限 | 調整 Worker 數量，維持每來源與整案配額。 |
-| 投遞失敗 | 事件識別、收件授權與前次收據 | 僅重試未完成管道，無法核實時人工查證。 |
+| 投遞失敗 | 「投遞紀錄」中的嘗試結果、收件地址與目的地核准 | 修正後按「重試」。對方可能已收到，依事件識別去重。 |
+| 附件停在掃描中 | Worker 的儲存與掃描設定、clamd 連線 | 修正設定並重啟 Worker，工作會自動重試。 |
+| 清除未完成 | 儲存服務狀態與 Worker 日誌 | 恢復儲存後自動重試。整案會等附件全部刪除才清除。 |

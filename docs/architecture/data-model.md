@@ -43,6 +43,8 @@ erDiagram
 
 [V6](../../db/migration/V6__analyses.sql) 的 `analyses` 每輪一列，綁定調查修訂、發起成員版本、當時管道設定及訊息識別。`packet` 是遮罩後的送件內容，`manifest` 保存代號對應的證據識別、種類與內容摘要，不含程式位置原文。送出前先把狀態寫成 `unknown`，之後只查件，不再送出同一訊息。結果保存代號，讀取時依當下授權重新核對摘要後才換回證據。`investigation_queries` 新增案件識別，並以唯一索引阻擋同案重複補查。選用的管道存於 `case_policies.settings.provider`，未設定即停用分析。
 
+[V7](../../db/migration/V7__operations.sql) 加入附件、案例知識與通知。`attachments` 屬於一份草稿或一件案件，到期或草稿捨棄後待刪檔，刪除成功才記 `purged_at`。`recognitions` 沿用分析輪次的作法，送出前先寫 `unknown`。`articles` 與來源案件分開保存，離開核准狀態時資料庫禁止留下向量。`embedding_ref` 記錄模型與維度，不同模型的向量不互相比較。`notifications` 依事件鍵與收件人去重，`deliveries` 與 `delivery_attempts` 記錄各管道的每次嘗試。受理與重開事件保存當時的工作日曆，供統計重算前幾輪期限。
+
 ## 工作流程
 
 ```mermaid

@@ -18,14 +18,29 @@
 | `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、確認候選及讀取歷次修訂。完整追蹤碼可直接查詢，前綴或錯誤碼需附事發時間。指定 candidateId 必須帶目前的 previousRunId 和 reason，不能同時補線索。 |
 | `POST /cases/{id}/investigations/{runId}/retry` | 工程人員傳入 reason 及選填的 sourceIds，省略時補查全部缺漏來源。回 202，沿用原調查修訂與查詢額度。 |
 | `/log-sources`、`/log-sources/{id}`、`POST /log-sources/{id}/test` | 管理員以 `sources:manage` 新增、查閱、PATCH 及停用[授權來源](../guides/operations.md)。連線測試只帶操作鍵和必要的授權表頭，回傳 ok、message 與 elapsedMs。 |
-| `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時產生待送通知。 |
-| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar、transitions 及查詢限制 windowsMinutes、maxCalls、maxRounds、totalSeconds。分析管道 provider 僅具 `members:manage` 者可讀寫，null 表示停用，未獲部署核准時回 422。轉移規則可收緊特定來源與目標狀態的角色及理由要求。 |
+| `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時通知關聯案件的承辦人。 |
+| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar、transitions 及查詢限制 windowsMinutes、maxCalls、maxRounds、totalSeconds。分析管道 provider 僅具 `members:manage` 者可讀寫，null 表示停用，未獲部署核准時回 422。轉移規則可收緊特定來源與目標狀態的角色及理由要求。remindMinutes 為期限前的提醒時間。通知目的地、辨識、向量模型與保存天數同樣僅具 `members:manage` 者可讀寫，須在 `approved` 列出的核准範圍內。 |
+| `POST /attachments`、`GET /attachments/{id}`、`/attachments/{id}/content` | 以 multipart 上傳到自己的草稿或可寫的案件，draftId 與 caseId 擇一。下載前重驗授權、掃描狀態與內容摘要。 |
+| `POST /attachments/{id}/recognitions`、`GET /jobs/{id}` | 送出辨識並查詢結果。外部服務須帶 `allowExternal: true`。回傳的線索不會自動寫入案件。 |
+| `/knowledge`、`/knowledge/{id}`、`/knowledge/{id}/reviews` | 由已解決或結案的案件提案，經具 `knowledge:review` 的其他人核准、駁回或撤回。帶 q 且未指定 status 時只搜尋已核准案例。 |
+| `/notifications`、`/notifications/{id}/read` | 讀取自己的站內通知並標為已讀。失去案件讀權後不再顯示。 |
+| `/deliveries`、`/deliveries/{id}/retry` | 具 `members:manage` 者查看各管道的投遞與每次嘗試，重試失敗的外送。 |
+| `/metrics`、`/metrics/cases` | 具 `metrics:read` 者依受理時間讀取統計與明細。兩者使用同一份計算，只列出有案件的區間。 |
+| `GET /audit` | 具 `audit:read` 者依時間與資源查閱操作紀錄。 |
 
 案件需 `cases:read`，寫入另需 `cases:write`。團隊範圍來自登入身分。受理會選擇可處理該系統的第一個所屬團隊（按識別碼排序），未指定系統時選第一個所屬團隊。ownerId 使用主體識別碼。個別案件的操作與補件使用目前 ETag 作為 If-Match。重送同一次寫入時保留原始內容、路徑、版本及操作鍵，變更內容或版本後請換新鍵。
 
 調查詳情依角色提供候選與分階段完整度。工程端另須 `evidence:read` 才能看各來源狀態、時間窗、事件出處與關聯依據，重試還需寫入權。查詢中再補件回 409，額度耗盡回 429。來源版本或案件範圍改變時隱藏舊證據與研判，確認和重試回 409。以 previousRunId 加 reason 另起修訂可按現行範圍重查。
 
-清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。其餘 OpenAPI 操作依批次交付。
+清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。
+
+### 附件與知識的限制
+
+- 受理時的 attachmentIds 須連同 draftId 送出。未列入的草稿附件會清除，沒有單獨刪除附件的操作。
+- 同一種辨識方式核准多個服務時須指定 providerId，否則回 422 `provider_required`。目前沒有列出 providerId 的操作。
+- 辨識結果只能以當次的 Ticket 識別查詢。
+- 案例撤回後重送原本的提案或核准請求會回 404。
+- 重開前的事件若沒有日曆快照，統計以案件目前的日曆計算。
 
 ### 工程證據
 
@@ -121,7 +136,7 @@ sequenceDiagram
 | `case_candidates` | caseId、runId | `cases:read` | 候選、已選定的操作與完整度。 |
 | `case_timeline` | caseId、runId | `cases:read`、`evidence:read` | 依時間排列的證據、來源狀態及缺口。不含 AI 研判，停用 AI 時仍可讀取。 |
 | `source_evidence` | caseId、runId、evidenceId | `cases:read`、`evidence:read` | 時間線中的一筆事件、關聯、部署或程式位置。 |
-| `search_cases_knowledge` | query，至多 200 字 | `cases:read` | 核准分享的歷史案例。目前回傳空清單及說明，不以本案或 AI 推論代替。 |
+| `search_cases_knowledge` | query，至多 200 字 | `cases:read` | 核准且可讀的歷史案例，至多 10 筆。結果只供查證方向，查無時回傳空清單及說明。 |
 
 - **授權**　只接受 Bearer，忽略 Cookie。權杖須具代表用途的 `mcp:read`，成員須有案件角色。各工具在程序內執行對應的 REST GET，每次重驗到期、成員、團隊與來源範圍。`tools/list` 只列目前可用的工具。
 - **拒絕**　憑證無效回 401，缺少範圍回 403，兩者都在讀取案件前判定。跨租戶、範圍外及不存在的識別碼一律回相同的 `not_found` 工具錯誤。參數不符或有多餘欄位時回 `invalid_arguments`。

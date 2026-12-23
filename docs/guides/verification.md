@@ -2,11 +2,11 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
-## 第 1–5 批完整重播
+## 第 1–6 批完整重播
 
 沿用下節的空庫、工具與隔離條件。使用 Bloodhound `0554d19`、Dogstack `d993fcd` 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `DOGSTACK_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Dogstack CLI 與套件、CodeGraph、JDK 21，並依 Dogstack 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `DOGSTACK_TEST_DSN`。禁止連向共用環境。
 
-所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–5 批。
+所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–6 批。
 
 ```sh
 python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
@@ -14,7 +14,7 @@ python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
 
 [合成發布](../../fixtures/dogstack/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Dogstack 容器、資料目錄及工作樹。
 
-第 5 批的模型與 Agent 使用協定替身，不需外部帳號。Dogstack 套件以可編輯模式安裝（`uv pip install -e "$DOGSTACK_CHECKOUT"`），否則找不到擷取器。
+第 5、6 批的模型、Agent、辨識、向量、郵件與 Webhook 使用協定替身，不需外部帳號。Dogstack 套件以可編輯模式安裝（`uv pip install -e "$DOGSTACK_CHECKOUT"`），否則找不到擷取器。
 
 | 檢查 | 觀察結果 |
 |---|---|
@@ -22,6 +22,12 @@ python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
 | [分析輪次](../../internal/jobs/analysis_integration_test.go) | 續租、逾時、停機、換管道、未核准目的地與補查中斷。 |
 | [分析投影](../../tests/service/analysis_test.go) | 程式位置撤權後，客服與工程師都看不到相關結論。僅成員管理者可見管道設定。 |
 | [C9、C19、C28](../../tests/service/mcp_test.go) | 跨租戶拒讀、僅管理權或僅分析委派時拒絕取證、撤權、停用 AI 後仍可讀取時間線。 |
+| [C32](../../tests/service/attachments_test.go) | 草稿附件只有作者可讀。未核准或未同意的外部端點零請求，逾時或 Worker 中斷後不重送。 |
+| [C20](../../tests/service/knowledge_test.go) | 只搜尋已核准且可讀的案例，撤回後 REST、向量與 MCP 都不再命中。提案遮罩本案識別值。 |
+| [C33](../../tests/service/notifications_test.go) | 三種管道各自投遞與重試，同一事件只通知一次。送出前重驗核准、成員、團隊與承辦。 |
+| [C37](../../tests/service/metrics_test.go) | 統計由明細重算一致，重試不增加案件數，前幾輪逾期不因重開消失。 |
+| [C35](../../tests/service/retention_test.go) | 逐類到期清除，掃描所有文字欄位確認無殘留。未核准時不刪除，檔案刪除失敗時保留待重試。 |
+| [附件與知識庫](../../web/e2e/files.spec.ts)、[營運頁](../../web/e2e/operations.spec.ts)、[統計](../../web/e2e/metrics.spec.ts) | Chrome 逐欄帶入線索、審核與撤回、重試投遞、設定衝突保留輸入、由統計查到明細。 |
 | [管道設定與雙角色](../../web/e2e/provider.spec.ts)、[分析結果](../../web/e2e/analysis.spec.ts) | Chrome 停用與改設管道、版本衝突、帶入草稿後人工確認回覆、由假設跳到反對證據。 |
 
 ## 第 1–3 批從空庫重播

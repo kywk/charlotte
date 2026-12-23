@@ -1,6 +1,6 @@
 # 合成驗收矩陣
 
-本表是[需求規格](spec.md)的驗收條件。批次指首次要求完整通過的時間，後續持續回歸。C1–C9 沿用原型意圖，其餘補足新版功能。[第 1 批](../tracking/devlog/phase-1.md)通過 C29。[第 2 批](../tracking/devlog/phase-2.md)通過 C11、C12、C17、C18、C30、C31 及 C29 回歸。[第 3 批](../tracking/devlog/phase-3.md)通過 C2、C3、C10、C16、C21–C25、C40 及前兩批回歸。[第 4 批](../tracking/devlog/phase-4.md)通過 C1、C4、C15、C34 與前三批回歸。[第 5 批](../tracking/devlog/phase-5.md)通過 C5–C9、C13、C14、C19、C26–C28、C39 與前四批回歸。其餘案例依批次計畫驗證。
+本表是[需求規格](spec.md)的驗收條件。批次指首次要求完整通過的時間，後續持續回歸。C1–C9 沿用原型意圖，其餘補足新版功能。[第 1 批](../tracking/devlog/phase-1.md)通過 C29。[第 2 批](../tracking/devlog/phase-2.md)通過 C11、C12、C17、C18、C30、C31 及 C29 回歸。[第 3 批](../tracking/devlog/phase-3.md)通過 C2、C3、C10、C16、C21–C25、C40 及前兩批回歸。[第 4 批](../tracking/devlog/phase-4.md)通過 C1、C4、C15、C34 與前三批回歸。[第 5 批](../tracking/devlog/phase-5.md)通過 C5–C9、C13、C14、C19、C26–C28、C39 與前四批回歸。[第 6 批](../tracking/devlog/phase-6.md)通過 C20、C32、C33、C35、C37 與前五批回歸。其餘 C36、C38 依批次計畫驗證。
 
 以合成租戶、固定時鐘、合成服務與可預期的外部回應重播。先從公開介面建立資料，檢查輸出及外部可觀察的副作用。資料不足、撤權、來源失敗與跨租戶拒讀都要有反例。紀錄方式見[驗收指南](../guides/verification.md)。
 
