@@ -9,6 +9,15 @@
 │   ├── tech-stack.md  # 技術選型
 │   ├── tracking.md  # 工作追蹤
 │   └── verification.md  # 成果驗收
+├── cmd/charlotte/  # api、worker、all 入口
+├── internal/
+│   ├── identity/  # 登入、授權與成員
+│   ├── jobs/  # 領取、租約及恢復
+│   └── platform/  # 設定、健康與指標
+├── db/migration/  # Flyway 版本化遷移
+├── deploy/  # 合成資料庫與驗收腳本
+├── web/  # Vue 工作台、型別化用戶端和瀏覽器驗收
+├── tests/service/  # 實際程序、合成身分與 HTTP 驗收
 ├── docs/
 │   ├── adr/  # 已確認的架構決策
 │   ├── architecture/  # 架構與介面

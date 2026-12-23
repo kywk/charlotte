@@ -2,7 +2,9 @@
 
 客服憑操作描述即可取得案號。Charlotte 從一座或多座 ELK 辨識請求，依事發時的部署版本查證程式，再由 AI 提供可核對的原因假設。客服與工程師沿同一份紀錄接手。
 
-**設計已定案，第 0 批文件交付。** 現有可執行程式仍是 Python 原型。新版採 Go、Vue 3 與 PostgreSQL。
+**第 1 批已提供登入、成員管理與服務基礎。** Go API 與 Worker 可合併或分離執行，Vue 3 工作台顯示目前身分、可選系統與團隊。資料由 PostgreSQL 保存。建案與案件追蹤從 CH-23 開始。
+
+[從空庫重播第 1 批](docs/guides/verification.md) · [啟動與設定](docs/guides/operations.md) · [驗收紀錄](docs/tracking/devlog/phase-1.md)
 
 ## 開工
 

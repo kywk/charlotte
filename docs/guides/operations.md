@@ -1,6 +1,43 @@
 # 部署、資料保存與營運
 
-本頁描述預定交付的維運行為。實際命令與版本須隨第 1、7 批程式包驗證後補入，勿把舊 Python 指南當成新版啟動方式。
+第 1 批已提供本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+
+## 第 1 批的啟動方式
+
+完整合成展示請使用[空庫重播](verification.md)。若要手動啟動，另用一個全新的 workspace 工作樹。先在 PATH 選擇 Go 1.27.4 和 Node 22.24.0。下列命令在該工作樹根目錄執行，應在同一個 Bash 工作階段完成環境設定。
+
+```bash
+set -e
+case "$(pwd -P)" in "$HOME"/workspace/worktrees/*) ;; *) exit 1 ;; esac
+unset GOROOT
+export root="$(pwd -P)" GOTOOLCHAIN=local
+mkdir -p .local/home .local/tmp
+export HOME="$root/.local/home" TMPDIR="$root/.local/tmp"
+export GOCACHE="$root/.local/cache" GOPATH="$root/.local/go"
+export GOMODCACHE="$GOPATH/pkg/mod" npm_config_cache="$root/.local/npm"
+bash deploy/db.sh up
+bash deploy/db.sh migrate
+bash deploy/db.sh validate
+CHARLOTTE_DATABASE_URL=$(bash deploy/db.sh url)
+export CHARLOTTE_DATABASE_URL CHARLOTTE_ORIGIN=http://127.0.0.1:5173
+go build -o .local/charlotte ./cmd/charlotte
+npm ci --prefix web
+```
+
+[版本檔](../../deploy/versions.sh) 固定 PostgreSQL 16.11 Alpine 和 Flyway 13.13.0。資料庫只開放本機隨機埠，`url` 的輸出含密碼，不記入日誌。Flyway 只讀掛載 [db/migration](../../db/migration/)。`bash deploy/db.sh psql` 接受標準輸入的 SQL。空庫不附任何租戶或預設密碼。
+
+| 目的 | 同一組環境變數下的前景命令 |
+|---|---|
+| API 和 Worker 合併 | `.local/charlotte all` |
+| 分離 API | `.local/charlotte api` |
+| 分離 Worker | `CHARLOTTE_ADDR=127.0.0.1:8081 .local/charlotte worker`，額外 Worker 各用不同埠 |
+| Vue 工作台 | `npm run dev --prefix web -- --host 127.0.0.1 --port 5173 --strictPort`，開啟 `http://127.0.0.1:5173` |
+
+選擇合併或分離模式。各程序使用獨立終端並繼承上述環境。預設監聽 `127.0.0.1:8080`，變更 API 位址時同步指定 Vite 的 `CHARLOTTE_PROXY`。以 SIGINT 或 SIGTERM 停止，Worker 會停止領取並給執行中工作最多一個租約的時間。關閉前端與服務後執行 `bash deploy/db.sh down`。此命令保留工作樹內的密碼與工作樹外的 PostgreSQL 資料，可由原工作樹再次啟動。
+
+**身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。第 1 批不簽發 OAuth 權杖。
+
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本為 1、2 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。工作由寫入端加入 jobs，本批未配置週期排程。
 
 ## 部署拓樸
 

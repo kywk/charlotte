@@ -1,6 +1,18 @@
 # API 與整合指南
 
-[OpenAPI 3.1](openapi.yaml) 定義 REST 方法、請求、回應與共用錯誤。所有路徑以 `/api/v1` 為基底。介面是第 0 批的設計交付，尚未部署。畫面和服務端使用同一份契約，不另維護前端專屬的案件狀態。
+[OpenAPI 3.1](openapi.yaml) 定義 REST 方法、請求、回應與共用錯誤。所有路徑以 `/api/v1` 為基底。畫面和服務端使用同一份契約，不另維護前端專屬的案件狀態。
+
+## 第 1 批已實作的操作
+
+| 入口 | 行為 |
+|---|---|
+| `POST /auth/login`、`POST /auth/logout` | 本機登入須提供 tenant、username、password。登入和所有使用 Cookie 的寫入帶 `X-Charlotte-CSRF: 1`，未帶回 403。登出使使用中的工作階段或 Bearer 失效。 |
+| `GET /auth/oidc/start`、`GET /auth/oidc/callback` | 以 tenant 選取已設定的租戶。瀏覽器完成企業登入後回到 Vue 的 `/auth/callback`，由前端以 code 和 state 呼叫 API，隨後清除網址參數。一次性流程綁定原瀏覽器，有效五分鐘。 |
+| `GET /me` | 傳回 userId、tenantId、roles、teamIds 與 permissions。Cookie 工作階段有效八小時。整合端使用部署端預先授予的不透明 Bearer，權限取當下角色與權杖範圍的交集。 |
+| `GET /teams`、`GET /systems` | 客服、工程師及其主管具 `cases:read` 資格，取得所屬團隊與團隊可見的系統。未來案件內容還須個別驗權。 |
+| `GET /members`、`GET /members/{id}`、`POST /members`、`PATCH /members/{id}` | 須有 `members:manage`。管理員可將本租戶目錄中的身分加入成員、調整角色與團隊或停用。寫入帶操作鍵，更新另帶 If-Match。成功更新即撤銷該成員舊憑證。 |
+
+三種清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。其餘 OpenAPI 操作按批次交付，以下受理流程從第 2 批開始。
 
 ## 一次受理
 

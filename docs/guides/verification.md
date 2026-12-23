@@ -2,6 +2,35 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
+## 第 1 批從空庫重播
+
+先將 [.tool-versions](../../.tool-versions) 指定的 Go 1.27.4、Node 22.24.0 和 npm 放上 PATH。還需要 Bash、Python 3、shasum、OpenSSL、本機 Docker Unix socket、Chrome，以及下載公開相依和容器映像的能力。測試使用合成登入服務，不需站點連線。
+
+在已提交待驗版本的專案根目錄執行。每輪使用新的隔離工作樹，既有資料庫不會被覆寫。
+
+```sh
+mkdir -p "$HOME/workspace/worktrees/charlotte"
+run=$(mktemp -d "$HOME/workspace/worktrees/charlotte/batch1-XXXXXX")
+git worktree add --detach "$run" HEAD
+(cd "$run" && bash deploy/check.sh)
+```
+
+[驗收腳本](../../deploy/check.sh) 先檢查實體路徑、工具版本及既有資料庫狀態，再以 [db.sh](../../deploy/db.sh) 啟動 PostgreSQL，執行 Flyway migrate 和 validate。接著執行 npm ci、Vue 型別檢查與建置、Go 建置，以及 `go test -count=1 -tags=integration -v ./...`。測試開啟實際服務，`CHARLOTTE_BROWSER=1` 會讓 C29 在同一組資料上接續執行 Playwright。單獨執行 `go test ./...` 只會跑單元測試。
+
+| 檢查 | 觀察結果 |
+|---|---|
+| [工作佇列](../../internal/jobs/jobs_integration_test.go) | 兩位 Worker 競爭只有一方成功，鎖定列被略過，過期世代無法完成或重排。 |
+| [程序](../../tests/service/process_test.go) | 錯誤版本仍存活但未就緒。中斷持有租約的分離 Worker，把租約時間推至過期，合併程序接手並記錄一次完成。 |
+| [C29](../../tests/service/c29_test.go) | east 企業帳號與 west 本機帳號同名。跨租戶讀取回 404，未授權回 403，登出或停用後舊憑證回 401。 |
+| [瀏覽器](../../web/e2e/access.spec.ts) | 企業登入、登出、本機登入、選擇系統與團隊、拒讀及另一個瀏覽器停用成員。 |
+
+腳本退出時移除該工作樹的容器與網路。若被強制中斷，先在同一工作樹執行 `bash deploy/db.sh down`。核對 Docker 已解除掛載，確認工作樹沒有需保留的變更後，從原專案執行下列命令。Go 下載的模組目錄預設唯讀，移除前只調整本輪快取目錄。另清除啟動訊息所列的本輪專用 PostgreSQL 目錄。不得清除共用的測試根目錄。
+
+```sh
+find "$run/.local" -path '*/go/pkg/mod/*' -type d ! -perm -u+w -exec chmod u+w {} +
+git worktree remove "$run"
+```
+
 ## 由高層入口驗證
 
 | 入口 | 觀察內容 | 既有參考 |
