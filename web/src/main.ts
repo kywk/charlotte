@@ -13,6 +13,7 @@ import IntakeView from './IntakeView.vue'
 import CaseView from './CaseView.vue'
 import IncidentsView from './IncidentsView.vue'
 import MembersView from './MembersView.vue'
+import SourcesView from './SourcesView.vue'
 import { useSession } from './session'
 import { api } from './api'
 
@@ -46,6 +47,7 @@ async function start() {
       { path: '/incidents', component: IncidentsView, meta: { cases: true } },
       { path: '/login', component: LoginView },
       { path: '/members', component: MembersView },
+      { path: '/log-sources', component: SourcesView, meta: { sources: true } },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   })
