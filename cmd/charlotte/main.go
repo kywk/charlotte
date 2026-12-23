@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"charlotte/internal/identity"
 	"charlotte/internal/jobs"
 	"charlotte/internal/platform"
 
@@ -43,7 +44,9 @@ func run() error {
 	mux := http.NewServeMux()
 	health.Register(mux)
 	if cfg.Mode != "worker" {
-		registerAPI(mux, db)
+		if err := identity.Register(mux, db); err != nil {
+			return err
+		}
 	}
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	listener, err := net.Listen("tcp", cfg.Addr)
@@ -74,10 +77,6 @@ func run() error {
 		return serveErr
 	}
 	return err
-}
-
-func registerAPI(mux *http.ServeMux, db *pgxpool.Pool) {
-	// CH-20 registers application routes here.
 }
 
 func work(ctx context.Context, h *platform.Health) {
