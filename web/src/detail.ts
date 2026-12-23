@@ -71,6 +71,7 @@ export interface Evidence {
   at?: string
   service?: string
   sourceIds?: string[]
+  outcome?: 'ok' | 'error' | 'timeout' | 'unknown'
   origins?: { sourceId: string; index: string; documentId: string; originalTime: string }[]
   relatedIds?: string[]
   basis?: string

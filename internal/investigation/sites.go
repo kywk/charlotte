@@ -116,8 +116,11 @@ func validSource(s SourceInput) bool {
 		if !fieldPattern.MatchString(field) {
 			return false
 		}
+		if key != "message" && field == s.Fields["message"] || key != "outcome" && field == s.Fields["outcome"] {
+			return false
+		}
 		switch key {
-		case "timestamp", "traceId", "errorCode", "service", "eventId", "reference", "spanId", "parentSpanId", "requestId", "messageId", "transactionId", "correlationId", "instance", "artifact", "symbol", "operation":
+		case "message", "outcome", "timestamp", "traceId", "errorCode", "service", "eventId", "reference", "spanId", "parentSpanId", "requestId", "messageId", "transactionId", "correlationId", "instance", "artifact", "symbol", "operation":
 		default:
 			return false
 		}
