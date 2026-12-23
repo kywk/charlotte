@@ -27,10 +27,15 @@ func (h *Health) Ready(ctx context.Context) bool {
 		SELECT bool_and(success)
 		   AND array_agg(version::text ORDER BY installed_rank)
 		       FILTER (WHERE version IS NOT NULL) = ARRAY['1', '2']
-		   AND (SELECT count(*) = 4 FROM pg_catalog.pg_class
-		        WHERE relkind IN ('r', 'p')
-		          AND oid IN (to_regclass('tenants'), to_regclass('memberships'),
-		                      to_regclass('sessions'), to_regclass('jobs')))
+		   AND NOT EXISTS (
+		       SELECT FROM unnest(ARRAY[
+		           'tenants', 'principals', 'directory', 'memberships', 'roles',
+		           'member_roles', 'teams', 'member_teams', 'systems', 'team_systems',
+		           'sessions', 'access_tokens', 'oidc_flows', 'operation_keys',
+		           'audit_events', 'jobs'
+		       ]) AS required(name)
+		       LEFT JOIN pg_catalog.pg_class c ON c.oid = to_regclass(required.name)
+		       WHERE c.oid IS NULL OR c.relkind NOT IN ('r', 'p'))
 		FROM flyway_schema_history`).Scan(&ready)
 	if err != nil || !ready {
 		h.failed.Add(1)

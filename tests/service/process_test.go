@@ -135,13 +135,15 @@ func TestWorkerRecovery(t *testing.T) {
 	must(t, err)
 	must(t, tx.Rollback(ctx))
 	base, _ := start(t, "all", 200)
-	eventually(t, func() bool { return state("completed", 2) })
-	resp, err := http.Get(base + "/metrics")
-	must(t, err)
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	must(t, err)
-	if !strings.Contains(string(body), "charlotte_jobs_processed_total 1\n") {
-		t.Fatalf("missing completion metric: %s", body)
+	eventually(t, func() bool {
+		resp, err := http.Get(base + "/metrics")
+		must(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		must(t, err)
+		return strings.Contains(string(body), "charlotte_jobs_processed_total 1\n")
+	})
+	if !state("completed", 2) {
+		t.Fatal("replacement worker did not complete the second generation")
 	}
 }

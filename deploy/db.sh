@@ -54,10 +54,12 @@ data="$workspace/tests/charlotte/$task/docker/postgres"
 target=/var/lib/postgresql/data
 db=charlotte
 
-docker_cmd=(docker --config "${DOCKER_CONFIG:-$account_dir/.docker}" --context orbstack)
-endpoint=$("${docker_cmd[@]}" context inspect orbstack --format '{{.Endpoints.docker.Host}}')
+docker_cmd=(docker --config "${DOCKER_CONFIG:-$account_dir/.docker}")
+context=$("${docker_cmd[@]}" context show)
+docker_cmd+=(--context "$context")
+endpoint=$("${docker_cmd[@]}" context inspect "$context" --format '{{.Endpoints.docker.Host}}')
 [[ "$endpoint" == unix:///* && -S "${endpoint#unix://}" ]] ||
-    fail "OrbStack must use a local Docker socket"
+    fail "Use a local Docker context with a Unix socket"
 
 container_id() {
     local name=$1 id label
@@ -144,7 +146,7 @@ case "$action" in
         check_port
         for attempt in {1..60}; do
             if run_psql -Atqc 'SELECT 1' </dev/null >/dev/null 2>&1; then
-                printf 'PostgreSQL ready on 127.0.0.1:%s\n' "$port" >&2
+                printf 'PostgreSQL ready on 127.0.0.1:%s (data: %s)\n' "$port" "$data" >&2
                 exit 0
             fi
             [[ "$("${docker_cmd[@]}" container inspect --format '{{.State.Running}}' "$pg_id")" == true ]] ||
