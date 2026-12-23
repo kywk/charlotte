@@ -61,6 +61,10 @@ func (q *request) event(f file, from, action, reason, note string) error {
 	snapshot := map[string]any{"ownerId": f.OwnerID, "teamId": f.TeamID, "priority": f.Priority, "periodStart": f.Start,
 		"policyVersion": f.PolicyVersion, "firstDue": f.FirstDue, "resolutionDue": f.ResolutionDue, "waitingSince": f.Waiting,
 		"firstReplyAt": f.FirstReplyAt, "resolvedAt": f.ResolvedAt, "revision": f.Revision}
+	if action == "received" || action == "reopen" {
+		// The case row keeps only the latest calendar, but metrics replay every round.
+		snapshot["calendar"] = f.Calendar
+	}
 	_, err := q.tx.Exec(q.ctx, `INSERT INTO case_events(tenant_id,case_id,version,actor_id,at,action,old_status,new_status,reason,note,details)
  VALUES($1,$2,$3,$4,$5,$6,nullif($7,''),$8,nullif($9,''),nullif($10,''),$11)`,
 		q.actor.TenantID, f.ID, f.Version, q.actor.UserID, q.now, action, from, f.Status, reason, note, snapshot)

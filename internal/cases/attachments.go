@@ -32,7 +32,7 @@ const (
 	maxAttachments = 20
 	uploadTimeout  = time.Minute
 	// Anything longer is a document to read, not a message to parse.
-	maxText = 8192
+	maxRecognizedText = 8192
 	// PlainText is parsed locally and never leaves the deployment.
 	PlainText = "text/plain"
 )
@@ -594,7 +594,7 @@ func ReadClues(text string) (c Clues, reason string) {
 	if text == "" {
 		return c, "no_text"
 	}
-	if utf8.RuneCountInString(text) > maxText {
+	if utf8.RuneCountInString(text) > maxRecognizedText {
 		return c, "text_too_long"
 	}
 	return parseIntake(text), ""
