@@ -130,14 +130,16 @@ case "$action" in
         fi
         load_password
         if [[ -z "$net_id" ]]; then
-            net_id=$("${docker_cmd[@]}" network create --label "$owner=$root" "$network")
+            # A busy host can run out of default address pools. Any free block will do.
+            net_id=$("${docker_cmd[@]}" network create --label "$owner=$root" \
+                ${CHARLOTTE_DB_SUBNET:+--subnet "$CHARLOTTE_DB_SUBNET"} "$network")
         fi
         if [[ -z "$pg_id" ]]; then
             pg_id=$(POSTGRES_PASSWORD="$password" "${docker_cmd[@]}" container create \
                 --name "$postgres" --label "$owner=$root" --network "$net_id" \
                 --publish 127.0.0.1::5432 --mount "type=bind,source=$data,target=$target" \
                 --env POSTGRES_USER="$db" --env POSTGRES_DB="$db" --env POSTGRES_PASSWORD \
-                "$POSTGRES_IMAGE")
+                "$POSTGRES_IMAGE" -c max_connections=300)
         fi
         check_mount
         if [[ "$("${docker_cmd[@]}" container inspect --format '{{.State.Running}}' "$pg_id")" != true ]]; then
