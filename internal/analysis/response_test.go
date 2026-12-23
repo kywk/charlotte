@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	sampleAnalysis = `{"summary":"摘要","facts":[{"statement":"事實","evidenceIds":["E1"]}],"hypotheses":[{"cause":"原因","suspectedSystem":"SVC-A","confidence":"低","basis":"依據","support":["E1"],"against":[],"counterpoint":"說明"}],"impact":{"statement":"影響","evidenceIds":["L1"]},"gaps":[],"nextSteps":["查證"],"suggestedReply":"草稿"}`
+	sampleAnalysis = `{"summary":"摘要","facts":[{"statement":"事實","evidenceIds":["E1"]}],"hypotheses":[{"cause":"原因","suspectedSystem":"SVC-A","confidence":"低","basis":"依據","support":["E1"],"against":[],"counterpoint":"說明"}],"impact":{"statement":"影響","evidenceIds":["L1"]},"gaps":[],"nextSteps":["查證"],"questions":["是否看到案號？"],"suggestedReply":"草稿"}`
 	sampleFollowup = `{"lookups":[{"kind":"trace","evidenceId":"E-1.a_b","question":"查證"}]}`
 )
 

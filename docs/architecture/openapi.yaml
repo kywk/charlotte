@@ -2645,6 +2645,12 @@ components:
           items:
             type: string
             minLength: 1
+        questions:
+          description: 可向報案人補問的問題，客服可見
+          type: array
+          items:
+            type: string
+            minLength: 1
         suggestedReply:
           type: string
           minLength: 1

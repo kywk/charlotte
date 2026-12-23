@@ -40,6 +40,7 @@ func Filter(a Analysis, m Manifest, visible func(Citation) bool) (Analysis, bool
 		a.SuggestedReply = "我們正在查證您回報的狀況。"
 		a.Gaps = []string{"部分證據無法核對。"}
 		a.NextSteps = []string{"請重新核對可用證據。"}
+		a.Questions = nil
 	}
 	return a, removed
 }
@@ -98,6 +99,7 @@ func Reveal(a Analysis, m Manifest) Analysis {
 	a.SuggestedReply = reveal(a.SuggestedReply)
 	a.Gaps = transform(a.Gaps, reveal)
 	a.NextSteps = transform(a.NextSteps, reveal)
+	a.Questions = transform(a.Questions, reveal)
 	a.Facts = slices.Clone(a.Facts)
 	for i, f := range a.Facts {
 		a.Facts[i] = fact(f)

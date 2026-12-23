@@ -105,6 +105,7 @@ export interface Analysis {
   impact?: Fact
   gaps: string[]
   nextSteps: string[]
+  questions?: string[]
   suggestedReply: string
 }
 export interface Investigation {

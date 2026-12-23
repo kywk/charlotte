@@ -12,7 +12,7 @@ func TestC13C26FilterRank(t *testing.T) {
 		"E3": {EvidenceID: "retry", Kind: "event", Outcome: "ok"},
 		"L1": {EvidenceID: "static", Kind: "location"},
 	}}
-	a := Analysis{Summary: "restricted", SuggestedReply: "restricted", Gaps: []string{"restricted"}, NextSteps: []string{"restricted"},
+	a := Analysis{Summary: "restricted", SuggestedReply: "restricted", Gaps: []string{"restricted"}, NextSteps: []string{"restricted"}, Questions: []string{"restricted"},
 		Facts:  []Fact{{EvidenceIDs: []string{"E1", "L1"}}, {EvidenceIDs: []string{"L1"}}, {EvidenceIDs: []string{"E1", "other"}}},
 		Impact: &Fact{EvidenceIDs: []string{"E1", "E3"}},
 		Hypotheses: []Hypothesis{
@@ -38,7 +38,7 @@ func TestC13C26FilterRank(t *testing.T) {
 		if !removed || visible.Impact != nil || len(visible.Hypotheses) != 2 || visible.Hypotheses[0].Cause != "入口失敗" || visible.Hypotheses[1].Cause != "靜態線索" {
 			t.Fatal("counterevidence withdrawn")
 		}
-		if filtered.Summary == "restricted" || filtered.SuggestedReply == "restricted" || filtered.Gaps[0] == "restricted" || filtered.NextSteps[0] == "restricted" {
+		if filtered.Summary == "restricted" || filtered.SuggestedReply == "restricted" || filtered.Gaps[0] == "restricted" || filtered.NextSteps[0] == "restricted" || filtered.Questions != nil {
 			t.Fatal("restricted prose")
 		}
 	}

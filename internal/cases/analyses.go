@@ -95,6 +95,13 @@ func (r round) assessment(a analysis.Analysis) map[string]any {
 	}
 	view := map[string]any{"preliminary": true, "summary": "初步研判，仍待查證。" + r.plain(a.Summary),
 		"nextSteps": steps, "suggestedReply": r.plain(a.SuggestedReply)}
+	if len(a.Questions) > 0 {
+		questions := make([]string, 0, len(a.Questions))
+		for _, question := range a.Questions {
+			questions = append(questions, r.plain(question))
+		}
+		view["questions"] = questions
+	}
 	if len(a.Hypotheses) > 0 && a.Hypotheses[0].Confidence != "證據不足" {
 		view["possibleSystem"] = r.plain(a.Hypotheses[0].SuspectedSystem)
 	}

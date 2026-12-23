@@ -78,6 +78,7 @@ test('停用後客服仍可帶入草稿，自行確認並記錄回覆', async ({
   await openCase(page, '合成申請分析完成')
   await expect(page.getByText('初步研判，仍待查證。portal 送出失敗。')).toBeVisible()
   await expect(page.getByText('可能異常系統　core')).toBeVisible()
+  await expect(page.getByText('待補問　portal 畫面是否顯示案號？')).toBeVisible()
   await expect(page.getByText(/後續服務可能沒有回應|後續服務已有紀錄|合成缺口|支持證據|反對證據/)).toHaveCount(0)
   await page.getByRole('button', { name: '帶入建議回覆' }).click()
   const record = page.getByRole('button', { name: '記錄回覆' })

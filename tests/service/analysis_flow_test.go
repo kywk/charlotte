@@ -153,9 +153,13 @@ func TestAnalysisC26(t *testing.T) {
 		if len(r.Analysis.Facts) != 1 {
 			t.Errorf("%s kept %d facts", a.mode, len(r.Analysis.Facts))
 		}
-		// Quoted, because evidence IDs are hex digests that may contain e99.
-		excludes(t, a.mode+" engineer view", r.raw, `"E99"`, invented)
-		excludes(t, a.mode+" support view", lab.read(lab.alice, c).raw, `"E99"`, invented)
+		for role, raw := range map[string]string{"engineer": r.raw, "support": lab.read(lab.alice, c).raw} {
+			excludes(t, a.mode+" "+role+" view", raw, invented)
+			// Case matters: generated IDs are lowercase hex that may contain e99.
+			if strings.Contains(raw, "E99") {
+				t.Errorf("%s %s view contains the unknown reference", a.mode, role)
+			}
+		}
 		if first == nil {
 			first = r.Analysis
 		} else if !reflect.DeepEqual(r.Analysis, first) {

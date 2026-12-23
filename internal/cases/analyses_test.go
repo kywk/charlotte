@@ -2,6 +2,7 @@ package cases
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func sampleRound() (round, []investigation.Evidence) {
 				{Cause: "受限分支拋錯", SuspectedSystem: "SVC-A", Confidence: "中", Basis: "位置相符", Support: []string{"E1", "L1"}, Against: []string{}},
 				{Cause: "暫時失敗", SuspectedSystem: "SVC-A", Confidence: "低", Basis: "入口錯誤", Support: []string{"E1"}, Against: []string{}},
 			},
-			Gaps: []string{"下游日誌待查"}, NextSteps: []string{"核對 E1 的結果。"}, SuggestedReply: "我們正在確認申請結果。",
+			Gaps: []string{"下游日誌待查"}, NextSteps: []string{"核對 E1 的結果。"}, Questions: []string{"E1 之後 SVC-A 是否顯示案號？"}, SuggestedReply: "我們正在確認申請結果。",
 		},
 	}, []investigation.Evidence{event, location}
 }
@@ -48,7 +49,8 @@ func TestSupportAssessmentHidesReferences(t *testing.T) {
 		}
 	}
 	view := data["assessment"].(map[string]any)
-	if view["summary"] != "初步研判，仍待查證。依 調查紀錄 判斷 portal 送出失敗。" || view["possibleSystem"] != "portal" || view["preliminary"] != true {
+	if view["summary"] != "初步研判，仍待查證。依 調查紀錄 判斷 portal 送出失敗。" || view["possibleSystem"] != "portal" || view["preliminary"] != true ||
+		!slices.Equal(view["questions"].([]string), []string{"調查紀錄 之後 portal 是否顯示案號？"}) {
 		t.Fatalf("assessment: %+v", view)
 	}
 }

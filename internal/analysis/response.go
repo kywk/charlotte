@@ -124,7 +124,7 @@ func validValue(d *json.Decoder, depth int) bool {
 			key, _ := d.Token()
 			name, _ := key.(string)
 			switch name {
-			case "summary", "facts", "hypotheses", "impact", "gaps", "nextSteps", "suggestedReply",
+			case "summary", "facts", "hypotheses", "impact", "gaps", "nextSteps", "questions", "suggestedReply",
 				"statement", "evidenceIds", "cause", "suspectedSystem", "confidence", "basis", "support", "against", "counterpoint",
 				"lookups", "kind", "evidenceId", "question":
 			default:

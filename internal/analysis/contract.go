@@ -102,6 +102,7 @@ type Analysis struct {
 	Impact         *Fact        `json:"impact,omitempty"`
 	Gaps           []string     `json:"gaps"`
 	NextSteps      []string     `json:"nextSteps"`
+	Questions      []string     `json:"questions,omitempty"` // for the caller, asked by support
 	SuggestedReply string       `json:"suggestedReply"`
 }
 

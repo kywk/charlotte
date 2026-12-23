@@ -20,7 +20,7 @@ func syntheticModel(t *testing.T) string {
 		Facts: []analysis.Fact{{Statement: "SVC-A 收到申請。", EvidenceIDs: []string{"E1"}}},
 		Hypotheses: []analysis.Hypothesis{{Cause: "後續服務可能沒有回應", SuspectedSystem: "SVC-B", Confidence: "中", Basis: "入口已受理",
 			Support: []string{"E1"}, Against: []string{"E2"}, Counterpoint: "後續服務已有紀錄。"}},
-		Gaps: []string{"合成缺口"}, NextSteps: []string{"核對申請狀態。"}, SuggestedReply: "我們正在確認申請結果。"})
+		Gaps: []string{"合成缺口"}, NextSteps: []string{"核對申請狀態。"}, Questions: []string{"SVC-A 畫面是否顯示案號？"}, SuggestedReply: "我們正在確認申請結果。"})
 	must(t, err)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
