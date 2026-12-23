@@ -1,0 +1,65 @@
+package platform
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Health struct {
+	DB            *pgxpool.Pool
+	checks        atomic.Uint64
+	failed        atomic.Uint64
+	JobsProcessed atomic.Uint64
+	JobErrors     atomic.Uint64
+}
+
+func (h *Health) Ready(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	h.checks.Add(1)
+	var ready bool
+	err := h.DB.QueryRow(ctx, `
+		SELECT bool_and(success)
+		   AND array_agg(version::text ORDER BY installed_rank)
+		       FILTER (WHERE version IS NOT NULL) = ARRAY['1', '2']
+		   AND (SELECT count(*) = 4 FROM pg_catalog.pg_class
+		        WHERE relkind IN ('r', 'p')
+		          AND oid IN (to_regclass('tenants'), to_regclass('memberships'),
+		                      to_regclass('sessions'), to_regclass('jobs')))
+		FROM flyway_schema_history`).Scan(&ready)
+	if err != nil || !ready {
+		h.failed.Add(1)
+		return false
+	}
+	return true
+}
+
+func (h *Health) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "ok")
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if !h.Ready(r.Context()) {
+			http.Error(w, "not ready", http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprintln(w, "ok")
+	})
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		fmt.Fprintf(w, `# TYPE charlotte_schema_checks_total counter
+charlotte_schema_checks_total %d
+# TYPE charlotte_schema_failures_total counter
+charlotte_schema_failures_total %d
+# TYPE charlotte_jobs_processed_total counter
+charlotte_jobs_processed_total %d
+# TYPE charlotte_job_errors_total counter
+charlotte_job_errors_total %d
+`, h.checks.Load(), h.failed.Load(), h.JobsProcessed.Load(), h.JobErrors.Load())
+	})
+}

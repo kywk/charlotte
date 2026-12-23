@@ -1,0 +1,106 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	"charlotte/internal/jobs"
+	"charlotte/internal/platform"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("charlotte stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := platform.ParseConfig(os.Args[1:], os.Getenv("CHARLOTTE_DATABASE_URL"), os.Getenv("CHARLOTTE_ADDR"))
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	db, err := pgxpool.NewWithConfig(ctx, cfg.Database)
+	if err != nil {
+		return errors.New("cannot initialize database pool")
+	}
+	defer db.Close()
+
+	health := &platform.Health{DB: db}
+	mux := http.NewServeMux()
+	health.Register(mux)
+	if cfg.Mode != "worker" {
+		registerAPI(mux, db)
+	}
+	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	listener, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return err
+	}
+	slog.Info("charlotte listening", "mode", cfg.Mode, "addr", listener.Addr().String())
+	served := make(chan error, 1)
+	go func() {
+		served <- server.Serve(listener)
+		stop()
+	}()
+	var workers sync.WaitGroup
+	if cfg.Mode != "api" {
+		workers.Go(func() { work(ctx, health) })
+	}
+	<-ctx.Done()
+	stop()
+	slog.Info("charlotte draining", "mode", cfg.Mode)
+	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err = server.Shutdown(drain)
+	if err != nil {
+		server.Close()
+	}
+	workers.Wait()
+	if serveErr := <-served; !errors.Is(serveErr, http.ErrServerClosed) {
+		return serveErr
+	}
+	return err
+}
+
+func registerAPI(mux *http.ServeMux, db *pgxpool.Pool) {
+	// CH-20 registers application routes here.
+}
+
+func work(ctx context.Context, h *platform.Health) {
+	const lease = 30 * time.Second
+	id := rand.Text()
+	for ctx.Err() == nil {
+		if h.Ready(ctx) && ctx.Err() == nil {
+			// Stop polling on shutdown but give an in-flight job time to finish.
+			jobCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lease)
+			processed, err := jobs.RunOnce(jobCtx, h.DB, id, lease)
+			cancel()
+			if err != nil {
+				h.JobErrors.Add(1)
+				slog.Warn("worker iteration failed")
+			} else if processed {
+				h.JobsProcessed.Add(1)
+				continue
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+	}
+}
