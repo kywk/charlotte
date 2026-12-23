@@ -2,17 +2,26 @@
 
 [OpenAPI 3.1](openapi.yaml) 定義 REST 方法、請求、回應與共用錯誤。所有路徑以 `/api/v1` 為基底。畫面和服務端使用同一份契約，不另維護前端專屬的案件狀態。
 
-## 第 1 批已實作的操作
+## 已實作的操作
 
 | 入口 | 行為 |
 |---|---|
 | `POST /auth/login`、`POST /auth/logout` | 本機登入須提供 tenant、username、password。登入和所有使用 Cookie 的寫入帶 `X-Charlotte-CSRF: 1`，未帶回 403。登出使使用中的工作階段或 Bearer 失效。 |
+| `POST /auth/ldap` | 與本機登入共用 Login 與 Session，須帶 CSRF 表頭。[LDAP 佈建](../guides/ldap.md)以目錄 URL 和帳號對應既有主體。 |
 | `GET /auth/oidc/start`、`GET /auth/oidc/callback` | 以 tenant 選取已設定的租戶。瀏覽器完成企業登入後回到 Vue 的 `/auth/callback`，由前端以 code 和 state 呼叫 API，隨後清除網址參數。一次性流程綁定原瀏覽器，有效五分鐘。 |
 | `GET /me` | 傳回 userId、tenantId、roles、teamIds 與 permissions。Cookie 工作階段有效八小時。整合端使用部署端預先授予的不透明 Bearer，權限取當下角色與權杖範圍的交集。 |
-| `GET /teams`、`GET /systems` | 客服、工程師及其主管具 `cases:read` 資格，取得所屬團隊與團隊可見的系統。未來案件內容還須個別驗權。 |
+| `GET /teams`、`GET /systems` | 客服、工程師及其主管具 `cases:read` 資格，取得所屬團隊與團隊可見的系統。案件另核對團隊與系統。 |
 | `GET /members`、`GET /members/{id}`、`POST /members`、`PATCH /members/{id}` | 須有 `members:manage`。管理員可將本租戶目錄中的身分加入成員、調整角色與團隊或停用。寫入帶操作鍵，更新另帶 If-Match。成功更新即撤銷該成員舊憑證。 |
+| `POST /intake/parse`、`/drafts` | 解析訊息供確認。草稿可新增、查詢、整份替換、捨棄。只有原作者可存取。 |
+| `/cases`、`/cases/{id}` | 建案、清單及詳情。可依案號、摘要、外部編號、角色範圍內的團隊與承辦人、系統、優先級、狀態、進度與受理期間查詢。due 可用 first、resolution、overdue 篩選首次、處理或任一逾期。 |
+| `/cases/{id}/actions`、`/cases/{id}/replies`、`/cases/batch-assign` | 依 allowedActions 操作。回覆另記實際時間、管道與人工確認。主管批次分派以每筆 version 個別回報結果。 |
+| `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、讀取歷次修訂與進度。已知完整追蹤碼或前綴／錯誤碼搭配時間時，Worker 產生合成結果。候選、來源重試及實際日誌稍後交付。 |
+| `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時產生待送通知。 |
+| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar 及 transitions。轉移規則可收緊特定來源與目標狀態的角色及理由要求。 |
 
-三種清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。其餘 OpenAPI 操作按批次交付，以下受理流程從第 2 批開始。
+案件需 `cases:read`，寫入另需 `cases:write`。團隊範圍來自登入身分。受理會選擇可處理該系統的第一個所屬團隊（按識別碼排序），未指定系統時選第一個所屬團隊。ownerId 使用主體識別碼。個別案件的操作與補件使用目前 ETag 作為 If-Match。重送同一次寫入時保留原始內容、路徑、版本及操作鍵，變更內容或版本後請換新鍵。
+
+清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。其餘 OpenAPI 操作依批次交付。
 
 ## 一次受理
 
@@ -77,7 +86,7 @@ sequenceDiagram
 
 ## 共同規則
 
-- **身分**　企業 OIDC 或啟用的本機登入建立工作階段，瀏覽器使用安全 Cookie 和跨站請求防護。整合端用 OAuth 2.0 Bearer。租戶由已驗證身分及有效成員關係決定，不能以請求本文變更。登入回呼驗證 state、nonce 與 PKCE。停權、撤權與登出後重驗。
+- **身分**　企業 OIDC、LDAP 或啟用的本機登入建立工作階段，瀏覽器使用安全 Cookie 和跨站請求防護。整合端用 OAuth 2.0 Bearer。租戶由已驗證身分及有效成員關係決定，不能以請求本文變更。登入回呼驗證 state、nonce 與 PKCE。停權、撤權與登出後重驗。
 - **重送**　契約標明的寫入使用同一意圖唯一的操作鍵。先驗權，核對原始鍵和內容，再判斷新操作的版本。相同請求依目前授權重現原案號或任務識別。異內容重用鍵回 409。相同請求仍執行中可回 409 並以同鍵再查。
 - **版本**　要求 If-Match 的方法傳入讀取時的 ETag，例如 `"3"`。補件、確認及重試使用案件 ETag，異常與設定使用該資源的 ETag。批次分派逐案帶 version，逐筆回報結果。失敗項目不得破壞成功項目。
 - **任務**　202 表示已受理，以回傳識別查詢。補件會建立新修訂。指定候選必須提供 previousRunId 並驗證歸屬。只重試仍缺漏、已授權的來源。進度可以先於模型結果顯示，結果過期時保留既有可見紀錄。

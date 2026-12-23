@@ -11,7 +11,9 @@
 │   └── verification.md  # 成果驗收
 ├── cmd/charlotte/  # api、worker、all 入口
 ├── internal/
-│   ├── identity/  # 登入、授權與成員
+│   ├── cases/  # 受理、狀態、調查與系統異常
+│   ├── sla/  # 工作日曆、雙期限與暫停
+│   ├── identity/  # 本機、OIDC、LDAP 登入、授權與成員
 │   ├── jobs/  # 領取、租約及恢復
 │   └── platform/  # 設定、健康與指標
 ├── db/migration/  # Flyway 版本化遷移

@@ -2,7 +2,7 @@
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)
 
-本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。下圖案件、調查及分析部分依[批次計畫](../tracking/implementation-plan.md)後續實作。
+本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。調查由 Worker 回傳固定合成結果，外部日誌及分析依[批次計畫](../tracking/implementation-plan.md)接入。
 
 ```mermaid
 flowchart TD
@@ -61,7 +61,7 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 | MCP Server | 獲授權 Agent 呼叫 Charlotte | 第一版唯讀查詢案件摘要、候選、時間線、程式證據、歷史案例。沿用案件權限與稽核，無法直接查 ELK 或資料庫。 |
 | A2A Client | Charlotte 呼叫外部 Agent 或經 Corgi 派工 | 發送已核准的分析內容並追蹤任務。派工本身不授予 MCP 讀權。 |
 
-企業登入採 OIDC，整合 OAuth 2.0 授權。獨立部署與開發可啟用本機帳號。每個租戶各自管理 ELK、AI、知識來源及案件可見範圍。所有入口依登入身分、租戶、案件及操作核對權限，跨租戶共讀僅限資料擁有者明示的知識與版本。角色分工見[需求規格](../requirements/spec.md)。
+企業登入採 OIDC，整合 OAuth 2.0 授權。也可使用[受信任 LDAPS 目錄](../guides/ldap.md)或本機帳號。每個租戶各自管理 ELK、AI、知識來源及案件可見範圍。所有入口依登入身分、租戶、案件及操作核對權限，跨租戶共讀僅限資料擁有者明示的知識與版本。角色分工見[需求規格](../requirements/spec.md)。
 
 ## 調查介面
 

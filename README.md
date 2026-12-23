@@ -1,10 +1,10 @@
 # Charlotte
 
-客服憑操作描述即可取得案號。Charlotte 從一座或多座 ELK 辨識請求，依事發時的部署版本查證程式，再由 AI 提供可核對的原因假設。客服與工程師沿同一份紀錄接手。
+客服憑操作描述即可取得案號。客服與工程師共用案件歷程，分別追蹤處理狀態與調查進度。
 
-**第 1 批已提供登入、成員管理與服務基礎。** Go API 與 Worker 可合併或分離執行，Vue 3 工作台顯示目前身分、可選系統與團隊。資料由 PostgreSQL 保存。建案與案件追蹤從 CH-23 開始。
+**第 2 批已交付報案追蹤與 LDAP 登入。** Vue 工作台支援私人草稿、快速受理、認領轉派、補件、異常關聯、回覆、結案與重開。Go API 與 Worker 可合併或分離執行。PostgreSQL 保存雙期限、歷程及修復通知待送紀錄。調查目前使用固定合成回應，下一批由 CH-17 接入多座 ELK。
 
-[從空庫重播第 1 批](docs/guides/verification.md) · [啟動與設定](docs/guides/operations.md) · [驗收紀錄](docs/tracking/devlog/phase-1.md)
+[從空庫重播](docs/guides/verification.md) · [啟動與設定](docs/guides/operations.md) · [LDAP 佈建](docs/guides/ldap.md) · [驗收紀錄](docs/tracking/devlog/phase-2.md)
 
 ## 開工
 

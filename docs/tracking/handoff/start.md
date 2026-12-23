@@ -1,22 +1,22 @@
 # Charlotte 開工交接
 
-**下一項是第 2 批 CH-23。** [第 1 批驗收](../devlog/phase-1.md)已從空庫通過 C29。Go 入口、PostgreSQL 身分與工作佇列、Vue 登入及權限導覽可使用。案件、調查、系統異常與通知尚待實作。沿用既定決策，舊 Python CLI 與 SQLite 僅供合成案例比對，無需遷移。
+**下一項是第 3 批 CH-17。** [第 2 批驗收](../devlog/phase-2.md)已通過 C11、C12、C17、C18、C30、C31 及 C29 回歸。案件受理、兩種進度、客服交接、SLA、異常關聯、修復通知待送及 [LDAP 登入](../../guides/ldap.md)可使用。調查目前回傳固定合成結果。舊 Python CLI 與 SQLite 僅供合成案例比對，無需遷移。
 
 ## 開工順序
 
 1. 先讀[主規範](../../../AGENTS.md)、[詞彙表](../../../GLOSSARY.md)與[規格](../../requirements/spec.md)。檢查實際工作區、分支、變更及是否有 CodeGraph 索引，保留其他人的工作。
 2. 看[批次計畫](../implementation-plan.md)及[任務表](../tasks.md)，領取最早可開始的 Charlotte 任務。若本頁和任務表進度不同，先核對程式、驗收紀錄與最近提交，不重做已驗收項目。
-3. 第 2 批先讀[架構](../../architecture/overview.md)、[資料模型與狀態流程](../../architecture/data-model.md)、[REST 與 Agent 邊界](../../architecture/interfaces.md)、[OpenAPI](../../architecture/openapi.yaml)、[畫面](../../architecture/workbench.md)和[部署](../../guides/operations.md)。設計取捨見 [ADR](../../adr/)。
-4. 按[驗收指南](../../guides/verification.md)建立隔離工作樹，從 HTTP 先寫 [C11、C30](../../requirements/acceptance.md) 的成功及拒絕案例。完成後與既有 C29 一起重播。
+3. 第 3 批先讀[架構](../../architecture/overview.md)、[資料模型與狀態流程](../../architecture/data-model.md)、[REST 與 Agent 邊界](../../architecture/interfaces.md)、[OpenAPI](../../architecture/openapi.yaml)、[畫面](../../architecture/workbench.md)和[部署](../../guides/operations.md)。設計取捨見 [ADR](../../adr/)。
+4. 按[驗收指南](../../guides/verification.md)建立隔離工作樹，先用可記錄請求的多座 HTTP 替身重播 [C40、C10](../../requirements/acceptance.md)，再加入擴窗、部分失敗及權限反例。完成後回歸已交付的第 1、2 批。
 
-## 第 2 批接續位置
+## 第 3 批接續位置
 
-- **CH-23**　接續 [Go 入口](../../../cmd/charlotte/main.go)與[身分模組](../../../internal/identity/)。以有效登入身分取得租戶，不接受本文指定租戶。角色資格還需套用團隊及案件範圍。先讓只有描述的報案取得案號，補件沿用原案，驗證重送不重建、同鍵異內容拒絕、兩人認領只有一人成功。依任務表補齊草稿、解析、狀態轉移、轉派、人工回覆、結案及重開。
-- **資料與背景工作**　新增 [Flyway](../../../db/migration/) V3，更新[就緒檢查](../../../internal/platform/health.go)的相容版本與必要表。操作鍵、案號、事件、期限及必要工作要在同一交易寫入。現有 [Worker](../../../internal/jobs/jobs.go) 只清理過期工作階段。第 2 批調查先用固定合成回應，案件 version 和調查 revision 分開。
-- **CH-24**　接續系統異常、關聯案件、通知待送、SLA 雙期限、工作日曆及歷程。驗證 C12、C17、C18、C31。
-- **CH-25**　從 [Vue 工作台](../../../web/src/WorkbenchView.vue)與[型別化 API](../../../web/src/api.ts)接上快速受理、清單、詳情、異常與客服交接。修改前載入適用的 Vue 規範。以實際服務驗收第 2 批，保留跨租戶及撤權反例。
+- **CH-17**　讀[多座 ELK](../../architecture/log-sources.md)及 [OpenAPI](../../architecture/openapi.yaml) 的 log-sources。以合成來源驗證不同欄位與時區、目的地限制、連線測試、前綴碰撞與精確比對。未授權的第三座須收到零請求。涵蓋 C2、C3、C10、C16、C40。
+- **資料與背景工作**　從 [V3 案件](../../../db/migration/V3__cases.sql)及 [V4 異常](../../../db/migration/V4__incidents.sql) 往後新增 Flyway 版本，同步更新[就緒檢查](../../../internal/platform/health.go)。[調查入口](../../../internal/cases/investigations.go)建立修訂及工作，[Worker](../../../internal/jobs/jobs.go)目前只為 synthetic_investigation 完成指定修訂。改接經授權的唯讀來源，外部查詢不持有資料庫交易。保留租約世代檢查及案件 version 與調查 revision 的分離。
+- **CH-26**　按來源保存命中及缺口，處理鏡像、候選選取、跨 Trace ID 關聯與局部重試。C21–C25 要求可重播來源逾時及重試前後的不同結果。現有 API 沒有真實候選，指定候選目前會回 422。
+- **CH-27**　從 [Vue 案件頁](../../../web/src/CaseView.vue) 及[工作台驗收](../../../web/e2e/cases.spec.ts)延伸來源管理、候選選取、時間線與可追查的事件圖。修改前載入適用的 Vue 規範。保留既有拒讀、撤權和回覆確認測試。
 
-完成時更新驗證紀錄、任務表與下一批入口。依當次授權提交，每次 commit 前均載入 smart-commit。第 3 批首項為 CH-17。
+完成後更新驗證紀錄、任務表與下一批入口。每次提交前載入 smart-commit。
 
 ## 後續取證工作
 

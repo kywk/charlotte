@@ -1,8 +1,8 @@
 # 部署、資料保存與營運
 
-第 1 批已提供本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+第 2 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
 
-## 第 1 批的啟動方式
+## 啟動方式
 
 完整合成展示請使用[空庫重播](verification.md)。若要手動啟動，另用一個全新的 workspace 工作樹。先在 PATH 選擇 Go 1.27.4 和 Node 22.24.0。下列命令在該工作樹根目錄執行，應在同一個 Bash 工作階段完成環境設定。
 
@@ -35,9 +35,11 @@ npm ci --prefix web
 
 選擇合併或分離模式。各程序使用獨立終端並繼承上述環境。預設監聽 `127.0.0.1:8080`，變更 API 位址時同步指定 Vite 的 `CHARLOTTE_PROXY`。以 SIGINT 或 SIGTERM 停止，Worker 會停止領取並給執行中工作最多一個租約的時間。關閉前端與服務後執行 `bash deploy/db.sh down`。此命令保留工作樹內的密碼與工作樹外的 PostgreSQL 資料，可由原工作樹再次啟動。
 
-**身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。第 1 批不簽發 OAuth 權杖。
+**身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本為 1、2 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。工作由寫入端加入 jobs，本批未配置週期排程。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 4 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。案件受理及補件可排入 `synthetic_investigation`，更新指定修訂。升版時先停止舊程序，完成 V3 和 V4，再啟動新版 API 與 Worker。異常修復只寫入 notification_outbox，未接外送服務。
+
+**工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
 
 ## 部署拓樸
 
