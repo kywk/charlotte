@@ -25,7 +25,7 @@ export interface Choice { id: string; name: string }
 interface Page<T> { items: T[]; nextCursor?: string }
 
 export class HttpError extends Error {
-  constructor(readonly status: number) { super(String(status)) }
+  constructor(readonly status: number, readonly code = '') { super(String(status)) }
 }
 
 async function request(path: string, init: RequestInit = {}) {
@@ -39,7 +39,10 @@ async function request(path: string, init: RequestInit = {}) {
       ...init.headers,
     },
   })
-  if (!response.ok) throw new HttpError(response.status)
+  if (!response.ok) {
+    const problem: { code?: string } = await response.json().catch(() => ({}))
+    throw new HttpError(response.status, problem.code)
+  }
   return response
 }
 
