@@ -16,6 +16,7 @@ const Instructions = `請依本輪送件資料研判，以繁體中文回答。�
 只能引用本輪提供的證據代號，服務一律用本輪服務代號稱呼。分列支持與反對證據，逾時本身不足以證明下游故障。
 summary、gaps、nextSteps 與 suggestedReply 只能整理已附引用的 facts、hypotheses 和 impact，不可加入沒有引用的結論。
 證據不足時將 hypotheses 留為空陣列，並在 gaps 列出缺口。補查只能選用 allowedLookups 允許的種類。
+trace、request、transaction、message 各以該事件的同名識別值查詢，correlation 使用其餘關聯識別值，service 使用該事件的全部識別值查詢尚未查全的來源。
 只回傳一份 AgentResponse JSON 物件，不加外層鍵或說明。以下兩種格式二選一：
 Analysis {"summary":"摘要","facts":[{"statement":"事實","evidenceIds":["證據代號"]}],"hypotheses":[{"cause":"可能原因","suspectedSystem":"服務代號","confidence":"低","basis":"依據","support":["支持證據代號"],"against":["反對證據代號"],"counterpoint":"反證說明"}],"impact":{"statement":"已知影響","evidenceIds":["證據代號"]},"gaps":["缺口"],"nextSteps":["下一步"],"suggestedReply":"待確認的回覆草稿"}
 只有 impact 與 counterpoint 可省略。confidence 限高、中、低、證據不足。evidenceIds 和 support 至少一筆。無反證時 against 填 []。
