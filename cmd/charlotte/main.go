@@ -63,7 +63,10 @@ func run() error {
 	}()
 	var workers sync.WaitGroup
 	if cfg.Mode != "api" {
-		workers.Go(func() { work(ctx, health) })
+		// One slow analysis must not hold up log searches.
+		for range 4 {
+			workers.Go(func() { work(ctx, health) })
+		}
 	}
 	<-ctx.Done()
 	stop()
@@ -86,10 +89,7 @@ func work(ctx context.Context, h *platform.Health) {
 	id := rand.Text()
 	for ctx.Err() == nil {
 		if h.Ready(ctx) && ctx.Err() == nil {
-			// Stop polling on shutdown but give an in-flight job time to finish.
-			jobCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lease)
-			processed, err := jobs.RunOnce(jobCtx, h.DB, id, lease)
-			cancel()
+			processed, err := jobs.RunOnce(ctx, h.DB, id, lease)
 			if err != nil {
 				h.JobErrors.Add(1)
 				slog.Warn("worker iteration failed")
