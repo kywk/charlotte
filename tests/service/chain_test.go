@@ -81,7 +81,7 @@ type chainCase struct {
 	path, runID string
 }
 
-func chainStart(t *testing.T, sites ...*chainSite) chainCase {
+func setupLogAPI(t *testing.T, mode string, sites ...*chainSite) (string, string) {
 	t.Helper()
 	var allowed []investigation.Site
 	for _, s := range sites {
@@ -92,14 +92,14 @@ func chainStart(t *testing.T, sites ...*chainSite) chainCase {
 	config, err := json.Marshal(allowed)
 	must(t, err)
 	t.Setenv("CHARLOTTE_LOG_SITES", string(config))
-	base, password := setupCases(t)
+	base, password := setupCaseAPI(t, mode)
 	admin := caseBrowser(t, base, password, "admin")
 	for i, s := range sites {
 		a := allowed[i]
 		input := investigation.SourceInput{Name: s.name, Endpoint: a.Endpoint, Environment: a.Environment, Indices: a.Indices, AuthMode: a.AuthMode,
 			Enabled: true, SystemIDs: []string{"portal"}, Entry: s.scope == "edge", TraceScope: s.scope, TimeZone: "UTC", TimeoutMs: 300, MaxHits: 50,
 			CorrelationFields: []string{"requestId", "messageId"}, Fields: map[string]string{}}
-		for _, field := range []string{"timestamp", "service", "eventId", "traceId", "requestId", "messageId", "transactionId"} {
+		for _, field := range []string{"timestamp", "service", "eventId", "traceId", "requestId", "messageId", "transactionId", "reference", "errorCode"} {
 			input.Fields[field] = field
 		}
 		var source investigation.Source
@@ -109,6 +109,20 @@ func chainStart(t *testing.T, sites ...*chainSite) chainCase {
 		}
 		s.id = source.ID
 	}
+	return base, password
+}
+
+func singleTraceAPI(t *testing.T, mode string) (string, string) {
+	t.Helper()
+	site := chainEntry("portal")
+	site.match = "0123456789abcdef0123456789abcdef"
+	site.event["traceId"] = site.match
+	return setupLogAPI(t, mode, site)
+}
+
+func chainStart(t *testing.T, sites ...*chainSite) chainCase {
+	t.Helper()
+	base, password := setupLogAPI(t, "all", sites...)
 	alice := caseBrowser(t, base, password, "alice")
 	dev := caseBrowser(t, base, password, "dev")
 	var d caseDetail
@@ -218,6 +232,9 @@ func TestChainC21C23C24C25(t *testing.T) {
 	beforeA, beforeB, beforeLate := a.calls.Load(), b.calls.Load(), late.calls.Load()
 	late.timeout.Store(false)
 	runs := c.path + "/investigations"
+	c.dev.caseJSON(c.dev.caseRequest(runs+"/"+c.runID+"/retry", "retry-complete", c.dev.readCase(c.path).tag(), map[string]any{
+		"reason": "不能重查成功入口", "sourceIds": []string{a.id},
+	}), nil, 422)
 	var retry chainRef
 	c.dev.caseJSON(c.dev.caseRequest(runs+"/"+c.runID+"/retry", "chain-retry", c.dev.readCase(c.path).tag(), map[string]any{
 		"reason": "補查逾時入口", "sourceIds": []string{late.id},
@@ -313,5 +330,44 @@ func TestChainC3TimeoutWithoutHits(t *testing.T) {
 	chainStatus(t, v, slow, "timeout", -1)
 	if empty.calls.Load() != 1 || slow.calls.Load() != 1 || len(r.Candidates) != 0 || v.CandidateCount != 0 || v.CanAutoSelect || r.SelectedID != "" || len(r.Gaps) == 0 {
 		t.Fatalf("incomplete zero hits must not expand the search: %+v", r)
+	}
+}
+
+func TestChainC2Reference(t *testing.T) {
+	a, b := chainEntry("east"), chainEntry("west")
+	a.match, b.match = "E-17", "E-17"
+	a.event["errorCode"], b.event["errorCode"] = a.match, b.match
+	a.event["reference"], b.event["reference"] = "R1", "R2"
+	b.event["traceId"] = "bbbbcdff112233445566778899aabbcc"
+	base, password := setupLogAPI(t, "all", a, b)
+	alice := caseBrowser(t, base, password, "alice")
+	var d caseDetail
+	alice.caseJSON(alice.caseRequest("/cases", "error-code", "", map[string]any{
+		"description": "同時兩筆操作失敗", "systemId": "portal", "clues": map[string]string{"errorCode": "E-17", "occurredAt": chainTime},
+	}), &d, 201)
+	c := chainCase{caseBrowser(t, base, password, "dev"), alice, "/cases/" + d.Record.ID, d.Record.RunID}
+	first, v := c.wait(t, "candidate_search", "complete")
+	if len(first.Candidates) != 2 || first.SelectedID != "" || v.CanAutoSelect {
+		t.Fatalf("ambiguous error code: %+v", first)
+	}
+	runs := c.path + "/investigations"
+	var next chainRef
+	alice.caseJSON(alice.caseRequest(runs, "narrow", d.tag(), map[string]any{
+		"reason": "確認畫面編號", "previousRunId": c.runID, "clues": map[string]string{"reference": "R2"},
+	}), &next, 202)
+	c.runID = next.ID
+	result, v := c.wait(t, "candidate_search", "complete")
+	if !v.CanAutoSelect || len(result.Candidates) != 1 || result.SelectedID != result.Candidates[0].ID || !slices.Contains(result.Candidates[0].Basis, "畫面參照相符") {
+		t.Fatalf("reference selection: %+v", result)
+	}
+	result.eventID(t, b)
+	admin := caseBrowser(t, base, password, "admin")
+	disable := admin.caseRequest("/log-sources/"+b.id, "disable", `"1"`, map[string]bool{"enabled": false})
+	disable.Method = http.MethodPatch
+	admin.caseJSON(disable, nil, 200)
+	var after chainRun
+	c.dev.caseJSON(c.dev.caseRequest(runs+"/"+c.runID, "", "", nil), &after, 200)
+	if len(after.Candidates)+len(after.Coverage)+len(after.Evidence) > 0 || after.SelectedID != "" {
+		t.Fatal("disabled source still visible")
 	}
 }

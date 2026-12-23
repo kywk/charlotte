@@ -12,7 +12,7 @@ import (
 )
 
 func TestC17(t *testing.T) {
-	base, password := setupCaseAPI(t, "api")
+	base, password := singleTraceAPI(t, "api")
 	admin := caseBrowser(t, base, password, "admin")
 	alice := caseBrowser(t, base, password, "alice")
 

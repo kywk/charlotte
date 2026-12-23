@@ -135,7 +135,7 @@ func (c client) readCase(path string) caseDetail {
 }
 
 func TestC11(t *testing.T) {
-	base, password := setupCases(t)
+	base, password := singleTraceAPI(t, "all")
 	alice := caseBrowser(t, base, password, "alice")
 	d := alice.createCase()
 	path := "/cases/" + d.Record.ID
