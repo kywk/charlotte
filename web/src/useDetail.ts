@@ -3,7 +3,7 @@ import { HttpError, json } from './api'
 import { useSession } from './session'
 
 export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void,
-  messages: Partial<Record<string, string>> = {}) {
+  messages: Record<string, string> = {}) {
   const session = useSession()
   const data = shallowRef<T>()
   const busy = shallowRef(false)
@@ -27,16 +27,14 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
       await task(signal)
     } catch (cause) {
       if (signal.aborted) return
-      const status = cause instanceof HttpError ? cause.status : 0
-      const known = cause instanceof HttpError && messages[cause.code]
-      if (known) {
-        error.value = known
-      } else if (status === 401 || status === 403 || status === 404) {
+      const { status, code } = cause instanceof HttpError ? cause : { status: 0, code: '' }
+      // A refusal with its own message leaves the resource readable.
+      if ([401, 403, 404].includes(status) && !messages[code]) {
         clear()
         error.value = '資料不存在或已無權存取。'
         if (status !== 404) await session.verify()
       } else {
-        error.value = messages[status] ?? (status === 409 ? '目前狀態不允許此操作，請重新載入確認。'
+        error.value = messages[code] ?? messages[status] ?? (status === 409 ? '目前狀態不允許此操作，請重新載入確認。'
           : status === 400 || status === 422 ? '請確認欄位內容與操作條件。'
           : '無法確認最新狀態，請重新載入或以相同內容重試。')
       }

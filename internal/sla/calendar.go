@@ -134,7 +134,35 @@ func (c Calendar) Pause(due, from, to time.Time) time.Time {
 	if err != nil {
 		return due
 	}
-	var credit time.Duration
+	credit, ok := s.working(from, to)
+	if !ok {
+		return due
+	}
+	return s.advance(due, credit)
+}
+
+type Interval struct{ From, To time.Time }
+
+// Worked is the working time in [from,to), without the waits when this calendar
+// pauses for them. Waits must not overlap.
+func (c Calendar) Worked(from, to time.Time, waits []Interval) time.Duration {
+	s, err := c.compile()
+	if err != nil {
+		return 0
+	}
+	total, _ := s.working(from, to)
+	if c.PauseOnWaiting {
+		for _, w := range waits {
+			paused, _ := s.working(w.From, w.To)
+			total -= paused
+		}
+	}
+	return max(total, 0)
+}
+
+// working reports false when the total does not fit a duration.
+func (s *schedule) working(from, to time.Time) (time.Duration, bool) {
+	var total time.Duration
 	for a, b := range s.windows(from) {
 		if !a.Before(to) {
 			break
@@ -143,15 +171,15 @@ func (c Calendar) Pause(due, from, to time.Time) time.Time {
 			b = to
 		}
 		delta := b.Sub(a)
-		if credit+delta < credit {
-			return due
+		if total+delta < total {
+			return 0, false
 		}
-		credit += delta
+		total += delta
 		if b.Equal(to) {
 			break
 		}
 	}
-	return s.advance(due, credit)
+	return total, true
 }
 
 func (s *schedule) advance(start time.Time, remaining time.Duration) time.Time {

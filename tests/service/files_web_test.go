@@ -26,6 +26,8 @@ func TestFilesWorkbench(t *testing.T) {
 	lab.alice.caseJSON(lab.alice.caseRequest("/cases", "solved", "", map[string]any{
 		"description": "合成閘道送出失敗", "systemId": "portal", "contact": "0900-000-000"}), &d, 201)
 	lab.exec("UPDATE case_files SET status='resolved' WHERE tenant_id=$1 AND id=$2", t.Name(), d.Record.ID)
+	lab.exec(`INSERT INTO articles(tenant_id,case_id,author_id,title,symptoms,confirmed_cause,solution,audiences,created_at)
+ VALUES($1,$2,$3,'合成自行提案','合成症狀','合成原因','合成解法',ARRAY['desk'],now())`, t.Name(), d.Record.ID, reviewer)
 
 	lab.service.answer(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Content-Type") == "image/jpeg" {

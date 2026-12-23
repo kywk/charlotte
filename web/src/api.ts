@@ -40,8 +40,8 @@ export async function request(path: string, init: RequestInit = {}, timeout = 15
     },
   })
   if (!response.ok) {
-    const problem = await response.json().catch(() => undefined)
-    throw new HttpError(response.status, typeof problem?.code === 'string' ? problem.code : '')
+    const problem: { code?: string } = await response.json().catch(() => ({}))
+    throw new HttpError(response.status, problem.code)
   }
   return response
 }

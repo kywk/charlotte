@@ -8,8 +8,17 @@ export const useSession = defineStore('session', () => {
   const checking = shallowRef(false)
   const canManage = computed(() => user.value?.permissions.includes('members:manage'))
   const canRead = computed(() => user.value?.permissions.includes('cases:read'))
+  const has = (grant: string) => user.value?.permissions.includes(grant)
+  // Mirrors the server's checks for whole pages.
+  const pages = computed(() => ({
+    metrics: canRead.value && has('metrics:read'),
+    knowledge: canRead.value || has('knowledge:review'),
+    settings: canManage.value || user.value?.roles.includes('support_lead'),
+    deliveries: canManage.value,
+    audit: has('audit:read'),
+  }))
+  const canReview = computed(() => has('knowledge:review'))
   const canWrite = computed(() => canRead.value && user.value?.permissions.includes('cases:write'))
-  const canReview = computed(() => user.value?.permissions.includes('knowledge:review'))
 
   function set(next?: Session, message = '') {
     user.value = next
@@ -34,5 +43,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, notice, checking, canManage, canRead, canWrite, canReview, set, verify }
+  return { user, notice, checking, canManage, canRead, canWrite, canReview, pages, set, verify }
 })

@@ -114,3 +114,37 @@ func TestInvalidCalendars(t *testing.T) {
 		}
 	}
 }
+
+func TestWorked(t *testing.T) {
+	office := Calendar{TimeZone: "Asia/Taipei", WeeklySlots: []string{"Fri 09:00-17:00", "Mon 09:00-17:00", "Tue 09:00-12:00", "Tue 13:00-17:00"}, Holidays: []string{"2026-12-28"}, PauseOnWaiting: true}
+	keep := office
+	keep.PauseOnWaiting = false
+	york := Default()
+	york.TimeZone = "America/New_York"
+	at := func(day string) time.Time { return instant(day + ":00+08:00") }
+	// Spans a weekend, a holiday, and Tuesday's lunch break.
+	from, to := at("2026-12-25T16:00"), at("2026-12-29T14:00")
+	waits := []Interval{{at("2026-12-25T16:30"), at("2026-12-29T10:00")}, {at("2026-12-29T12:00"), at("2026-12-29T13:15")}}
+	for name, c := range map[string]struct {
+		calendar Calendar
+		from, to time.Time
+		waits    []Interval
+		want     time.Duration
+	}{
+		"holiday and nights": {office, from, to, nil, 5 * time.Hour},
+		"paused":             {office, from, to, waits, 3*time.Hour + 15*time.Minute},
+		"pause not granted":  {keep, from, to, waits, 5 * time.Hour},
+		"outside hours":      {office, at("2026-12-26T09:00"), at("2026-12-28T17:00"), nil, 0},
+		"empty":              {office, from, from, nil, 0},
+		"reversed":           {office, to, from, nil, 0},
+		"spring forward":     {york, instant("2026-03-08T00:00:00-05:00"), instant("2026-03-09T00:00:00-04:00"), nil, 23 * time.Hour},
+		"fall back":          {york, instant("2026-11-01T00:00:00-04:00"), instant("2026-11-02T00:00:00-05:00"), nil, 25 * time.Hour},
+		"invalid calendar":   {Calendar{}, from, to, nil, 0},
+		"part of one minute": {office, from, from.Add(90 * time.Second), nil, 90 * time.Second},
+		"wait covers it all": {office, from, to, []Interval{{from, to}}, 0},
+	} {
+		if got := c.calendar.Worked(c.from, c.to, c.waits); got != c.want {
+			t.Errorf("%s: got %v, want %v", name, got, c.want)
+		}
+	}
+}
