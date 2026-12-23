@@ -32,7 +32,7 @@ def cli(dsn, *args):
 
 
 @contextmanager
-def provision(admin_dsn, migrations):
+def sandbox(admin_dsn, migrations, data):
     prefix = f"charlotte_p3_{token_hex(5)}"
     database = sql.Identifier(prefix)
     admin_test_dsn = make_conninfo(admin_dsn, dbname=prefix)
@@ -53,21 +53,22 @@ def provision(admin_dsn, migrations):
                 return name, make_conninfo(admin_test_dsn, user=name, password=password)
 
             with psycopg.connect(admin_test_dsn, autocommit=True) as db:
-                files = sorted(migrations.glob("V*__*.sql"))
+                files = sorted(migrations.glob("V*__*.sql"), key=lambda p:
+                               tuple(map(int, p.name.split("__")[0][1:].split("_"))))
                 if not files:
                     raise ValueError("找不到 Dogstack 的 Flyway migration")
                 for path in files:
                     db.execute(path.read_text(encoding="utf-8"))
 
-                for dataset, owner in DATASET["datasets"].items():
+                for dataset, owner in data["datasets"].items():
                     db.execute("INSERT INTO dataset (id, owner_id) VALUES (%s, %s)", (dataset, owner))
                 writers = {}
-                for number, (service, dataset) in enumerate(DATASET["services"].items()):
+                for number, (service, dataset) in enumerate(data["services"].items()):
                     name, writers[service] = role(f"ci_{number}", "dogstack_ci")
                     db.execute("INSERT INTO service (id, dataset_id, ci_role) VALUES (%s, %s, %s)",
                                (service, dataset, name))
                 readers = {}
-                for number, (consumer, binding) in enumerate(DATASET["consumers"].items()):
+                for number, (consumer, binding) in enumerate(data["consumers"].items()):
                     name, readers[binding["dsn_env"]] = role(f"reader_{number}", "dogstack_app")
                     db.execute(
                         "INSERT INTO consumer (id, project_id, workspace_id, audiences, db_role) "
@@ -76,22 +77,28 @@ def provision(admin_dsn, migrations):
                     )
                     for dataset in binding["datasets"]:
                         db.execute("INSERT INTO dataset_reader (dataset_id, consumer_id, purpose) "
-                                   "VALUES (%s, %s, %s)", (dataset, consumer, DATASET["purpose"]))
+                                   "VALUES (%s, %s, %s)", (dataset, consumer, data["purpose"]))
 
-            for snapshot in DATASET["snapshots"]:
-                writer = writers[snapshot["service"]]
-                cli(writer, "import", str(FIXTURES / snapshot["file"]))
-                cli(writer, "promote", "--service", snapshot["service"], "--commit", snapshot["commit"])
-            for row in DATASET["deployments"]:
-                deployment = {key: datetime.fromisoformat(value) if key in {"started_at", "ended_at"}
-                              else value for key, value in row.items()}
-                with psycopg.connect(writers[row["service"]], autocommit=True) as db:
-                    record_deployment(db, **deployment)
-            yield readers | {"CHARLOTTE_TEST_DB_ADMIN_DSN": admin_test_dsn}
+            yield writers, readers, admin_test_dsn
         finally:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(database))
             for identifier in roles:
                 admin.execute(sql.SQL("DROP ROLE {}").format(identifier))
+
+
+@contextmanager
+def provision(admin_dsn, migrations):
+    with sandbox(admin_dsn, migrations, DATASET) as (writers, readers, admin_test_dsn):
+        for snapshot in DATASET["snapshots"]:
+            writer = writers[snapshot["service"]]
+            cli(writer, "import", str(FIXTURES / snapshot["file"]))
+            cli(writer, "promote", "--service", snapshot["service"], "--commit", snapshot["commit"])
+        for row in DATASET["deployments"]:
+            deployment = {key: datetime.fromisoformat(value) if key in {"started_at", "ended_at"}
+                          else value for key, value in row.items()}
+            with psycopg.connect(writers[row["service"]], autocommit=True) as db:
+                record_deployment(db, **deployment)
+        yield readers | {"CHARLOTTE_TEST_DB_ADMIN_DSN": admin_test_dsn}
 
 
 def verify_cli(readers):

@@ -4,7 +4,7 @@ set +x
 set -euo pipefail
 umask 077
 unset CHARLOTTE_ORIGIN CHARLOTTE_OIDC_ISSUER CHARLOTTE_OIDC_CLIENT_ID CHARLOTTE_OIDC_CLIENT_SECRET GOROOT
-unset CHARLOTTE_LOG_SITES
+unset CHARLOTTE_LOG_SITES CHARLOTTE_KNOWLEDGE_ADAPTER CHARLOTTE_KNOWLEDGE_CONFIG
 unset CHARLOTTE_LDAP_URL CHARLOTTE_LDAP_BASE_DN CHARLOTTE_LDAP_TENANTS CHARLOTTE_LDAP_CA_FILE
 
 fail() {
@@ -52,4 +52,6 @@ export CHARLOTTE_BIN="$run_dir/charlotte"
 go build -o "$CHARLOTTE_BIN" ./cmd/charlotte
 export PLAYWRIGHT_CHROMIUM_CHANNEL="${PLAYWRIGHT_CHROMIUM_CHANNEL:-chrome}"
 export CHARLOTTE_BROWSER=1
-go test -count=1 -tags=integration -v ./...
+tags=integration
+if [[ "${CHARLOTTE_VERSION_REPLAY:-}" == 1 ]]; then tags=integration,knowledge; fi
+go test -count=1 -tags="$tags" -v ./...
