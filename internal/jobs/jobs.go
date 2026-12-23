@@ -1,0 +1,104 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var ErrLeaseLost = errors.New("jobs: lease lost")
+var errUnsupported = errors.New("jobs: unsupported job kind")
+
+type job struct {
+	tenant, kind, worker string
+	id, generation       int64
+}
+
+// RunOnce reports whether a job was claimed, even if execution failed.
+func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.Duration) (bool, error) {
+	if strings.TrimSpace(workerID) == "" || lease.Microseconds() < 1 {
+		return false, errors.New("jobs: worker ID and lease of at least one microsecond required")
+	}
+	j, err := claim(ctx, db, workerID, lease)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	err = j.execute(ctx, db)
+	if err == nil || errors.Is(err, ErrLeaseLost) {
+		return true, err
+	}
+	// If the database is unavailable or shutdown cancels the retry, expiry releases the job.
+	return true, errors.Join(err, j.retry(ctx, db))
+}
+
+// A single autocommitted statement releases the row lock before execution.
+func claim(ctx context.Context, db *pgxpool.Pool, worker string, lease time.Duration) (job, error) {
+	j := job{worker: worker}
+	err := db.QueryRow(ctx, `
+        WITH candidate AS (
+            SELECT tenant_id, id FROM jobs
+            WHERE status IN ('pending','running')
+              AND coalesce(lease_until,run_at) <= statement_timestamp()
+            ORDER BY coalesce(lease_until,run_at), tenant_id, id
+            LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE jobs j SET status='running', worker_id=$1,
+            lease_until=clock_timestamp() + $2::bigint * interval '1 microsecond',
+            generation=j.generation+1
+        FROM candidate c WHERE (j.tenant_id,j.id)=(c.tenant_id,c.id)
+        RETURNING j.tenant_id,j.id,j.kind,j.generation`, worker, lease.Microseconds()).Scan(&j.tenant, &j.id, &j.kind, &j.generation)
+	return j, err
+}
+
+const owned = ` WHERE tenant_id=$1 AND id=$2 AND worker_id=$3 AND generation=$4
+    AND status='running' AND lease_until > clock_timestamp()`
+
+func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
+	if j.kind != "cleanup_expired_sessions" {
+		return errUnsupported
+	}
+	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		// Limit each transaction. A full batch makes the job eligible for another pass.
+		const batch = 500
+		tag, err := tx.Exec(ctx, `
+            DELETE FROM sessions s USING (
+                SELECT ctid FROM sessions WHERE tenant_id=$1 AND expires_at<=statement_timestamp()
+                ORDER BY expires_at LIMIT $2 FOR UPDATE
+            ) expired WHERE s.tenant_id=$1 AND s.ctid=expired.ctid`, j.tenant, batch)
+		if err != nil {
+			return err
+		}
+		status := "completed"
+		if tag.RowsAffected() == batch {
+			status = "pending"
+		}
+		// Roll back the deletes as well if the lease expired or changed hands.
+		return checkLease(tx.Exec(ctx, `
+            UPDATE jobs SET status=$5, worker_id=NULL, lease_until=NULL, run_at=clock_timestamp()
+            `+owned, j.tenant, j.id, j.worker, j.generation, status))
+	})
+}
+
+func (j job) retry(ctx context.Context, db *pgxpool.Pool) error {
+	return checkLease(db.Exec(ctx, `
+        UPDATE jobs SET status='pending', worker_id=NULL, lease_until=NULL,
+            run_at=clock_timestamp()+interval '30 seconds'`+owned, j.tenant, j.id, j.worker, j.generation))
+}
+
+func checkLease(tag pgconn.CommandTag, err error) error {
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrLeaseLost
+	}
+	return nil
+}
