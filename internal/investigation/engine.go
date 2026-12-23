@@ -113,10 +113,14 @@ func (s *session) batch(phase string, tasks []task) []Result {
 	}
 	wg.Wait()
 	for i, t := range tasks {
-		encoded, _ := json.Marshal(t.query)
-		s.attempts = append(s.attempts, Attempt{phase, t.source.Version, sha256.Sum256(encoded), results[i].SourceStatus})
+		s.attempts = append(s.attempts, Attempt{phase, t.source.Version, queryHash(t.query), results[i].SourceStatus})
 	}
 	return results
+}
+
+func queryHash(q Query) [32]byte {
+	encoded, _ := json.Marshal(q)
+	return sha256.Sum256(encoded)
 }
 
 func coverage(phase string, results map[string]Result, count int) Coverage {
@@ -285,8 +289,12 @@ func (s *session) follow(selected Group) {
 		}
 		events = append(events, s.Downstream[src.ID].Events...)
 	}
+	s.rebuildEvidence(selected, events, len(targets) > 0)
+}
+
+func (s *session) rebuildEvidence(selected Group, events []Event, hasTargets bool) {
 	s.Evidence, s.Gaps = BuildEvidence(s.Sources, selected, events)
-	if len(targets) > 0 {
+	if hasTargets {
 		status := coverage(downstreamPhase, s.Downstream, len(s.Report.Candidates))
 		s.Coverage = append(s.Coverage, status)
 		if status.Coverage == "complete" && len(events) == 0 {
