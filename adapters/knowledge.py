@@ -134,7 +134,7 @@ def locations(db, reader, binding, event, ref, bundle):
     if text:
         options = binding.get("embedding")
         provider = OpenAIProvider(**options) if options else None
-        ranking = search(db, reader, **version, text=text, mode="hybrid", provider=provider, limit=3)
+        ranking = search(db, reader, **version, kind="symbol", text=text, mode="hybrid", provider=provider, limit=3)
         for hit in ranking.hits:
             if hit.snapshot != ref or hit.kind != "symbol" or hit.id in methods or not set(hit.required_roles) <= roles:
                 continue

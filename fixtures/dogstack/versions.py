@@ -1,5 +1,6 @@
 """Run a command with disposable CI releases and a read-only incident binding."""
 from datetime import datetime
+from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -7,9 +8,11 @@ import pwd
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Thread
 
 import psycopg
 from dogstack.deployment import record_deployment
+from dogstack.embeddings import OpenAIProvider, embed_snapshot
 
 from .seed import sandbox
 
@@ -47,7 +50,7 @@ def publish(storage, writers):
                               started_at=at(start), ended_at=at(end))
 
 
-def verify(binding, admin):
+def verify(binding, admin, writer):
     sys.path.insert(0, str(Path("adapters").resolve()))
     import knowledge
 
@@ -64,8 +67,23 @@ def verify(binding, admin):
     rows, gaps = query("06:06", code="E-17", instance="pod-2")
     located = [row["location"] for row in rows if row.get("location")]
     assert located and {item["commit"] for item in located} == {"2" * 40}, (rows, gaps)
-    rows, gaps = query("06:03", code="E-99")
-    assert any("拋出關聯" in gap for gap in gaps) and not any("raises" in row["basis"] for row in rows)
+    # Force a similar vector hit even for an absent code. The static proof must still be missing.
+    from ci_postgres import Gateway
+    with ThreadingHTTPServer(("127.0.0.1", 0), Gateway) as gateway:
+        server = Thread(target=gateway.serve_forever, daemon=True)
+        server.start()
+        try:
+            settings = dict(model="demo", dimensions=4, base_url=f"http://127.0.0.1:{gateway.server_port}/v1")
+            with psycopg.connect(writer) as db:
+                embed_snapshot(db, "portal", "1" * 40, OpenAIProvider(**settings))
+            binding["embedding"] = settings
+            rows, gaps = query("06:03", code="E-99")
+            assert any("semantic" in row["basis"] for row in rows), (rows, gaps)
+            assert any("拋出關聯" in gap for gap in gaps) and not any("raises" in row["basis"] for row in rows)
+        finally:
+            binding.pop("embedding", None)
+            gateway.shutdown()
+            server.join()
     manifest = Path(binding["bundleRoot"]) / "portal" / ("1" * 40) / "approved/manifest.json"
     original = manifest.read_bytes()
     try:
@@ -101,7 +119,7 @@ def main():
         if len(sys.argv) > 1:
             subprocess.run(sys.argv[1:], check=True, env={**os.environ, "CHARLOTTE_VERSION_REPLAY": "1",
                                                          "CHARLOTTE_TEST_BINDING": str(config)})
-        verify(binding, admin)
+        verify(binding, admin, writers["portal"])
 
 
 if __name__ == "__main__":
