@@ -71,6 +71,9 @@ var intakeID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 func validateIntake(in Intake, create bool) error {
 	c := in.Clues
+	if c.TraceID != "" && !strings.HasPrefix(c.TraceID, c.TracePrefix) {
+		return fail(422, "conflicting_trace")
+	}
 	if create && in.Description == "" && c == (Clues{}) {
 		return fail(422, "invalid_intake")
 	}

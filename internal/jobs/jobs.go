@@ -62,6 +62,20 @@ const owned = ` WHERE tenant_id=$1 AND id=$2 AND worker_id=$3 AND generation=$4
     AND status='running' AND lease_until > clock_timestamp()`
 
 func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
+	if j.kind == "synthetic_investigation" {
+		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+			// A result belongs only to its original revision. No case transition.
+			tag, err := tx.Exec(ctx, `UPDATE investigations SET progress='completed'
+				WHERE tenant_id=$1 AND job_id=$2 AND progress='searching'`, j.tenant, j.id)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != 1 {
+				return errors.New("jobs: missing investigation")
+			}
+			return j.finish(ctx, tx, "completed")
+		})
+	}
 	if j.kind != "cleanup_expired_sessions" {
 		return errUnsupported
 	}
@@ -81,10 +95,14 @@ func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
 			status = "pending"
 		}
 		// Roll back the deletes as well if the lease expired or changed hands.
-		return checkLease(tx.Exec(ctx, `
-            UPDATE jobs SET status=$5, worker_id=NULL, lease_until=NULL, run_at=clock_timestamp()
-            `+owned, j.tenant, j.id, j.worker, j.generation, status))
+		return j.finish(ctx, tx, status)
 	})
+}
+
+func (j job) finish(ctx context.Context, tx pgx.Tx, status string) error {
+	return checkLease(tx.Exec(ctx, `
+		UPDATE jobs SET status=$5, worker_id=NULL, lease_until=NULL, run_at=clock_timestamp()
+		`+owned, j.tenant, j.id, j.worker, j.generation, status))
 }
 
 func (j job) retry(ctx context.Context, db *pgxpool.Pool) error {

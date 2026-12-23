@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"charlotte/internal/cases"
 	"charlotte/internal/identity"
 	"charlotte/internal/jobs"
 	"charlotte/internal/platform"
@@ -47,6 +48,7 @@ func run() error {
 		if err := identity.Register(mux, db); err != nil {
 			return err
 		}
+		cases.Register(mux, db)
 	}
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	listener, err := net.Listen("tcp", cfg.Addr)

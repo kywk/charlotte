@@ -227,6 +227,9 @@ func permissions(roles, scopes []string, bearer bool) []string {
 			grant = "members:manage"
 		case "support", "support_lead", "engineer", "engineering_lead":
 			grant = "cases:read"
+			if (!bearer || slices.Contains(scopes, "cases:write")) && !slices.Contains(grants, "cases:write") {
+				grants = append(grants, "cases:write")
+			}
 		default:
 			continue
 		}

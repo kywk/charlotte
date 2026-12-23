@@ -93,6 +93,35 @@ paths:
                 $ref: '#/components/schemas/Session'
         default:
           $ref: '#/components/responses/Error'
+  /auth/ldap:
+    post:
+      operationId: loginLDAP
+      summary: LDAP 登入（僅 LDAPS）
+      tags:
+      - auth
+      security: []
+      parameters:
+      - name: X-Charlotte-CSRF
+        in: header
+        required: true
+        schema:
+          type: string
+          const: '1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          $ref: '#/components/responses/Error'
   /auth/logout:
     post:
       operationId: logout

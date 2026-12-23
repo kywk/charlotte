@@ -1,0 +1,261 @@
+package cases
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"charlotte/internal/identity"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type server struct {
+	mux *http.ServeMux
+	db  *pgxpool.Pool
+	key []byte
+}
+
+func Register(mux *http.ServeMux, db *pgxpool.Pool) {
+	s := &server{mux, db, []byte(rand.Text())}
+	s.registerDrafts()
+	s.registerSettings()
+	s.registerIncidents()
+	s.handle("POST /api/v1/cases", createCase)
+	s.handle("GET /api/v1/cases", listCases)
+	s.handle("GET /api/v1/cases/{id}", getCase)
+	s.handle("POST /api/v1/cases/{id}/actions", changeCase)
+	s.handle("POST /api/v1/cases/{id}/replies", changeCase)
+	s.handle("POST /api/v1/cases/batch-assign", batchAssign)
+	s.handle("POST /api/v1/cases/{id}/investigations", supplement)
+	s.handle("GET /api/v1/cases/{id}/investigations", investigations)
+	s.handle("GET /api/v1/cases/{id}/investigations/{runId}", investigations)
+}
+
+type request struct {
+	ctx       context.Context
+	tx        pgx.Tx
+	actor     identity.Actor
+	r         *http.Request
+	body, key []byte
+	now       time.Time
+}
+type result struct {
+	status  int
+	data    any
+	version int64
+}
+type failure struct {
+	status int
+	code   string
+}
+
+func (f failure) Error() string          { return f.code }
+func fail(status int, code string) error { return failure{status, code} }
+
+func (q *request) decode(v any) error {
+	d := json.NewDecoder(bytes.NewReader(q.body))
+	d.DisallowUnknownFields()
+	if d.Decode(v) != nil {
+		return fail(400, "invalid_json")
+	}
+	return nil
+}
+
+func (q *request) match(version int64) error {
+	if len(q.r.Header.Values("If-Match")) != 1 {
+		return fail(400, "version_required")
+	}
+	if q.r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, version) {
+		return fail(412, "version_conflict")
+	}
+	return nil
+}
+
+func (q *request) cursor(last string) string {
+	filters := q.r.URL.Query()
+	filters.Del("cursor")
+	mac := hmac.New(sha256.New, q.key)
+	_ = json.NewEncoder(mac).Encode([]any{q.actor, q.r.URL.Path, filters.Encode(), last})
+	return base64.RawURLEncoding.EncodeToString(append(mac.Sum(nil), last...))
+}
+
+func (q *request) page() (string, int, error) {
+	v := q.r.URL.Query()
+	limit := 50
+	if v.Has("limit") {
+		n, err := strconv.Atoi(v.Get("limit"))
+		if err != nil || len(v["limit"]) != 1 || n < 1 || n > 200 {
+			return "", 0, fail(400, "invalid_limit")
+		}
+		limit = n
+	}
+	if !v.Has("cursor") {
+		return "", limit, nil
+	}
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(v.Get("cursor"))
+	if err != nil || len(raw) <= sha256.Size || len(v["cursor"]) != 1 {
+		return "", 0, fail(400, "invalid_cursor")
+	}
+	after := string(raw[sha256.Size:])
+	if !hmac.Equal([]byte(q.cursor(after)), []byte(v.Get("cursor"))) {
+		return "", 0, fail(400, "invalid_cursor")
+	}
+	return after, limit, nil
+}
+
+type handler func(*request) (result, error)
+
+func (s *server) handle(pattern string, run handler) {
+	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		a, ok := identity.Authenticate(s.db, w, r)
+		if !ok {
+			return
+		}
+		write := r.Method != http.MethodGet && r.Method != http.MethodHead
+		ok = slices.Contains(a.Permissions, "cases:read") && (!write || slices.Contains(a.Permissions, "cases:write"))
+		if r.URL.Path == "/api/v1/settings" {
+			ok = slices.Contains(a.Permissions, "members:manage") || ok && slices.Contains(a.Roles, "support_lead")
+		}
+		if !ok {
+			identity.Problem(w, 403, "forbidden")
+			return
+		}
+		q := &request{ctx: r.Context(), r: r, actor: a, key: s.key}
+		if write && r.Method != http.MethodDelete {
+			typ, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+			q.body = bytes.TrimSpace(b)
+			if err != nil || typ != "application/json" || !utf8.Valid(q.body) || !json.Valid(q.body) || q.body[0] != '{' {
+				identity.Problem(w, 400, "invalid_json")
+				return
+			}
+		}
+		var res result
+		err := pgx.BeginFunc(q.ctx, s.db, func(tx pgx.Tx) error {
+			q.tx = tx
+			// Lock membership until commit. Concurrent administrative revocation
+			// must either precede this check or follow the whole operation.
+			var active bool
+			err := tx.QueryRow(q.ctx, `SELECT active AND version=$3 FROM memberships
+     WHERE tenant_id=$1 AND id=$2 FOR SHARE`, a.TenantID, a.MemberID, a.Version).Scan(&active)
+			if err != nil {
+				return err
+			}
+			if !active {
+				return fail(401, "unauthenticated")
+			}
+			q.now = time.Now().UTC().Truncate(time.Microsecond)
+			if write {
+				res, err = q.execute(pattern, run)
+			} else {
+				res, err = run(q)
+			}
+			return err
+		})
+		if err != nil {
+			var f failure
+			switch {
+			case errors.As(err, &f):
+				identity.Problem(w, f.status, f.code)
+			case errors.Is(err, pgx.ErrNoRows):
+				identity.Problem(w, 404, "not_found")
+			default:
+				identity.Problem(w, 503, "unavailable")
+			}
+			return
+		}
+		if res.version > 0 || r.URL.Path == "/api/v1/settings" {
+			w.Header().Set("ETag", fmt.Sprintf(`"%d"`, res.version))
+		}
+		identity.Respond(w, res.status, res.data)
+	})
+}
+
+type receipt struct {
+	Status        int
+	Data          json.RawMessage
+	Version       int64
+	MemberVersion int64
+}
+
+// The transaction lock also serializes the first use of a key, when no
+// operation_keys row exists yet. A rollback releases both reservation and work.
+func (q *request) execute(pattern string, run handler) (result, error) {
+	a := q.actor
+	key := q.r.Header.Get("Idempotency-Key")
+	if len(q.r.Header.Values("Idempotency-Key")) != 1 || !intakeID.MatchString(key) {
+		return result{}, fail(400, "invalid_key")
+	}
+	hash := sha256.Sum256([]byte(strings.Join([]string{q.r.URL.Path, q.r.Header.Get("If-Match"), string(q.body)}, "\x00")))
+	args := []any{a.TenantID, a.UserID, pattern, key}
+	if _, err := q.tx.Exec(q.ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", fmt.Sprint(args)); err != nil {
+		return result{}, err
+	}
+	var previous []byte
+	var saved receipt
+	err := q.tx.QueryRow(q.ctx, `SELECT request_hash,result FROM operation_keys
+ WHERE tenant_id=$1 AND principal_id=$2 AND operation=$3 AND key=$4`, args...).Scan(&previous, &saved)
+	if err == nil {
+		if !bytes.Equal(previous, hash[:]) {
+			return result{}, fail(409, "key_conflict")
+		}
+		if saved.MemberVersion != a.Version {
+			return result{}, fail(403, "permission_changed")
+		}
+		// Recheck current scope even when replaying an earlier snapshot.
+		var data struct {
+			Record  struct{ ID string }
+			CaseID  string
+			CaseIDs []string
+		}
+		if len(saved.Data) > 0 && saved.Data[0] == '{' {
+			if err := json.Unmarshal(saved.Data, &data); err != nil {
+				return result{}, err
+			}
+			for _, id := range append(data.CaseIDs, data.CaseID, data.Record.ID) {
+				if id != "" {
+					if err := q.visibleCase(id); err != nil {
+						return result{}, err
+					}
+				}
+			}
+		}
+		return result{saved.Status, saved.Data, saved.Version}, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return result{}, err
+	}
+	res, err := run(q)
+	if err != nil {
+		return result{}, err
+	}
+	raw, err := json.Marshal(res.data)
+	if err != nil {
+		return result{}, err
+	}
+	saved = receipt{res.status, raw, res.version, a.Version}
+	_, err = q.tx.Exec(q.ctx, `INSERT INTO operation_keys(tenant_id,principal_id,operation,key,request_hash,result)
+ VALUES($1,$2,$3,$4,$5,$6)`, append(args, hash[:], saved)...)
+	if err != nil {
+		return result{}, err
+	}
+	_, err = q.tx.Exec(q.ctx, `INSERT INTO audit_events(tenant_id,principal_id,action,result,resource_id)
+ VALUES($1,$2,$3,'success',nullif($4,''))`, a.TenantID, a.UserID, pattern, q.r.PathValue("id"))
+	return res, err
+}
