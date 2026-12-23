@@ -137,7 +137,7 @@ case "$action" in
                 --name "$postgres" --label "$owner=$root" --network "$net_id" \
                 --publish 127.0.0.1::5432 --mount "type=bind,source=$data,target=$target" \
                 --env POSTGRES_USER="$db" --env POSTGRES_DB="$db" --env POSTGRES_PASSWORD \
-                "$POSTGRES_IMAGE")
+                "$POSTGRES_IMAGE" -c max_connections=300)
         fi
         check_mount
         if [[ "$("${docker_cmd[@]}" container inspect --format '{{.State.Running}}' "$pg_id")" != true ]]; then
