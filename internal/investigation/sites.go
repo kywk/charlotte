@@ -56,7 +56,8 @@ func validSiteAuth(site Site) bool {
 	return false
 }
 
-func validEndpoint(endpoint string) bool {
+// ValidEndpoint accepts HTTPS origins, plus HTTP on loopback only.
+func ValidEndpoint(endpoint string) bool {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(endpoint, "?#%\\") ||
 		strings.HasSuffix(u.Host, ":") || (u.Path != "" && path.Clean(u.Path) != strings.TrimSuffix(u.Path, "/") && u.Path != "/") {
@@ -85,7 +86,7 @@ func validIndices(indices []string) bool {
 }
 
 func validSource(s SourceInput) bool {
-	if strings.TrimSpace(s.Name) == "" || strings.ContainsRune(s.Name, 0) || !validEndpoint(s.Endpoint) ||
+	if strings.TrimSpace(s.Name) == "" || strings.ContainsRune(s.Name, 0) || !ValidEndpoint(s.Endpoint) ||
 		!sourceIDPattern.MatchString(s.Environment) || !validIndices(s.Indices) || len(s.SystemIDs) == 0 ||
 		s.TimeoutMs < 1 || s.TimeoutMs > 20000 || s.MaxHits < 1 || s.MaxHits > 1000 ||
 		len(s.Services) > 0 && s.Fields["service"] == "" ||

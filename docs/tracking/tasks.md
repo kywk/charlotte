@@ -23,7 +23,7 @@
 | CH-16 | 4A | done | 15 | Bloodhound | 在 Bloodhound 依[索引契約](../architecture/index-contract.md)核對並補強八類證據與合成 CI 產物。交付版本清單與 C34 的產製端重播。 |
 | CH-28 | 4B | done | 16、27 | 知識整合 | Python 轉接器、部署解析、版本與授權核對、關聯和混合搜尋、同版 CodeGraph。C1、C4、C15、C34。 |
 | CH-29 | 4B | done | 28 | 前端與 QA | 圖上點選服務查版本、程式位置與反證。實測跨專案建置、回滾、撤權與摘要不符。 |
-| CH-18 | 5 | ready-for-agent | 29 | AI | 三管道、分析契約、受限多輪補查、重驗、任務恢復、反證及草稿。C5–C8、C13、C14、C26、C27、C39。 |
+| CH-18 | 5 | active | 29 | AI | 三管道、分析契約、受限多輪補查、重驗、任務恢復、反證及草稿。C5–C8、C13、C14、C26、C27、C39。 |
 | CH-30 | 5 | planned | 18 | 整合與 QA | 唯讀 MCP、A2A 與資料投影、模型設定及雙角色查證。跨租戶與停用演練 C9、C19、C28。 |
 | CH-31 | 6 | planned | 30 | 檔案與知識 | 附件授權、掃描、辨識、人工修正、案例審核、向量與字面搜尋、撤回及到期清除。C20、C32、C35。 |
 | CH-32 | 6 | planned | 30 | 營運 | 三種通知、重試與稽核、統計、SLA、站點設定與管理 UI。C33、C37。 |
@@ -49,3 +49,4 @@
 | CH-16 | Codex，2026-12-23 | [Bloodhound `0554d19` 產製與重播](devlog/phase-4.md) | CH-28 |
 | CH-28 | Codex，2026-12-23 | [部署解析、建置核對與同版證據](devlog/phase-4.md) | CH-29 |
 | CH-29 | Codex，2026-12-23 | [跨服務案件 API 與 Chrome 版本切換](devlog/phase-4.md) | CH-18 |
+| CH-18 | Claude（PM）與 Codex 子代理，2026-12-23 | 開發中，功能分支 `feat/batch-5` | CH-30 |
