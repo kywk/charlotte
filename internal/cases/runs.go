@@ -72,6 +72,10 @@ func (q *request) currentReport(f file) (investigation.Report, error) {
 	if f.Progress == "searching" {
 		return report, fail(409, "search_in_progress")
 	}
+	// A round may be about to extend this report. New clues still start another revision.
+	if f.Progress == "verifying" || f.Progress == "analyzing" {
+		return report, fail(409, "analysis_in_progress")
+	}
 	err := q.tx.QueryRow(q.ctx, `SELECT coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb)
  FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3 FOR UPDATE`, q.actor.TenantID, f.ID, f.RunID).Scan(&scope, &report)
 	if err != nil {
