@@ -186,6 +186,11 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	data := map[string]any{"run": ref, "candidates": []any{}, "coverage": []any{}}
 	describeRun(data, ref.Progress)
+	latest, err := q.latestRound(runID)
+	if err != nil {
+		return result{}, err
+	}
+	latest.describe(data)
 	if len(report.Coverage) == 0 {
 		if ref.Progress == "completed" {
 			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"
@@ -202,7 +207,7 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
 	if engineering {
-		if ref.Progress == "completed" && report.SelectedID != "" {
+		if report.SelectedID != "" && slices.Contains([]string{"verifying", "analyzing", "completed"}, ref.Progress) {
 			q.lookup = report.Lookup(current, q.actor.TenantID, id, runID, actor, q.actor.UserID)
 		}
 		data["evidence"] = report.Evidence
@@ -211,6 +216,15 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		}
 		if len(report.Gaps) > 0 {
 			data["gaps"] = report.Gaps
+		}
+		// Runs after the last transaction, with whatever this reader may see now.
+		q.project = func(extra []investigation.Evidence, gaps []string) {
+			if len(extra) > 0 {
+				data["evidence"] = slices.Concat(report.Evidence, extra)
+			}
+			if len(gaps) > 0 {
+				data["gaps"] = slices.Concat(report.Gaps, gaps)
+			}
 		}
 	} else {
 		for i := range report.Coverage {
@@ -224,7 +238,9 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	if ref.Progress != "searching" {
 		if len(report.Gaps) > 0 {
-			data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
+			if ref.Progress != "verifying" && ref.Progress != "analyzing" {
+				data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
+			}
 			data["assessment"] = map[string]any{"preliminary": true, "summary": "目前資料不足以判定異常原因。", "nextSteps": []string{"補充線索或請工程人員查證缺漏來源。"}}
 		} else if ref.Progress == "completed" && report.SelectedID != "" {
 			data["assessment"] = map[string]any{"preliminary": true, "summary": "已確認符合線索的操作，仍需核對實際影響。",
@@ -233,5 +249,6 @@ func (q *request) projectRun(id, runID string) (result, error) {
 			data["nextStep"] = "沒有可查詢的入口，請確認系統與來源設定。"
 		}
 	}
+	latest.describe(data)
 	return result{status: 200, data: data}, nil
 }

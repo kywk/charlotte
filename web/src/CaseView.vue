@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { HttpError, json } from './api'
 import { useSession } from './session'
-import { actions, fields, incidentList, progress, repairs, resource, statuses,
+import { actions, fields, incidentList, progress, providerStates, repairs, resource, statuses,
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
 import EvidenceView from './EvidenceView.vue'
 import CoverageView from './CoverageView.vue'
@@ -149,10 +149,10 @@ function investigate() {
 }
 
 function useSuggestion(body?: string) {
-  if (!body) return
+  tab.value = 'work'
+  if (!body || reply.body.trim()) return
   reply.body = body
   reply.confirmed = false
-  tab.value = 'work'
 }
 
 function useCurrentTime() {
@@ -181,7 +181,8 @@ function logReply() {
     <template v-if="data && detail && record && current">
       <small>{{ record.number }} · {{ record.priority }} · 版本 {{ record.version }}</small>
       <h1>{{ record.summary }}</h1>
-      <p><strong>案件處理　{{ statuses[record.status] }}</strong>　｜　自動調查　{{ progress[current] }}</p>
+      <p><strong>案件處理　{{ statuses[record.status] }}</strong>　｜　自動調查　{{ progress[current] }}
+        <template v-if="data.run?.providerState">　｜　AI 分析　{{ providerStates[data.run.providerState] }}</template></p>
       <p>承辦　{{ record.ownerId || '待認領' }}　團隊　{{ record.teamId || '未分派' }}　系統　{{ record.systemId || '未指定' }}</p>
       <p>首次回應期限　{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}　處理期限　{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</p>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
@@ -243,7 +244,7 @@ function logReply() {
               <RouterLink :to="{ path: '/incidents', query: { id: item.id } }">{{ item.title }}</RouterLink> · {{ repairs[item.status] }}
               <p>{{ item.cause }} {{ item.progress }}</p>
               <p v-if="item.suggestedReply">建議回覆　{{ item.suggestedReply }}</p>
-              <ElButton v-if="item.suggestedReply && canReply && active" :disabled="busy"
+              <ElButton v-if="item.suggestedReply && canReply && active" :disabled="busy || !!reply.body.trim()"
                 @click="useSuggestion(item.suggestedReply)">帶入異常建議回覆</ElButton>
             </article>
             <p v-if="!data.linked.length && !data.suggestions?.length && !data.incomplete">尚無關聯或建議。</p>
@@ -269,7 +270,7 @@ function logReply() {
             <ul><li v-for="gap in data.run.gaps" :key="gap">{{ gap }}</li></ul>
           </section>
           <EvidenceView v-if="engineer && data.run?.evidence?.length" :key="data.run.run.id"
-            :evidence="data.run.evidence" :coverage="data.run.coverage" :hypotheses="data.run.analysis?.hypotheses" />
+            :evidence="data.run.evidence" :coverage="data.run.coverage" :analysis="data.run.analysis" />
           <section v-if="available.length || operation.action">
             <h2>案件操作</h2>
             <form @submit.prevent="act">
@@ -293,9 +294,12 @@ function logReply() {
           </section>
           <section v-if="active && canReply">
             <h2>客服回覆</h2>
-            <p v-if="assessment?.suggestedReply">{{ assessment.suggestedReply }}</p>
-            <ElButton v-if="assessment?.suggestedReply" :disabled="busy"
-              @click="useSuggestion(assessment?.suggestedReply)">帶入建議回覆</ElButton>
+            <template v-if="assessment?.suggestedReply">
+              <p>建議回覆草稿，尚未送出　{{ assessment.suggestedReply }}</p>
+              <ElButton :disabled="busy || !!reply.body.trim()"
+                @click="useSuggestion(assessment.suggestedReply)">帶入建議回覆</ElButton>
+              <p v-if="reply.body.trim()">已有回覆內容，清空後才能帶入建議。</p>
+            </template>
             <form @submit.prevent="logReply">
               <fieldset :disabled="busy">
                 <label>實際回覆內容<textarea v-model="reply.body" rows="5" required @input="reply.confirmed = false" /></label>
