@@ -213,7 +213,7 @@ test('提案經審核後可搜尋，撤回後查無', async ({ page, browser }) 
   await expect(article.getByText('已核准', { exact: true })).toBeVisible()
   await expect(rita.getByText('目前沒有待審案例')).toBeVisible()
 
-  await stale.getByRole('button', { name: '駁回' }).click()
+  await stale.getByRole('button', { name: '駁回', exact: true }).click()
   await expect(stale.getByRole('status').filter({ hasText: '版本已變更，未送出內容已保留' })).toBeVisible()
   await expect(stale.getByLabel('理由（必填）')).toHaveValue('內容仍須補充')
 

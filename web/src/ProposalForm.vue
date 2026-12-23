@@ -36,9 +36,9 @@ const chosen = computed(() => audiences(proposal.value))
   </form>
 </template>
 
+<style scoped src="./detail.css"></style>
 <style scoped>
 .share { margin: 12px 0; }
 .share legend { padding: 0; font-weight: 600; }
 .share label { margin: 6px 0; font-weight: 400; }
-.others input { width: 100%; }
 </style>

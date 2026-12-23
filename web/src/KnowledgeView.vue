@@ -73,12 +73,12 @@ function more() {
         <div class="scopes" role="group" aria-label="案例範圍">
           <button v-for="(name, key) in scopes" :key="key" type="button" :aria-pressed="scope === key" @click="choose(key)">{{ name }}</button>
         </div>
-        <search v-if="scope !== 'mine'">
+        <div v-if="scope !== 'mine'" role="search">
           <form class="find" autocomplete="off" @submit.prevent="search">
             <label>搜尋症狀、錯誤碼或解法<input v-model.trim="text" type="search" maxlength="200" enterkeyhint="search"></label>
             <ElButton native-type="submit" type="primary">搜尋</ElButton>
           </form>
-        </search>
+        </div>
         <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
         <p role="status">{{ data ? data.items.length ? data.items.length + (data.more ? ' 筆以上' : ' 筆') : empty : busy ? '正在讀取案例…' : '' }}</p>
         <ul v-if="data?.items.length" class="list">
