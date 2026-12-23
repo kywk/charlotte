@@ -2,6 +2,8 @@
 
 **下一項是第 5 批 CH-18，接續 CH-30。** [第 4 批](../devlog/phase-4.md)已將事發部署與同版程式位置接入工程事件頁。客服仍使用初步評估。外部分析、受限補查與模型設定尚待交付。
 
+PM Agent 先看[第 5 批交接與派工順序](pm-batch-5.md)，再按下列入口分派各項實作。
+
 ## 開工順序
 
 1. 讀[主規範](../../../AGENTS.md)、[領域詞彙](../../../GLOSSARY.md)、[需求](../../requirements/spec.md)、[任務表](../tasks.md)、[批次計畫](../implementation-plan.md)與[合成矩陣](../../requirements/acceptance.md)。核對實體路徑、工作樹、版本及變更歸屬，依依賴領取任務。每次提交前載入 smart-commit。保留 Dropbox／Maestral 狀態。
