@@ -127,7 +127,7 @@ async function openCitation(id: string) {
       <button v-for="node in isolated" :key="node.id" :aria-pressed="selected?.id === node.id"
         @click="focusEvent(node)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
     </div>
-    <h2>事件時間線</h2>
+    <h2 id="timeline" tabindex="-1">事件時間線</h2>
     <label>篩選服務
       <select v-model="service">
         <option value="">全部服務</option>

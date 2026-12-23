@@ -156,6 +156,7 @@ func TestAnalysisProjection(t *testing.T) {
 
 	for _, state := range []struct{ value, progress, next string }{
 		{"unknown", "completed", "不會自動重送"}, {"failed", "completed", "時間線"},
+		{"cancelled", "completed", "重新調查"},
 		{"running", "analyzing", "正在分析"}, {"pending", "verifying", "正在核對"},
 	} {
 		// A stored result must stay hidden until its round has completed.

@@ -37,6 +37,8 @@ func (r round) describe(data map[string]any) {
 		data["nextStep"] = "無法確認分析服務是否已受理，系統不會自動重送。可先依現有時間線處理。"
 	case analysis.Failed:
 		data["nextStep"] = "分析未能完成，可沿用現有時間線與缺口交接。"
+	case analysis.Cancelled:
+		data["nextStep"] = "分析已取消，現有時間線不受影響。如仍需分析，請補充線索重新調查。"
 	}
 }
 

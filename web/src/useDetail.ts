@@ -2,7 +2,8 @@ import { shallowRef, watch } from 'vue'
 import { HttpError, json } from './api'
 import { useSession } from './session'
 
-export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void) {
+export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void,
+  messages: Partial<Record<number, string>> = {}) {
   const session = useSession()
   const data = shallowRef<T>()
   const busy = shallowRef(false)
@@ -32,9 +33,9 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
         error.value = '資料不存在或已無權存取。'
         if (status !== 404) await session.verify()
       } else {
-        error.value = status === 409 ? '目前狀態不允許此操作，請重新載入確認。'
+        error.value = messages[status] ?? (status === 409 ? '目前狀態不允許此操作，請重新載入確認。'
           : status === 400 || status === 422 ? '請確認欄位內容與操作條件。'
-          : '無法確認最新狀態，請重新載入或以相同內容重試。'
+          : '無法確認最新狀態，請重新載入或以相同內容重試。')
       }
     } finally {
       if (!signal.aborted) busy.value = false
