@@ -1,5 +1,7 @@
 # Corgi 背景調查與試點
 
+> 本頁只適用於舊 Python 原型。新版以[架構](../architecture/overview.md)與[交接](../tracking/handoff/start.md)為準。
+
 `investigate` 先保存確定性時間線。選定候選後，啟用中的 Workspace 會在同一筆 SQLite 交易建立第一輪待送工作。客服可以離頁，工程師可隨時用 `report` 讀取指定修訂。部署端排程器使用原使用者身分推進工作。每次 `advance` 送件或查詢一次，查到成功結果時驗證並處理該輪提案。
 
 ```sh

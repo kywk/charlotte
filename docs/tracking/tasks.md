@@ -1,59 +1,38 @@
 # Charlotte 分工任務
 
-CH-01 至 CH-06 的公開驗收以固定合成資料完成。部署端私有環境的已結案樣本盲測另行進行。
+追蹤入口為本表。[完整規格](../requirements/spec.md) · [合成驗收](../requirements/acceptance.md) · [批次計畫](implementation-plan.md) · [接手前先讀](handoff/start.md)
 
-| 任務 | 主責 | 輸入與相依性 | 產出與完成條件 |
+**目前交付**　第 0 批文件已定案。第一個開工項目是 **CH-19**。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
+
+- `ready-for-agent` 可領取，`planned` 待依賴，`active` 已領，`blocked` 有具體阻塞，`done` 已有驗收紀錄。領取後寫執行人、日期與證據連結。
+- 依賴欄使用 CH 編號。依賴完成後才轉可領取。主責表示工作角色，可由同一 Agent 依序完成。提交與驗收按[專案細則](../../.agent-rules/tracking.md)執行。
+
+| 編號 | 批次 | 狀態 | 依賴 | 主責 | 交付與完成條件 |
+|---|---|---|---|---|---|
+| CH-15 | 0 | done | — | 設計 | [規格](../requirements/spec.md)、架構及交接已整理。見[第 0 批紀錄](devlog/phase-0.md)。 |
+| CH-19 | 1 | ready-for-agent | 15 | 平台 | 建 Go 模組、API／Worker／合併入口、設定與關閉流程。Flyway 從空庫建立租戶、成員、角色、操作鍵、稽核、任務與租約。就緒能辨識 schema 錯誤。 |
+| CH-20 | 1 | planned | 19 | 身分 | 本機及 OIDC 登入、OAuth 授權、成員管理、可用系統與團隊、登出及撤權。兩租戶 C29。 |
+| CH-21 | 1 | planned | 19 | 前端 | Vue、Pinia、Router、Element Plus、型別化 API、登入與權限導覽。接上 CH-20，以瀏覽器驗證切換、停用及拒讀。 |
+| CH-22 | 1 | planned | 19、20、21 | 整合 | 實測空庫、雙角色、合併及分離啟動、租約恢復與前後端 C29。提交第 1 批交接。 |
+| CH-23 | 2 | planned | 22 | 案件 | 草稿、解析、案號、冪等受理、狀態機、認領與轉派、回覆、結案重開、並行衝突。C11、C30。 |
+| CH-24 | 2 | planned | 23 | 工作流 | 異常提示、確認關聯、修復通知待送、工作日曆、雙期限及歷程。C12、C17、C18、C31。 |
+| CH-25 | 2 | planned | 23、24 | 前端與 QA | 工作台、快速受理、清單、詳情、系統異常與客服交接。從實際 API 驗收第 2 批。 |
+| CH-17 | 3 | planned | 25 | 日誌 | 多來源設定與連線測試、前綴和精確搜尋、擴窗、欄位映射、授權與完整度。C2、C3、C10、C16、C40。 |
+| CH-26 | 3 | planned | 17 | 調查 | 候選分組、衝突與鏡像、換發識別碼、非同步追查、查詢預算、部分重試。C21–C25。 |
+| CH-27 | 3 | planned | 26 | 前端與 QA | 來源管理、選取候選、互動事件圖、時間線、來源缺口。驗收第 3 批。 |
+| CH-16 | 4A | ready-for-agent | 15 | Bloodhound | 在 Bloodhound 依[索引契約](../architecture/index-contract.md)核對並補強八類證據與合成 CI 產物。交付版本清單與 C34 的產製端重播。 |
+| CH-28 | 4B | planned | 16、27 | 知識整合 | Python 轉接器、部署解析、版本與授權核對、關聯和混合搜尋、同版 CodeGraph。C1、C4、C15、C34。 |
+| CH-29 | 4B | planned | 28 | 前端與 QA | 圖上點選服務查版本、程式位置與反證。實測跨專案建置、回滾、撤權與摘要不符。 |
+| CH-18 | 5 | planned | 29 | AI | 三管道、分析契約、受限多輪補查、重驗、任務恢復、反證及草稿。C5–C8、C13、C14、C26、C27、C39。 |
+| CH-30 | 5 | planned | 18 | 整合與 QA | 唯讀 MCP、A2A 與資料投影、模型設定及雙角色查證。跨租戶與停用演練 C9、C19、C28。 |
+| CH-31 | 6 | planned | 30 | 檔案與知識 | 附件授權、掃描、辨識、人工修正、案例審核、向量與字面搜尋、撤回及到期清除。C20、C32、C35。 |
+| CH-32 | 6 | planned | 30 | 營運 | 三種通知、重試與稽核、統計、SLA、站點設定與管理 UI。C33、C37。 |
+| CH-33 | 7 | planned | 31、32 | UI 與 QA | 九畫面、鍵盤、主題、窄螢幕、角色差異與錯誤恢復，C36。 |
+| CH-34 | 7 | planned | 31、32 | 維運 | Linux、前端內嵌、systemd、Compose、OTel、Prometheus、備份還原與版本回切，C38。 |
+| CH-35 | 7 | planned | 33、34 | 驗收 | 空環境重播 C1–C40 零略過，完成安裝、操作、復原指南及交付證據。站點私有驗收另記。 |
+
+## 領取與交接
+
+| 任務 | 執行人 | 狀態與證據 | 下一步 |
 |---|---|---|---|
-| CH-01 合成案件 | QA Agent | 規格 C1 至 C6、Dogstack 版本契約 | 固定輸入與預期候選、版本、參照、缺口，可重播同碼與回滾案例。 |
-| CH-02 證據搜尋 | Observability Agent | CH-01、站點欄位映射 | 記憶體合成來源與唯讀 ELK 介面實作。查詢範圍、截斷、空結果及逾時可驗證。 |
-| CH-03 程式回查 | Integration Agent | CH-01、Dogstack 部署歷程查詢 | 由服務、時間及可用版本提示解析 commit 與符號；並存版本維持歧義。 |
-| CH-04 調查與受理 | Workflow Agent | CH-02、CH-03 | 從客服提供的時間與畫面碼完成候選篩選、案件保存與時間線，可在模型離線時接手。 |
-| CH-05 原因分析 | AI Agent | CH-04 | 受限補查、證據遮罩、附參照假設與查詢上限。以重複補查、缺證及模型失效驗收。 |
-| CH-06 權限與結案重播 | QA Agent 與部署維運 | CH-04、CH-05 | 核對客服與工程師可見範圍，跑 C1 至 C6；私有環境另記錄歷史案件準確度與接手時間。 |
-
-CH-02 與 CH-03 可平行執行。部署端案件與真實索引設定保存在部署端私有空間，公開驗證只引用合成證據。
-
-| 任務 | 實作與驗證位置 |
-|---|---|
-| CH-01 | [固定事件](../../fixtures/events.json)、[Dogstack 合成資料集](../../fixtures/dogstack)和[預期輸出](../guides/incident-workflow.md#離線重播與驗收)涵蓋 C1 至 C6。 |
-| CH-02 | [日誌來源](../../charlotte/logs.py)與 [ELK 測試](../../tests/test_elk.py)驗證唯讀請求、範圍、截斷、空結果與逾時。 |
-| CH-03 | [Dogstack 解析器](../../charlotte/source.py)與 C4 驗證精確版本、回滾、並存、缺少快照及定位摘要。 |
-| CH-04 | [調查流程](../../charlotte/workflow.py)、[CLI](../../charlotte/__main__.py)與[修訂保存](../../charlotte/store.py)經實際 CLI 受理、篩選和重試驗證。 |
-| CH-05 | C5 與[流程測試](../../tests/test_workflow.py)驗證模型離線、跨案、重複補查、補查上限及逾時。 |
-| CH-06 | [報告投影](../../charlotte/report.py)、C6 和 CLI 測試驗證案件與 repo 授權、客服檢視和模型遮罩。[重播測試](../../tests/test_replay.py)固定查核 C1 至 C6。 |
-
-## Gateway 後續分工
-
-| 任務 | 主責 | 依賴 | 產出與驗收 |
-|---|---|---|---|
-| CH-07 站點接線 | 部署整合、權限維護者 | Corgi 登記、資料擁有者 | 交付租戶、Project、Workspace 和 Agent 配置範例，列可共讀資料與案件私有資料，以兩個合成租戶重播 C9。 |
-| CH-08 修訂與背景調查 | Workflow Agent、AI Agent | CH-04、CH-05、CH-07 | 新舊案件皆可讀。持久化原使用者、修訂與輪次，結果套用前核對修訂及證據；重播 C7、C8。 |
-| CH-09 驗收與試點 | QA Agent、部署維運 | CH-08 | 重播 C1–C9 與停用演練，記錄重試次數、各段耗時、假設引用及客服與工程師可見差異。私有盲測由部署端保管。 |
-
-### 背景調查驗證與交接
-
-| 任務 | 本機交付 | 待整合或站點驗收 |
-|---|---|---|
-| CH-07 | [雙租戶站點設定](../../fixtures/gateway-site.json)記錄 Project、Workspace、Agent、角色與共讀快照版本。C9 核對案件、日誌、任務及結果隔離。 | 由站點核准 Corgi 登記與分配、密鑰範圍、登入身分映射、唯讀日誌索引與資料擁有者授權。 |
-| CH-08 | [背景執行](../../charlotte/background.py)與 [Corgi v1 客戶端](../../charlotte/gateway.py)提供耐重啟送件、修訂與結果驗證，以及補查預留與去重。C7、C8 核對原任務延續、並行修訂、撤權及既有資料庫讀取。 | 由站點接上排程器與已驗證的 Worker 結果交付，確認截止時間執行與同版 skill。 |
-| CH-09 | [本機測試](../../tests/test_background.py)記錄送件重試、來源與版本耗時、排隊與執行觀測、假設和客服檢視差異，並演練停用。 | PM 執行 C1–C9 完整整合。部署維運核准一個試點 Workspace，並在私有空間驗收停用、正式時效和盲測。 |
-
-本機局部測試通過 9 項，包含 7 項背景流程與舊資料庫測試，以及 2 項既有補查回歸測試。C7 的合成時鐘記錄一次送件重試、排隊 2,000 毫秒、執行 3,000 毫秒，並驗證來源查詢與版本解析各自計時。
-
-操作、重播命令與資料邊界見試點指南。[試點指南](../guides/background-investigation.md)
-
-## 配合 Dogstack 重建（P3）
-
-依據 `~/workspace/dogstack/docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md` 與 `~/workspace/dogstack/docs/adr/0002-five-layer-access-control-with-audience.md`。全部任務依賴 Dogstack P1 完成；只用合成資料。
-
-| 任務 | 主責 | 依賴 | 產出與驗收 |
-|---|---|---|---|
-| CH-10 合成資料集遷入 | QA Agent | Dogstack P1 | 將 C1–C9 需要的部署紀錄、快照、符號、錯誤碼與證據改寫為 Dogstack 新格式的合成資料集，並登記 Charlotte 的**消費系統**、**資料集**讀者與**用途**。驗收：以 Dogstack CLI 匯入後，可用 CLI 查回 C4 的回滾與並存部署紀錄、C1 的錯誤碼定位。 |
-| CH-11 版本解析改寫 | Integration Agent | CH-10 | `DogstackResolver` 使用 Dogstack Python client 的 `resolve_deployment` 查部署紀錄及快照中繼資料。C4 驗收比對狀態、版本、區間、實例與定位結果，涵蓋精確版本、回滾、並存及待快照。 |
-| CH-12 定位改由 Dogstack 提供 | Integration Agent | CH-10 | 錯誤碼與堆疊符號定位改查 Dogstack 關聯與證據；移除 Locator 型別、設定與 fixtures 定位段落。驗收：`rg Locator charlotte/ tests/` 無結果；C1–C6 定位摘要與改寫前一致；Dogstack 回「部分涵蓋」時報告列出缺口。 |
-| CH-13 讀者身分與授權 | Workflow Agent | CH-11 | 由 Corgi 工具授權 metadata 建立讀者身分與固定用途，過期授權拒絕。驗收：C9 兩個合成租戶交叉讀取被拒；撤銷資料集讀者後下一次查詢即拒；無權限與查無資料回應不可區分。 |
-| CH-14 整合驗收 | QA Agent | CH-11～CH-13 | 新增以本機 PostgreSQL＋合成資料集執行的整合測試，重播 C1–C9。驗收：既有測試全綠＋新整合測試通過，devlog 記錄命令與結果。 |
-
-CH-11 與 CH-12 可平行執行。
-
-本機 PostgreSQL 重播結果及 C4 欄位差異見 [P3 驗收紀錄](devlog/2026-12-11-dogstack-p3.md)。
+| CH-15 | Codex | [文件驗證](devlog/phase-0.md) | CH-19 啟動第 1 批 |

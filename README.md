@@ -1,17 +1,21 @@
 # Charlotte
 
-Charlotte 讓客服用畫面錯誤碼和發生時間受理案件，並讓工程師沿同一份調查紀錄查看候選、事件時間線和事發版本。調查流程可離線重播，模型分析由站點選擇啟用。
+客服憑操作描述即可取得案號。Charlotte 從一座或多座 ELK 辨識請求，依事發時的部署版本查證程式，再由 AI 提供可核對的原因假設。客服與工程師沿同一份紀錄接手。
 
-在 Charlotte 專案根目錄使用 Python 3.12 以上與已安裝的 Dogstack Python 套件。開發環境可從 `~/workspace/dogstack` 安裝。重播使用本機 PostgreSQL 16 以上，須提供 `pg_trgm` 與 `pgvector`。將 `DOGSTACK_TEST_DSN` 設為可建立拋棄式資料庫及角色的測試管理連線，憑證由本機環境提供。
+**設計已定案，第 0 批文件交付。** 現有可執行程式仍是 Python 原型。新版採 Go、Vue 3 與 PostgreSQL。
 
-```sh
-python3 -B -m fixtures.dogstack.seed --verify-cli python3 -B -m unittest discover -s tests -v
-python3 -B -m fixtures.dogstack.seed python3 -B -m charlotte replay all
-python3 -B -m fixtures.dogstack.seed python3 -B -m charlotte replay C6 --view support
-```
+## 開工
 
-重播程式從 `~/workspace/dogstack/db/migrations` 載入 Flyway SQL。開發時可用 `CHARLOTTE_DOGSTACK_MIGRATIONS` 指定已安裝版本對應的 migration 目錄。程式會匯入合成資料並在結束時清理測試資料庫及登入角色。
+先讀[交接文件](docs/tracking/handoff/start.md)，再從[任務表](docs/tracking/tasks.md)領取工作。[分批計畫](docs/tracking/implementation-plan.md)列出每批展示流程及完成條件。
 
-`replay` 可選 `C1` 至 `C6` 或 `all`。公開資料均為合成資料。接上部署端設定後，以 `investigate` 受理、篩選或重試同一案件，再以 `report` 依目前權限讀取修訂。[操作與站點設定](docs/guides/incident-workflow.md)
+| 需要查閱 | 入口 |
+|---|---|
+| 產品範圍 | [規格](docs/requirements/spec.md) · [詞彙表](GLOSSARY.md) · [合成驗收](docs/requirements/acceptance.md) |
+| 系統與介面 | [架構與流程圖](docs/architecture/overview.md) · [資料模型](docs/architecture/data-model.md) · [ADR](docs/adr/) |
+| 使用者操作 | [九個工作畫面](docs/architecture/workbench.md) · [整合指南](docs/architecture/interfaces.md) · [OpenAPI](docs/architecture/openapi.yaml) |
+| 調查 | [多座 ELK](docs/architecture/log-sources.md) · [Bloodhound 與 Dogstack](docs/architecture/index-contract.md) · [AI 契約](docs/architecture/analysis.md) |
+| 上線準備 | [部署與保存](docs/guides/operations.md) · [驗收指南](docs/guides/verification.md) · [設計驗證](docs/tracking/devlog/phase-0.md) |
 
-試點 Workspace 會在保存確定性時間線時建立背景工作。原使用者可透過 `advance` 送件與追蹤。C7–C9 以本機 PostgreSQL 與 Corgi HTTP 替身重播。[Corgi 背景調查與試點](docs/guides/background-investigation.md)
+## 舊原型
+
+合成資料及調查行為供回歸比對，無須相容或遷移。現行命令列重播見[操作指南](docs/guides/incident-workflow.md)與[背景工作指南](docs/guides/background-investigation.md)。原型需 Python 3.12 以上、相容的 Dogstack client 及隔離的 PostgreSQL 16 以上測試叢集，支援 pg_trgm 與 pgvector。遷移路徑可由 CHARLOTTE_DOGSTACK_MIGRATIONS 指定。

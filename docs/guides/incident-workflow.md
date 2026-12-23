@@ -1,5 +1,7 @@
 # 受理、排查與交接
 
+> 本頁只適用於舊 Python 原型。新版以[架構](../architecture/overview.md)與[交接](../tracking/handoff/start.md)為準。
+
 ## 用合成事件操作一次
 
 在 Charlotte 根目錄執行以下指令，建立僅供目前本機帳號操作的合成站點設定。先完成 [本機 PostgreSQL 準備](../../README.md)。`local/` 供本機案件與設定使用，已由 Git 忽略。

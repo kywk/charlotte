@@ -1,0 +1,85 @@
+# API 與整合指南
+
+[OpenAPI 3.1](openapi.yaml) 定義 REST 方法、請求、回應與共用錯誤。所有路徑以 `/api/v1` 為基底。介面是第 0 批的設計交付，尚未部署。畫面和服務端使用同一份契約，不另維護前端專屬的案件狀態。
+
+## 一次受理
+
+以下請求使用受信任登入身分，帶本次受理生成的 `Idempotency-Key`。遇到內容不足仍可用描述建案。只提供完整 Trace ID 時由站點設定限制最大搜尋範圍。前綴、錯誤碼缺時間時先要求補件。完整與前綴同時輸入時須相符。
+
+```json
+{
+  "systemId": "demo-portal",
+  "description": "送出申請時顯示錯誤",
+  "priority": "P2",
+  "clues": {
+    "tracePrefix": "ab12cd",
+    "errorCode": "E-17",
+    "occurredAt": "2026-12-23T14:03:00+08:00",
+    "timeZone": "Asia/Taipei"
+  }
+}
+```
+
+`POST /cases` 回傳 201 和 ETag。下方只含受理當下可見的內容。進度查詢使用本案的 runId。
+
+```json
+{
+  "record": {
+    "id": "case-42", "number": "CS-1042", "version": 1,
+    "summary": "送出申請時顯示錯誤", "priority": "P2",
+    "status": "new", "progress": "searching", "runId": "run-1",
+    "receivedAt": "2026-12-23T06:05:00Z", "updatedAt": "2026-12-23T06:05:00Z"
+  },
+  "events": [{"at": "2026-12-23T06:05:00Z", "action": "received"}],
+  "nextStep": "正在搜尋符合的操作。", "allowedActions": ["assign", "start"]
+}
+```
+
+```mermaid
+sequenceDiagram
+  actor C as 客服
+  participant W as 工作台
+  participant A as Go API
+  participant D as PostgreSQL
+  participant B as Worker
+  participant E as 獲准的 ELK
+  C->>W: 確認線索
+  W->>A: 受理與操作鍵
+  A->>D: 同交易保存案件、歷程與任務
+  D-->>A: 提交成功
+  A-->>W: 201 案號、版本、調查識別
+  B->>D: 領取租約
+  B->>E: 平行搜尋可能入口
+  E-->>B: 逐來源結果與完整度
+  B->>D: 保存候選與缺口
+  W->>A: 查閱本案進度
+  A-->>W: 依當下權限回傳候選
+  alt 有歧義
+    C->>W: 補件或確認候選
+    W->>A: 提交原修訂、線索和版本
+    A->>D: 新調查修訂
+  else 已確認
+    B->>B: 追下游、查證事發版本與分析
+  end
+```
+
+## 共同規則
+
+- **身分**　企業 OIDC 或啟用的本機登入建立工作階段，瀏覽器使用安全 Cookie 和跨站請求防護。整合端用 OAuth 2.0 Bearer。租戶由已驗證身分及有效成員關係決定，不能以請求本文變更。登入回呼驗證 state、nonce 與 PKCE。停權、撤權與登出後重驗。
+- **重送**　契約標明的寫入使用同一意圖唯一的操作鍵。先驗權，核對原始鍵和內容，再判斷新操作的版本。相同請求依目前授權重現原案號或任務識別。異內容重用鍵回 409。相同請求仍執行中可回 409 並以同鍵再查。
+- **版本**　要求 If-Match 的方法傳入讀取時的 ETag，例如 `"3"`。補件、確認及重試使用案件 ETag，異常與設定使用該資源的 ETag。批次分派逐案帶 version，逐筆回報結果。失敗項目不得破壞成功項目。
+- **任務**　202 表示已受理，以回傳識別查詢。補件會建立新修訂。指定候選必須提供 previousRunId 並驗證歸屬。只重試仍缺漏、已授權的來源。進度可以先於模型結果顯示，結果過期時保留既有可見紀錄。
+- **清單**　使用不透明游標與穩定排序，游標綁定租戶與篩選。查詢先做租戶及資源授權，再做計數、排名與分頁。搜尋條件、日誌及監測須遮罩追蹤碼與個資。統計以明細可重算為準。
+- **錯誤**　Problem 回應包含 status、code、title 與 requestId。400 格式，401 未登入，403 禁止動作，404 不存在或無權察看，409 重送或狀態衝突，412 版本過期，422 無效線索或候選，429 查詢限制，503 暫不可用。已受理的跨來源部分失敗以調查內容呈現。
+- **檔案**　上傳須指向目前可寫的草稿或案件其中之一。先驗證實際格式、大小與掃描狀態，禁止未通過檢查的存取。認證或授權失效時拒絕下載、辨識及外送。下載採附件回應。
+- **管理**　使用者只能選擇後端核准的服務與憑證參照。所有目的地均受站點限制，連線測試與管理權不可取得案件內容。設定更新驗證狀態轉移、期限、允許的來源、提供者必填欄位及上限。
+
+## Agent 介面
+
+| 方向 | 提供能力 | 邊界與結果 |
+|---|---|---|
+| 入站 MCP | `case_summary`、`case_candidates`、`case_timeline`、`source_evidence`、`search_cases_knowledge` | 驗證主體、租戶、目的與有效期限。案件工具帶 caseId，調查工具再帶 runId，取證帶 evidenceId。歷史查詢只取核准分享範圍。工具輸出遵循 REST 相同的資料投影。 |
+| 出站直連 LLM | OpenAI 相容 Chat Completions | 由後端傳送遮罩後的證據包，回覆依 AgentResponse 驗證。 |
+| 出站 A2A | 外部 Agent 或 Corgi 探索後派工 | 後端保存 messageId、目的地，取得任務後保存 task.id 並追蹤終態，從成果讀取結構化回覆。無法判定是否受理時保留待確認。 |
+
+MCP 無寫入、任意日誌查詢及憑證讀取工具。直接或經 Corgi 委派均不隱含 MCP 權限。AI 送件、補查與驗證見[分析契約](analysis.md)。

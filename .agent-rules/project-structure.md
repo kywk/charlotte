@@ -10,6 +10,7 @@
 │   ├── tracking.md  # 工作追蹤
 │   └── verification.md  # 成果驗收
 ├── docs/
+│   ├── adr/  # 已確認的架構決策
 │   ├── architecture/  # 架構與介面
 │   ├── guides/  # 操作指南
 │   ├── requirements/  # 需求規格
@@ -17,5 +18,6 @@
 │   └── tracking/  # 工作追蹤
 │       ├── devlog/  # 開發驗證紀錄
 │       └── handoff/  # 狀態與交接
+├── GLOSSARY.md  # 領域詞彙
 └── AGENTS.md  # 主規範與細則索引
 ```
