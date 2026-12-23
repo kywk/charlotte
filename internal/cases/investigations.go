@@ -67,8 +67,8 @@ func supplement(q *request) (result, error) {
 	}
 	c := f.Intake.Clues
 	if input.Previous != "" {
-		err = q.tx.QueryRow(q.ctx, `SELECT clues FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`,
-			q.actor.TenantID, f.ID, input.Previous).Scan(&c)
+		err = q.tx.QueryRow(q.ctx, `SELECT CASE WHEN purged_at IS NULL THEN clues ELSE $4 END FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`,
+			q.actor.TenantID, f.ID, input.Previous, c).Scan(&c)
 		if err != nil {
 			return result{}, err
 		}

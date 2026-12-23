@@ -15,12 +15,13 @@ type round struct {
 	state    analysis.State
 	manifest analysis.Manifest
 	result   *analysis.Analysis
+	expired  bool
 }
 
 func (q *request) latestRound(run string) (round, error) {
 	var r round
-	err := q.tx.QueryRow(q.ctx, `SELECT state,coalesce(manifest,'{}'::jsonb),result FROM analyses
- WHERE tenant_id=$1 AND run_id=$2 ORDER BY round DESC LIMIT 1`, q.actor.TenantID, run).Scan(&r.state, &r.manifest, &r.result)
+	err := q.tx.QueryRow(q.ctx, `SELECT state,coalesce(manifest,'{}'::jsonb),result,purged_at IS NOT NULL FROM analyses
+ WHERE tenant_id=$1 AND run_id=$2 ORDER BY round DESC LIMIT 1`, q.actor.TenantID, run).Scan(&r.state, &r.manifest, &r.result, &r.expired)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return round{}, nil
 	}
@@ -39,6 +40,9 @@ func (r round) describe(data map[string]any) {
 		data["nextStep"] = "分析未能完成，可沿用現有時間線與缺口交接。"
 	case analysis.Cancelled:
 		data["nextStep"] = "分析已取消，現有時間線不受影響。如仍需分析，請補充線索重新調查。"
+	}
+	if r.expired {
+		data["nextStep"] = "分析內容已過保存期限，現有時間線不受影響。"
 	}
 }
 
