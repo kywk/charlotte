@@ -66,6 +66,18 @@ npm ci --prefix web
 
 讀取工程證據時，API 會釋放案件交易後呼叫轉接器，結束時再核對案件權限與調查範圍。每個程序至多四次並行，含等待最長八秒，每次最多查前 32 筆事件。失敗時以缺口顯示。撤銷資料集授權或移除私有綁定後，重新讀取原修訂即可檢查位置是否消失。部署資料、快照和私有設定禁止提交。
 
+## 開放唯讀 MCP
+
+API 與 all 程序固定提供 `POST /mcp`，Worker 不提供。未配置具 `mcp:read` 的權杖時，所有呼叫都會被拒絕。
+
+1. 為每個外部 Agent 建立專用成員，指派所需團隊與最小角色。`case_timeline` 與 `source_evidence` 需要工程角色。僅有管理員角色的成員無法使用。
+2. 在部署端配置 access_tokens，scopes 填入 `mcp:read`、`cases:read`，需要取證時再加 `evidence:read`。設定短效期限及成員目前的版本，只保存權杖的 SHA-256 摘要。`analysis:delegate` 不附帶任何讀權。
+3. 用戶端以 `Authorization: Bearer` 連線，權杖不得放在網址。本服務不簽發權杖，也未提供 OAuth 受保護資源探索文件，用戶端須預先配置權杖。
+4. 伺服器間呼叫不帶 `Origin`。帶有此表頭時須與 `CHARLOTTE_ORIGIN` 完全相同，否則回 403。本文上限 64 KiB，Content-Type 須為 `application/json`。正式入口使用 HTTPS，反向代理須保留 `MCP-Protocol-Version`、`Mcp-Method` 與 `Mcp-Name`。
+5. 停用時刪除權杖或停用成員，下一次呼叫即失效。撤銷程式資料集授權後，時間線保留事件並隱藏受限位置。以 action 為 `mcp:` 開頭的 audit_events 核對呼叫者、工具與結果。
+
+工具結果含報案文字與日誌摘要，接收的 Agent 應視為資料，不得當成指令執行。
+
 ## 部署拓樸
 
 ```mermaid

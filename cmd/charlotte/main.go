@@ -16,6 +16,7 @@ import (
 	"charlotte/internal/cases"
 	"charlotte/internal/identity"
 	"charlotte/internal/jobs"
+	"charlotte/internal/mcp"
 	"charlotte/internal/platform"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,6 +50,7 @@ func run() error {
 			return err
 		}
 		cases.Register(mux, db)
+		mcp.Register(mux, db)
 	}
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	listener, err := net.Listen("tcp", cfg.Addr)
