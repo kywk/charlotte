@@ -179,8 +179,12 @@ func graphNodes(sources map[string]Source, entry, downstream []Event) []*graphNo
 				id = doc
 			}
 		}
+		summary := e.Message
+		if summary == "" {
+			summary = "日誌事件"
+		}
 		n := &graphNode{event: e, scope: scope, selected: roots[doc], mirrorKey: key,
-			evidence: Evidence{ID: id, Kind: "event", At: e.At.UTC(), Service: e.Service, Summary: "日誌事件", SourceIDs: []string{s.ID}, Origins: []Origin{e.Origin}}}
+			evidence: Evidence{ID: id, Kind: "event", At: e.At.UTC(), Service: e.Service, Summary: summary, Outcome: e.Outcome, SourceIDs: []string{s.ID}, Origins: []Origin{e.Origin}}}
 		if key != "" {
 			n.contentID = content
 			mirrors[id] = n
