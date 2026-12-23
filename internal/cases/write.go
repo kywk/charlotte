@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"charlotte/internal/notify"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -18,17 +20,8 @@ func createCase(q *request) (result, error) {
 	if err := validateIntake(in, true); err != nil {
 		return result{}, err
 	}
-	if len(in.AttachmentIDs) > 0 {
-		return result{}, fail(422, "unknown_attachment")
-	}
-	if in.DraftID != "" {
-		tag, err := q.tx.Exec(q.ctx, "DELETE FROM drafts"+draftOwner, q.actor.TenantID, q.actor.UserID, in.DraftID)
-		if err != nil {
-			return result{}, err
-		}
-		if tag.RowsAffected() == 0 {
-			return result{}, fail(404, "not_found")
-		}
+	if err := q.lockDraft(in); err != nil {
+		return result{}, err
 	}
 	var team string
 	err := q.tx.QueryRow(q.ctx, `SELECT id FROM teams t WHERE tenant_id=$1 AND id=ANY($2::text[])
@@ -50,6 +43,9 @@ func createCase(q *request) (result, error) {
  VALUES($1,$2,$3,nullif($4,''),$5,$6,'new',$7,$8,$8,$8,$9,$10,$11,$12) RETURNING id,number`,
 		q.actor.TenantID, q.actor.UserID, team, f.SystemID, in, f.Summary, f.Priority, q.now, f.Calendar, f.PolicyVersion, f.FirstDue, f.ResolutionDue).Scan(&f.ID, &f.Number)
 	if err != nil {
+		return result{}, err
+	}
+	if err = q.adoptDraft(in, f.ID); err != nil {
 		return result{}, err
 	}
 	if err = q.newRun(&f); err != nil {
@@ -154,7 +150,7 @@ func (q *request) save(f *file, from, op, reason, note string) error {
 }
 
 func (q *request) act(f *file, a Action) error {
-	from := f.Status
+	from, owner := f.Status, f.OwnerID
 	if err := f.Apply(q.actor, a, q.now); err != nil {
 		return err
 	}
@@ -178,7 +174,13 @@ func (q *request) act(f *file, a Action) error {
 			return fail(422, "invalid_assignment")
 		}
 	}
-	return q.save(f, from, a.Action, a.Reason, "")
+	if err := q.save(f, from, a.Action, a.Reason, ""); err != nil {
+		return err
+	}
+	if f.OwnerID == "" || f.OwnerID == owner || f.OwnerID == q.actor.UserID {
+		return nil
+	}
+	return notify.Assigned(q.ctx, q.tx, q.actor.TenantID, f.ID, f.Number, f.Version, f.OwnerID, q.now)
 }
 
 func changeCase(q *request) (result, error) {

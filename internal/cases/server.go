@@ -2,6 +2,7 @@ package cases
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -65,6 +66,10 @@ type request struct {
 	r         *http.Request
 	body, key []byte
 	now       time.Time
+	// Runs once the transaction has ended, whatever its outcome.
+	after func()
+	// Replaces the JSON response after a successful transaction.
+	send func(http.ResponseWriter)
 }
 type result struct {
 	status  int
@@ -185,8 +190,16 @@ func (s *server) handle(pattern string, run handler) {
 		}
 		q := &request{ctx: r.Context(), r: r, actor: a, key: s.key}
 		handler := run
+		var refused error
 		if pattern == probeRoute {
 			handler = s.prepareProbe(q)
+		} else if pattern == uploadRoute {
+			handler, refused = s.prepareUpload(w, q)
+			defer func() {
+				if q.after != nil {
+					q.after()
+				}
+			}()
 		} else if write && r.Method != http.MethodDelete {
 			typ, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
@@ -198,6 +211,9 @@ func (s *server) handle(pattern string, run handler) {
 		}
 		var res result
 		process := func(tx pgx.Tx) error {
+			if refused != nil {
+				return refused
+			}
 			q.tx = tx
 			// Lock membership until commit. Concurrent administrative revocation
 			// must either precede this check or follow the whole operation.
@@ -246,6 +262,10 @@ func (s *server) handle(pattern string, run handler) {
 			}
 			return
 		}
+		if q.send != nil {
+			q.send(w)
+			return
+		}
 		if res.version > 0 || r.URL.Path == "/api/v1/settings" {
 			w.Header().Set("ETag", fmt.Sprintf(`"%d"`, res.version))
 		}
@@ -260,13 +280,21 @@ type receipt struct {
 	MemberVersion int64
 }
 
+func (q *request) operationKey() (string, error) {
+	key := q.r.Header.Get("Idempotency-Key")
+	if len(q.r.Header.Values("Idempotency-Key")) != 1 || !intakeID.MatchString(key) {
+		return "", fail(400, "invalid_key")
+	}
+	return key, nil
+}
+
 // The transaction lock also serializes the first use of a key, when no
 // operation_keys row exists yet. A rollback releases both reservation and work.
 func (q *request) execute(pattern string, run handler) (result, error) {
 	a := q.actor
-	key := q.r.Header.Get("Idempotency-Key")
-	if len(q.r.Header.Values("Idempotency-Key")) != 1 || !intakeID.MatchString(key) {
-		return result{}, fail(400, "invalid_key")
+	key, err := q.operationKey()
+	if err != nil {
+		return result{}, err
 	}
 	hash := sha256.Sum256([]byte(strings.Join([]string{q.r.URL.Path, q.r.Header.Get("If-Match"), string(q.body)}, "\x00")))
 	args := []any{a.TenantID, a.UserID, pattern, key}
@@ -275,7 +303,7 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 	}
 	var previous []byte
 	var saved receipt
-	err := q.tx.QueryRow(q.ctx, `SELECT request_hash,result FROM operation_keys
+	err = q.tx.QueryRow(q.ctx, `SELECT request_hash,result FROM operation_keys
  WHERE tenant_id=$1 AND principal_id=$2 AND operation=$3 AND key=$4`, args...).Scan(&previous, &saved)
 	if err == nil {
 		if !bytes.Equal(previous, hash[:]) {
@@ -286,6 +314,7 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 		}
 		// Recheck current scope even when replaying an earlier snapshot.
 		var data struct {
+			ID      string
 			Record  struct{ ID string }
 			CaseID  string
 			CaseIDs []string
@@ -299,6 +328,11 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 					if err := q.visibleCase(id); err != nil {
 						return result{}, err
 					}
+				}
+			}
+			if strings.HasPrefix(q.r.URL.Path, uploadPath) {
+				if _, err := q.attachment(cmp.Or(q.r.PathValue("id"), data.ID), ""); err != nil {
+					return result{}, err
 				}
 			}
 		}

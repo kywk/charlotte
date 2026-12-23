@@ -1229,6 +1229,13 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
       - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
       responses:
         '200':
           description: 成功
