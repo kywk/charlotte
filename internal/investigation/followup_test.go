@@ -121,7 +121,13 @@ func TestFollowupRetryAndEntry(t *testing.T) {
 	}
 	if calls.Load() != 1 || len(attempts) != 1 || attempts[0].Hash != queries[0].Hash || attempts[0].Status.Status != "complete" ||
 		got.Calls != r.Calls || got.ElapsedMs < r.ElapsedMs || len(got.Downstream["child"].Events) != 2 ||
-		len(got.Gaps) != 0 || len(got.Coverage) != 2 || got.Coverage[1].Coverage != "complete" {
+		len(got.Gaps) == 0 || len(got.Coverage) != 2 || got.Coverage[1].Coverage != "partial" {
+		t.Fatal("a single identifier must not close the source gap")
+	}
+	req[0].Kind = "service"
+	queries, _ = p.PlanFollowup(got, req)
+	got, _ = p.RunFollowup(t.Context(), got, queries)
+	if calls.Load() != 2 || len(got.Downstream["child"].Events) != 3 || len(got.Gaps) != 0 || got.Coverage[1].Coverage != "complete" {
 		t.Fatal("retry did not restore coverage")
 	}
 	if again, rejected := p.PlanFollowup(got, req); len(again) != 0 || !slices.Equal(rejected, []int{0}) {
@@ -136,7 +142,7 @@ func TestFollowupRetryAndEntry(t *testing.T) {
 	queries, _ = p.PlanFollowup(got, []Followup{{"request", id}})
 	merged, _ := p.RunFollowup(t.Context(), got, queries)
 	events := merged.Downstream["entry"].Events
-	if calls.Load() != 2 || len(events) != 1 || events[0].Origin.DocumentID != "new" ||
+	if calls.Load() != 3 || len(events) != 1 || events[0].Origin.DocumentID != "new" ||
 		!reflect.DeepEqual(merged.Candidates, r.Candidates) || merged.SelectedID != r.SelectedID || !reflect.DeepEqual(merged.Entries, r.Entries) {
 		t.Fatal("entry lookup crossed candidate boundary")
 	}

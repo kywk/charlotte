@@ -204,11 +204,42 @@ func (p SearchPlan) RunFollowup(ctx context.Context, report Report, queries []Pl
 		failed[id] = r.Status != "complete" || r.Truncated
 		s.Downstream[id] = r
 	}
+	related := p.relatedEvents(s.Report, excluded)
+	s.keepUnsearched(queries, slices.Concat(selected.Events, related))
 	s.Coverage = []Coverage{coverage(entryPhase, report.Entries, len(report.Candidates))}
-	s.rebuildEvidence(selected, p.relatedEvents(s.Report, excluded), len(s.Downstream) > 0)
+	s.rebuildEvidence(selected, related, len(s.Downstream) > 0)
 	if s.Coverage[0].Coverage == "partial" {
 		s.Gaps = append(s.Gaps, "入口日誌尚未查完，無法確認所有候選。")
 	}
 	s.ElapsedMs += time.Since(start).Milliseconds()
 	return s.Report, s.attempts
+}
+
+// A narrow lookup answers only for the identifiers it carried. The source stays
+// partial while any other approved identifier has not been searched there.
+func (s *session) keepUnsearched(queries []PlannedQuery, known []Event) {
+	byID := graphSources(s.Sources)
+	for _, src := range s.Sources {
+		result, ok := s.Downstream[src.ID]
+		if !ok || result.Status != "complete" {
+			continue
+		}
+		searched := map[string][]string{}
+		for _, q := range queries {
+			if q.Source.ID == src.ID {
+				for field, values := range q.Query.Match {
+					searched[field] = append(searched[field], values...)
+				}
+			}
+		}
+		if len(searched) == 0 {
+			continue
+		}
+		for field, values := range matchKeys(src, known, byID) {
+			if slices.ContainsFunc(values, func(v string) bool { return !slices.Contains(searched[field], v) }) {
+				result.Status = "partial"
+			}
+		}
+		s.Downstream[src.ID] = result
+	}
 }
