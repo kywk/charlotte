@@ -137,10 +137,10 @@ func (d Delivery) email(ctx context.Context) Outcome {
 	}
 	defer conn.Close()
 	// net/smtp takes no context, so the connection itself has to end with it.
-	defer context.AfterFunc(ctx, func() { conn.Close() })()
-	if limit, ok := ctx.Deadline(); ok {
-		conn.SetDeadline(limit)
-	}
+	// TLS replaces conn below, while the callback may already run. A deadline on
+	// the connection could pass just before ctx does and hide the timeout.
+	raw := conn
+	defer context.AfterFunc(ctx, func() { raw.Close() })()
 	secure := &tls.Config{ServerName: u.Hostname(), RootCAs: roots}
 	if u.Scheme == "smtps" {
 		conn = tls.Client(conn, secure)
