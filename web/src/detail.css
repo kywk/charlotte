@@ -1,0 +1,23 @@
+.detail { overflow-wrap: anywhere; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.bar h1, .bar h2 { margin: 0; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+input:not([type=checkbox]), textarea, select {
+  display: block;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 5px;
+  padding: 7px 9px;
+  margin: 4px 0 12px;
+}
+textarea { resize: vertical; }
+[role=status] { color: var(--accent); }
+@media (max-width: 960px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}

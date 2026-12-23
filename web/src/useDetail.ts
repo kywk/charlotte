@@ -1,0 +1,85 @@
+import { shallowRef, watch } from 'vue'
+import { HttpError, json } from './api'
+import { useSession } from './session'
+
+export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void) {
+  const session = useSession()
+  const data = shallowRef<T>()
+  const busy = shallowRef(false)
+  const error = shallowRef('')
+  const notice = shallowRef('')
+  let controller: AbortController
+  const keys = new Map<string, string>()
+
+  function clear() {
+    data.value = undefined
+    keys.clear()
+    reset()
+  }
+
+  async function execute(task: (signal: AbortSignal) => Promise<void>) {
+    if (busy.value) return
+    const { signal } = controller
+    busy.value = true
+    error.value = notice.value = ''
+    try {
+      await task(signal)
+    } catch (cause) {
+      if (signal.aborted) return
+      const status = cause instanceof HttpError ? cause.status : 0
+      if (status === 401 || status === 403 || status === 404) {
+        clear()
+        error.value = '資料不存在或已無權存取。'
+        if (status !== 404) await session.verify()
+      } else {
+        error.value = status === 409 ? '目前狀態不允許此操作，請重新載入確認。'
+          : status === 400 || status === 422 ? '請確認欄位內容與操作條件。'
+          : '無法確認最新狀態，請重新載入或以相同內容重試。'
+      }
+    } finally {
+      if (!signal.aborted) busy.value = false
+    }
+  }
+
+  async function read(signal: AbortSignal) {
+    const result = await load(signal)
+    if (!signal.aborted) data.value = result
+  }
+
+  function reload() { return execute(read) }
+
+  function save(path: string, payload: unknown, version: number | undefined, done: (result: unknown) => void, method = 'POST') {
+    return execute(async signal => {
+      const body = JSON.stringify(payload)
+      const signature = JSON.stringify([method, path, version, body])
+      const id = keys.get(signature) ?? crypto.randomUUID()
+      keys.set(signature, id)
+      try {
+        const result = await json(path, {
+          method, signal, body,
+          headers: { 'Idempotency-Key': id, ...(version !== undefined && { 'If-Match': '"' + version + '"' }) },
+        })
+        if (signal.aborted) return
+        keys.delete(signature)
+        done(result)
+        notice.value = '已儲存。'
+      } catch (cause) {
+        if (signal.aborted || !(cause instanceof HttpError) || cause.status !== 412) throw cause
+        keys.delete(signature)
+        notice.value = '版本已變更，未送出內容已保留。請核對最新資料後再送出。'
+      }
+      data.value = undefined
+      await read(signal)
+    })
+  }
+
+  watch(key, (_, __, cleanup) => {
+    controller = new AbortController()
+    cleanup(() => controller.abort())
+    busy.value = false
+    clear()
+    void reload()
+  }, { immediate: true })
+
+  return { data, busy, error, notice, reload, save }
+}
