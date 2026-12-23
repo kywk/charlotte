@@ -148,6 +148,8 @@ CREATE TABLE deliveries (
     destination text NOT NULL DEFAULT '',
     state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','delivered','failed','cancelled')),
     job_id bigint,
+    -- Attempts up to this ordinal belong to earlier rounds.
+    round_from integer NOT NULL DEFAULT 0,
     updated_at timestamptz NOT NULL,
     PRIMARY KEY (tenant_id,id),
     UNIQUE (tenant_id,notification_id,channel,destination),

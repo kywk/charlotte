@@ -3,6 +3,8 @@ package cases
 import (
 	"slices"
 	"strings"
+
+	"charlotte/internal/notify"
 )
 
 func incidentEvent(q *request, i Incident, action string, details any) error {
@@ -83,15 +85,7 @@ func updateIncident(q *request, i Incident) (result, error) {
 	}
 	if fixed {
 		// Fan out the shared repair event without changing individual case state or replies.
-		_, err = q.tx.Exec(q.ctx, `WITH noted AS (INSERT INTO notifications
- (tenant_id,event_key,kind,case_id,incident_id,recipient_id,title,created_at)
- SELECT l.tenant_id,concat_ws(':','incident_fixed',l.incident_id,$3::bigint,l.case_id),'incident_fixed',
-  l.case_id,l.incident_id,coalesce(c.owner_id,c.creator_id),'關聯的系統異常已修復，請確認後聯絡報案人。',$4
- FROM incident_cases l JOIN case_files c ON (c.tenant_id,c.id)=(l.tenant_id,l.case_id)
- WHERE l.tenant_id=$1 AND l.incident_id=$2
- ON CONFLICT DO NOTHING RETURNING tenant_id,id)
- INSERT INTO deliveries(tenant_id,notification_id,channel,state,updated_at)
- SELECT tenant_id,id,'inbox','delivered',$4 FROM noted`, q.actor.TenantID, i.ID, i.Version, q.now)
+		err = notify.IncidentFixed(q.ctx, q.tx, q.actor.TenantID, i.ID, i.Version, q.now)
 		if err != nil {
 			return result{}, err
 		}
