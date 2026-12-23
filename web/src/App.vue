@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { api, roleNames } from './api'
 import { useDesk } from './desk'
+import NoticeLink from './NoticeLink.vue'
 import { useSession } from './session'
 
 const session = useSession()
@@ -14,13 +15,16 @@ const dark = shallowRef(false)
 const leaving = shallowRef(false)
 const identity = computed(() => JSON.stringify(session.user))
 const canManageSources = computed(() => session.canManage && session.user?.roles.includes('admin'))
+const pageNames = { metrics: '統計', settings: '站點設定', deliveries: '投遞紀錄', audit: '稽核紀錄' }
+const page = computed(() => route.meta.page as keyof typeof pageNames | undefined)
 const denied = computed(() => {
+  if (page.value) return !session.pages[page.value]
   if (route.meta.sources) return !canManageSources.value
   if (route.meta.write) return !session.canWrite
   if (route.meta.cases) return !session.canRead
   return (route.meta.provider || route.path === '/members') && !session.canManage
 })
-const subject = computed(() => route.meta.cases ? '案件資料' : route.meta.sources ? '日誌來源'
+const subject = computed(() => page.value ? pageNames[page.value] : route.meta.cases ? '案件資料' : route.meta.sources ? '日誌來源'
   : route.meta.provider ? '分析管道' : '成員清單')
 watch(identity, () => desk.$reset(), { flush: 'sync' })
 watch(dark, value => document.documentElement.classList.toggle('dark', value))
@@ -62,6 +66,7 @@ onUnmounted(() => {
     <div v-if="session.user" class="account">
       租戶 {{ session.user.tenantId }}　<b>{{ session.user.userId }}</b> · {{ roleNames(session.user.roles) }}
     </div>
+    <NoticeLink v-if="session.canRead" :key="identity" />
     <ElButton text @click="dark = !dark">{{ dark ? '淺色' : '深色' }}模式</ElButton>
     <ElButton v-if="session.user" plain @click="logout">登出</ElButton>
   </header>
@@ -73,9 +78,13 @@ onUnmounted(() => {
         <RouterLink to="/cases">案件中心</RouterLink>
         <RouterLink to="/incidents">系統異常</RouterLink>
       </template>
+      <RouterLink v-if="session.pages.metrics" to="/metrics">統計</RouterLink>
       <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
       <RouterLink v-if="session.canManage" to="/analysis-provider">分析管道</RouterLink>
       <RouterLink v-if="canManageSources" to="/log-sources">日誌來源管理</RouterLink>
+      <RouterLink v-if="session.pages.settings" to="/settings">站點設定</RouterLink>
+      <RouterLink v-if="session.pages.deliveries" to="/deliveries">投遞紀錄</RouterLink>
+      <RouterLink v-if="session.pages.audit" to="/audit">稽核紀錄</RouterLink>
       <ElButton text :loading="session.checking" @click="session.verify()">重新驗證</ElButton>
     </nav>
     <main :key="identity">

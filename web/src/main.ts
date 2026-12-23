@@ -12,6 +12,11 @@ import WorkbenchView from './WorkbenchView.vue'
 import IntakeView from './IntakeView.vue'
 import CaseView from './CaseView.vue'
 import IncidentsView from './IncidentsView.vue'
+import NotificationsView from './NotificationsView.vue'
+import MetricsView from './MetricsView.vue'
+import SettingsView from './SettingsView.vue'
+import DeliveriesView from './DeliveriesView.vue'
+import AuditView from './AuditView.vue'
 import MembersView from './MembersView.vue'
 import ProviderView from './ProviderView.vue'
 import SourcesView from './SourcesView.vue'
@@ -46,6 +51,11 @@ async function start() {
       { path: '/cases/new', component: IntakeView, meta: { cases: true, write: true } },
       { path: '/cases/:id', component: CaseView, meta: { cases: true } },
       { path: '/incidents', component: IncidentsView, meta: { cases: true } },
+      { path: '/notifications', component: NotificationsView, meta: { cases: true } },
+      { path: '/metrics', component: MetricsView, meta: { page: 'metrics' } },
+      { path: '/settings', component: SettingsView, meta: { page: 'settings' } },
+      { path: '/deliveries', component: DeliveriesView, meta: { page: 'deliveries' } },
+      { path: '/audit', component: AuditView, meta: { page: 'audit' } },
       { path: '/login', component: LoginView },
       { path: '/members', component: MembersView },
       { path: '/analysis-provider', component: ProviderView, meta: { provider: true } },
