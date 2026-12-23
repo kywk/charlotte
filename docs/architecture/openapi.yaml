@@ -1087,15 +1087,17 @@ paths:
       - name: q
         in: query
         required: false
+        description: 依相關度回傳前 limit 筆，不提供 nextCursor。未指定 status 時只搜尋已核准案例。
         schema:
           type: string
           minLength: 1
+          maxLength: 200
       - name: status
         in: query
         required: false
         schema:
           type: string
-          minLength: 1
+          enum: [proposed, approved, rejected, withdrawn]
       responses:
         '200':
           description: 成功
@@ -3046,15 +3048,19 @@ components:
         title:
           type: string
           minLength: 1
+          maxLength: 200
         symptoms:
           type: string
           minLength: 1
+          maxLength: 4000
         confirmedCause:
           type: string
           minLength: 1
+          maxLength: 4000
         solution:
           type: string
           minLength: 1
+          maxLength: 4000
         audiences:
           type: array
           description: 可讀的團隊識別碼，或單獨一個 * 表示租戶內所有承辦團隊。
@@ -3130,6 +3136,7 @@ components:
         reason:
           type: string
           minLength: 1
+          maxLength: 4000
         deidentified:
           type: boolean
       allOf:

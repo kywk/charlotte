@@ -3,6 +3,7 @@ package mcp
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -37,8 +38,8 @@ var tools = []tool{
 		[]string{"caseId", "runId"}, []string{"run", "selectedId", "coverage", "evidence", "gaps", "nextStep"}},
 	{"source_evidence", "單筆證據", "以時間線列出的 evidenceId 讀取一筆事件、關聯、部署或程式位置。", "evidence:read",
 		[]string{"caseId", "runId", "evidenceId"}, []string{"run"}},
-	{"search_cases_knowledge", "歷史案例", "查詢已核准分享的歷史案例。目前尚無核准案例。", "cases:read",
-		[]string{"query"}, nil},
+	{"search_cases_knowledge", "歷史案例", "以症狀或錯誤碼查詢已核准且可讀的歷史案例。結果只供查證方向，不是本案證據，也不代表本案原因相同。", "cases:read",
+		[]string{"query"}, []string{"title", "symptoms", "confirmedCause", "solution"}},
 }
 
 func known(name string) bool {
@@ -153,8 +154,7 @@ func (s *server) run(r *http.Request, t tool, raw json.RawMessage) (data map[str
 		return nil, "", 400
 	}
 	if t.name == "search_cases_knowledge" {
-		// Shared cases need a review first. Never fill in with this case or a model's guess.
-		return map[string]any{"items": []any{}, "notice": "目前尚無核准分享的歷史案例。"}, "", 200
+		return s.history(r, t, args["query"])
 	}
 	path, resource := "/api/v1/cases/"+args["caseId"], args["caseId"]
 	if run := args["runId"]; run != "" {
@@ -193,6 +193,32 @@ func (s *server) run(r *http.Request, t tool, raw json.RawMessage) (data map[str
 	slices.SortStableFunc(evidence, func(a, b json.RawMessage) int { return occurred(a).Compare(occurred(b)) })
 	data["evidence"] = evidence
 	return data, resource, 200
+}
+
+// history passes on reviewed cases only. An empty answer is never filled in
+// with this case or a model's guess.
+func (s *server) history(r *http.Request, t tool, query string) (map[string]any, string, int) {
+	view, status := s.get(r, "/api/v1/knowledge?"+url.Values{"status": {"approved"}, "limit": {"10"}, "q": {query}}.Encode())
+	if status != 200 {
+		return nil, "", status
+	}
+	var found []map[string]json.RawMessage
+	if json.Unmarshal(view["items"], &found) != nil {
+		return nil, "", 503
+	}
+	items := []any{}
+	for _, item := range found {
+		shared := map[string]json.RawMessage{}
+		for _, field := range t.fields {
+			shared[field] = item[field]
+		}
+		items = append(items, shared)
+	}
+	notice := "歷史案例只供查證方向，不代表本案原因相同。"
+	if len(items) == 0 {
+		notice = "查無可讀且已核准的相似歷史案例。請依本案證據查證。"
+	}
+	return map[string]any{"items": items, "notice": notice}, "", 200
 }
 
 func occurred(item json.RawMessage) time.Time {
