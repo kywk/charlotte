@@ -18,8 +18,9 @@ func serviceAlias(n int) string {
 	return "SVC-" + suffix
 }
 
-func packetMask(r investigation.Report, services map[string]string) func(string) string {
-	var ids, names []string
+func packetMask(r investigation.Report, services map[string]string, known []string) func(string) string {
+	ids := slices.Clone(known)
+	var names []string
 	for _, phase := range []map[string]investigation.Result{r.Entries, r.Downstream} {
 		for _, result := range phase {
 			for _, e := range result.Events {

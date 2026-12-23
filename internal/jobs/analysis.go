@@ -201,7 +201,7 @@ func (j job) prepare(ctx context.Context, db *pgxpool.Pool, r *analysisRound) (b
 		return false, err
 	}
 	evidence, gaps := j.knowledge(ctx, r, plan.Sources)
-	packet, manifest := analysis.BuildPacket(r.symptoms, r.report, evidence, gaps, spent.allowed(plan, r.report))
+	packet, manifest := analysis.BuildPacket(r.symptoms, []string{r.clues.TraceID, r.clues.TracePrefix, r.clues.Reference}, r.report, evidence, gaps, spent.allowed(plan, r.report))
 	r.packet, r.manifest = &packet, manifest
 	return j.guarded(ctx, db, r, func(tx pgx.Tx) error {
 		return advanced(tx.Exec(ctx, `UPDATE analyses SET packet=$3,manifest=$4
