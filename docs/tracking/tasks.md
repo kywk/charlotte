@@ -2,7 +2,7 @@
 
 追蹤入口為本表。[完整規格](../requirements/spec.md) · [合成驗收](../requirements/acceptance.md) · [批次計畫](implementation-plan.md) · [接手前先讀](handoff/start.md)
 
-**目前交付**　[第 2 批報案追蹤](devlog/phase-2.md)已驗收，包含 LDAP 登入及 C29 回歸。下一項為第 3 批 **CH-17**。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
+**目前交付**　[第 3 批多座日誌調查](devlog/phase-3.md)已驗收，包含前兩批與 LDAP 登入回歸。下一項為第 4A 批 **CH-16**，在 Bloodhound 交付索引產物後接續 CH-28。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
 
 - `ready-for-agent` 可領取，`planned` 待依賴，`active` 已領，`blocked` 有具體阻塞，`done` 已有驗收紀錄。領取後寫執行人、日期與證據連結。
 - 依賴欄使用 CH 編號。依賴完成後才轉可領取。主責表示工作角色，可由同一 Agent 依序完成。提交與驗收按[專案細則](../../.agent-rules/tracking.md)執行。
@@ -17,9 +17,9 @@
 | CH-23 | 2 | done | 22 | 案件 | 草稿、解析、案號、冪等受理、狀態機、認領與轉派、回覆、結案重開、並行衝突。C11、C30。 |
 | CH-24 | 2 | done | 23 | 工作流 | 異常提示、確認關聯、修復通知待送、工作日曆、雙期限及歷程。C12、C17、C18、C31。 |
 | CH-25 | 2 | done | 23、24 | 前端與 QA | 工作台、快速受理、清單、詳情、系統異常與客服交接。從實際 API 驗收第 2 批。 |
-| CH-17 | 3 | ready-for-agent | 25 | 日誌 | 多來源設定與連線測試、前綴和精確搜尋、擴窗、欄位映射、授權與完整度。C2、C3、C10、C16、C40。 |
-| CH-26 | 3 | planned | 17 | 調查 | 候選分組、衝突與鏡像、換發識別碼、非同步追查、查詢預算、部分重試。C21–C25。 |
-| CH-27 | 3 | planned | 26 | 前端與 QA | 來源管理、選取候選、互動事件圖、時間線、來源缺口。驗收第 3 批。 |
+| CH-17 | 3 | done | 25 | 日誌 | 多來源設定與連線測試、前綴和精確搜尋、擴窗、欄位映射、授權與完整度。C2、C3、C10、C16、C40。 |
+| CH-26 | 3 | done | 17 | 調查 | 候選分組、衝突與鏡像、換發識別碼、非同步追查、查詢預算、部分重試。C21–C25。 |
+| CH-27 | 3 | done | 26 | 前端與 QA | 來源管理、選取候選、互動事件圖、時間線、來源缺口。驗收第 3 批。 |
 | CH-16 | 4A | ready-for-agent | 15 | Bloodhound | 在 Bloodhound 依[索引契約](../architecture/index-contract.md)核對並補強八類證據與合成 CI 產物。交付版本清單與 C34 的產製端重播。 |
 | CH-28 | 4B | planned | 16、27 | 知識整合 | Python 轉接器、部署解析、版本與授權核對、關聯和混合搜尋、同版 CodeGraph。C1、C4、C15、C34。 |
 | CH-29 | 4B | planned | 28 | 前端與 QA | 圖上點選服務查版本、程式位置與反證。實測跨專案建置、回滾、撤權與摘要不符。 |
@@ -42,4 +42,7 @@
 | CH-22 | Codex，2026-12-23 | [空庫完整重播](devlog/phase-1.md) | CH-23 |
 | CH-23 | Codex，2026-12-23 | [受理、補件、並行認領及 LDAP](devlog/phase-2.md) | CH-24 |
 | CH-24 | Codex，2026-12-23 | [雙期限、異常關聯與修復通知](devlog/phase-2.md) | CH-25 |
-| CH-25 | Codex，2026-12-23 | [實際 API、Chrome 與空庫重播](devlog/phase-2.md) | [交接 CH-17](handoff/start.md) |
+| CH-25 | Codex，2026-12-23 | [實際 API、Chrome 與空庫重播](devlog/phase-2.md) | CH-17 |
+| CH-17 | Codex，2026-12-23 | [多座來源、線索與授權範圍](devlog/phase-3.md) | CH-26 |
+| CH-26 | Codex，2026-12-23 | [鏡像、重試與跨服務關聯](devlog/phase-3.md) | CH-27 |
+| CH-27 | Codex，2026-12-23 | [三角色 Chrome 與空庫重播](devlog/phase-3.md) | [交接 CH-16](handoff/start.md) |

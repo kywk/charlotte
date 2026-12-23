@@ -2,7 +2,7 @@
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)
 
-本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。調查由 Worker 回傳固定合成結果，外部日誌及分析依[批次計畫](../tracking/implementation-plan.md)接入。
+本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。事發版本與 AI 分析依[批次計畫](../tracking/implementation-plan.md)接入。
 
 ```mermaid
 flowchart TD

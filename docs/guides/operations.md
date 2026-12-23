@@ -1,6 +1,6 @@
 # 部署、資料保存與營運
 
-第 2 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+第 3 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
 
 ## 啟動方式
 
@@ -37,9 +37,23 @@ npm ci --prefix web
 
 **身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 4 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。案件受理及補件可排入 `synthetic_investigation`，更新指定修訂。升版時先停止舊程序，完成 V3 和 V4，再啟動新版 API 與 Worker。異常修復只寫入 notification_outbox，未接外送服務。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 5 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`。升版時先停止舊程序，遷移至 [V5](../../db/migration/V5__investigations.sql) 並執行 validate，再啟動新版 API 與 Worker。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。異常修復只寫入 notification_outbox，未接外送服務。
 
 **工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
+
+## 啟用日誌查詢
+
+1. 部署端為 API 和 Worker 注入相同的 `CHARLOTTE_LOG_SITES` JSON 陣列，再啟動兩者。每筆授權指定一個租戶、端點、環境、索引清單及認證方式。以下僅示範本機合成來源，需另行提供相符的 Elasticsearch 查詢端點。
+
+   ```sh
+   export CHARLOTTE_LOG_SITES='[{"tenantId":"demo","endpoint":"http://127.0.0.1:19200","environment":"test","indices":["portal"],"authMode":"none"}]'
+   ```
+
+2. 正式端點使用 HTTPS，HTTP 限本機回送。索引或別名逐一列出，不支援萬用字元。使用 `basic`、`bearer` 或 `apiKey` 時在部署端同一筆加入 `credentialRef` 和 `credential`。Basic 可填帳密組合或已編碼值，其他模式提供不含授權前綴的值。實際值由私有部署環境提供，不寫入專案、API 請求或前端。
+3. 管理員在「日誌來源管理」輸入相符設定與憑證參照，選擇系統代碼、是否為入口、服務及時區。設定 `timestamp` 及至少一個 `traceId` 或 `errorCode` 映射。指定服務時需對應 `service`。逾時為 1–20000 毫秒，每次最多取 1–1000 筆。先儲存並測試連線，再啟用。測試只送出零筆查詢。
+4. 同環境且信任同一套追蹤碼的來源才填相同 `traceScope`，留空代表獨立。換發識別碼時，在兩端映射並核准相同的關聯欄位，例如 `requestId` 和 `messageId`。未授權的站點不會收到請求。變更部署授權後同步重啟 API 與 Worker。
+
+時間窗必須嚴格遞增，重複或倒序會被設定 API 拒絕。預設由事發時間前後 5 分鐘查起，完整且零命中才擴至 15、30 分鐘。預設每案 32 次查詢、下游最多 5 輪、累計 15 秒。補件、確認及重試沿用已用次數與時間。可用[設定 API](../architecture/interfaces.md)調整。未配置站點時案件仍可受理，有線索但沒有可查入口時顯示資料不足。
 
 ## 部署拓樸
 

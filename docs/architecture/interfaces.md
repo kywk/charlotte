@@ -15,11 +15,15 @@
 | `POST /intake/parse`、`/drafts` | 解析訊息供確認。草稿可新增、查詢、整份替換、捨棄。只有原作者可存取。 |
 | `/cases`、`/cases/{id}` | 建案、清單及詳情。可依案號、摘要、外部編號、角色範圍內的團隊與承辦人、系統、優先級、狀態、進度與受理期間查詢。due 可用 first、resolution、overdue 篩選首次、處理或任一逾期。 |
 | `/cases/{id}/actions`、`/cases/{id}/replies`、`/cases/batch-assign` | 依 allowedActions 操作。回覆另記實際時間、管道與人工確認。主管批次分派以每筆 version 個別回報結果。 |
-| `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、讀取歷次修訂與進度。已知完整追蹤碼或前綴／錯誤碼搭配時間時，Worker 產生合成結果。候選、來源重試及實際日誌稍後交付。 |
+| `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、確認候選及讀取歷次修訂。完整追蹤碼可直接查詢，前綴或錯誤碼需附事發時間。指定 candidateId 必須帶目前的 previousRunId 和 reason，不能同時補線索。 |
+| `POST /cases/{id}/investigations/{runId}/retry` | 工程人員傳入 reason 及選填的 sourceIds，省略時補查全部缺漏來源。回 202，沿用原調查修訂與查詢額度。 |
+| `/log-sources`、`/log-sources/{id}`、`POST /log-sources/{id}/test` | 管理員以 `sources:manage` 新增、查閱、PATCH 及停用[授權來源](../guides/operations.md)。連線測試只帶操作鍵和必要的授權表頭，回傳 ok、message 與 elapsedMs。 |
 | `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時產生待送通知。 |
-| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar 及 transitions。轉移規則可收緊特定來源與目標狀態的角色及理由要求。 |
+| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar、transitions 及查詢限制 windowsMinutes、maxCalls、maxRounds、totalSeconds。轉移規則可收緊特定來源與目標狀態的角色及理由要求。 |
 
 案件需 `cases:read`，寫入另需 `cases:write`。團隊範圍來自登入身分。受理會選擇可處理該系統的第一個所屬團隊（按識別碼排序），未指定系統時選第一個所屬團隊。ownerId 使用主體識別碼。個別案件的操作與補件使用目前 ETag 作為 If-Match。重送同一次寫入時保留原始內容、路徑、版本及操作鍵，變更內容或版本後請換新鍵。
+
+調查詳情依角色提供候選與分階段完整度。工程端另須 `evidence:read` 才能看各來源狀態、時間窗、事件出處與關聯依據，重試還需寫入權。查詢中再補件回 409，額度耗盡回 429。來源版本或案件範圍改變時隱藏舊證據與研判，確認和重試回 409。以 previousRunId 加 reason 另起修訂可按現行範圍重查。
 
 清單預設每頁 50 筆，上限 200。游標綁定資源、租戶、成員與權限，使用程序內的金鑰。API 重啟或換實例後若收到 `invalid_cursor`，從第一頁重新查詢。其餘 OpenAPI 操作依批次交付。
 

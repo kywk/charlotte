@@ -11,7 +11,8 @@
 │   └── verification.md  # 成果驗收
 ├── cmd/charlotte/  # api、worker、all 入口
 ├── internal/
-│   ├── cases/  # 受理、狀態、調查與系統異常
+│   ├── cases/  # 受理、狀態、調查與系統異常 API
+│   ├── investigation/  # 多座日誌查詢、候選分組、事件圖與來源授權
 │   ├── sla/  # 工作日曆、雙期限與暫停
 │   ├── identity/  # 本機、OIDC、LDAP 登入、授權與成員
 │   ├── jobs/  # 領取、租約及恢復

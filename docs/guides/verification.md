@@ -2,20 +2,20 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
-## 第 1、2 批從空庫重播
+## 第 1–3 批從空庫重播
 
-先將 [.tool-versions](../../.tool-versions) 指定的 Go 1.27.4、Node 22.24.0 和 npm 放上 PATH。還需要 Bash、Python 3、shasum、OpenSSL、本機 Docker Unix socket、Chrome，以及下載公開相依和容器映像的能力。測試使用合成登入服務，不需站點連線。
+先將 [.tool-versions](../../.tool-versions) 指定的 Go 1.27.4、Node 22.24.0 和 npm 放上 PATH。還需要 Bash、Python 3、shasum、OpenSSL、本機 Docker Unix socket、Chrome，以及下載公開相依和容器映像的能力。測試使用合成登入服務及多個可記錄請求的 Elasticsearch HTTP 替身。重播腳本會清除繼承的站點設定，不需正式目錄或日誌叢集。
 
 在已提交待驗版本的專案根目錄執行。每輪使用新的隔離工作樹，既有資料庫不會被覆寫。
 
 ```sh
 mkdir -p "$HOME/workspace/worktrees/charlotte"
-run=$(mktemp -d "$HOME/workspace/worktrees/charlotte/batch2-XXXXXX")
+run=$(mktemp -d "$HOME/workspace/worktrees/charlotte/batch3-XXXXXX")
 git worktree add --detach "$run" HEAD
 (cd "$run" && bash deploy/check.sh)
 ```
 
-[驗收腳本](../../deploy/check.sh) 先檢查實體路徑、工具版本及既有資料庫狀態，再以 [db.sh](../../deploy/db.sh) 啟動 PostgreSQL，執行 Flyway migrate 和 validate。接著執行 npm ci、Vue 型別檢查與建置、Go 建置，以及 `go test -count=1 -tags=integration -v ./...`。測試開啟實際服務，`CHARLOTTE_BROWSER=1` 會對 C29 與案件工作台分別執行 Playwright。單獨執行 `go test ./...` 只會跑單元測試。
+[驗收腳本](../../deploy/check.sh) 先檢查實體路徑、工具版本及既有資料庫狀態，再以 [db.sh](../../deploy/db.sh) 啟動 PostgreSQL，執行 Flyway migrate 和 validate。接著執行 npm ci、Vue 型別檢查與建置、Go 建置，以及 `go test -count=1 -tags=integration -v ./...`。測試開啟實際服務，`CHARLOTTE_BROWSER=1` 會對 C29、案件工作台及三角色調查流程執行 Playwright。單獨執行 `go test ./...` 只會跑單元測試。
 
 | 檢查 | 觀察結果 |
 |---|---|
@@ -28,6 +28,9 @@ git worktree add --detach "$run" HEAD
 | [C17](../../tests/service/sla_test.go) 與 [C31 日曆](../../internal/sla/calendar_test.go) | 先建立逾期的待補件，再啟動 Worker。驗證首次計時停止、處理仍逾期、跨假日及暫停開關。 |
 | [C12、C18](../../tests/service/incidents_test.go) | 兩案各自回覆及結案。300 件回報只確認 280 件，逐筆比對通知收件人。 |
 | [案件工作台](../../web/e2e/cases.spec.ts) | Chrome 接續私人草稿、受理、認領，改以工程主管登入後登記異常、關聯及返回原案。 |
+| [C10、C16、C40](../../tests/service/sources_test.go) | 比對兩座來源的欄位、時區、連線測試、前綴與完整追蹤碼。修正訊息時間後確認只擴至第二個時間窗，另一租戶的來源收到零請求。 |
+| [C2、C3、C21–C25](../../tests/service/chain_test.go) | 加入畫面參照、檢查額度、撤銷來源、區分零命中與逾時。核對鏡像出處、編號衝突、截斷、人工選取、缺漏重試、跨識別碼事件及下游缺口。 |
+| [調查工作台](../../web/e2e/investigation.spec.ts) | 客服與工程分別確認候選並重讀原案。核對客服不可見的技術資料、工程事件圖與時間線連動，以及管理員連線測試。 |
 
 腳本退出時移除該工作樹的容器與網路。若被強制中斷，先在同一工作樹執行 `bash deploy/db.sh down`。核對 Docker 已解除掛載，確認工作樹沒有需保留的變更後，從原專案執行下列命令。Go 下載的模組目錄預設唯讀，移除前只調整本輪快取目錄。另清除啟動訊息所列的本輪專用 PostgreSQL 目錄。不得清除共用的測試根目錄。
 
