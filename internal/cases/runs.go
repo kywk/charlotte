@@ -180,8 +180,9 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	var actor string
 	var scope investigation.Scope
 	var report investigation.Report
-	err = q.tx.QueryRow(q.ctx, `SELECT id,case_id,revision,progress,coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb),coalesce(actor_id,'')
- FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`, q.actor.TenantID, id, runID).Scan(&ref.ID, &ref.CaseID, &ref.Revision, &ref.Progress, &scope, &report, &actor)
+	var purged bool
+	err = q.tx.QueryRow(q.ctx, `SELECT id,case_id,revision,progress,coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb),coalesce(actor_id,''),purged_at IS NOT NULL
+ FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`, q.actor.TenantID, id, runID).Scan(&ref.ID, &ref.CaseID, &ref.Revision, &ref.Progress, &scope, &report, &actor, &purged)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return result{}, fail(404, "not_found")
 	}
@@ -194,7 +195,19 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
+	p, err := q.policy()
+	if err != nil {
+		return result{}, err
+	}
+	if f.expired(p.Settings, "analysis", q.now) || latest.expired {
+		latest = round{state: latest.state, expired: latest.state != ""}
+	}
 	latest.describe(data)
+	if purged || f.expired(p.Settings, "evidence", q.now) {
+		// Conclusions cannot be checked without their evidence, so neither is shown.
+		data["nextStep"] = "調查證據已過保存期限，僅保留案件處理歷程。"
+		return result{status: 200, data: data}, nil
+	}
 	if len(report.Coverage) == 0 {
 		if ref.Progress == "completed" {
 			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"

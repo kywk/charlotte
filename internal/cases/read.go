@@ -20,7 +20,12 @@ type file struct {
 	Intake                                            Intake
 }
 
-const caseScope = `c.tenant_id=$1 AND c.team_id=ANY($2::text[]) AND
+// caseKept hides a case as soon as its period ends, before the purge removes it.
+// It matches policy.cutoff and expects the tenant as the first parameter.
+const caseKept = `(c.status<>'closed' OR c.updated_at>=coalesce((SELECT now()-interval '24 hours'*(settings->'retentionDays'->>'case')::int
+ FROM case_policies WHERE tenant_id=$1),'-infinity'))`
+
+const caseScope = caseKept + ` AND c.tenant_id=$1 AND c.team_id=ANY($2::text[]) AND
  (c.system_id IS NULL OR EXISTS(SELECT FROM team_systems ts WHERE
  (ts.tenant_id,ts.team_id,ts.system_id)=(c.tenant_id,c.team_id,c.system_id)))`
 
@@ -88,6 +93,11 @@ func (f *file) creditPause(now time.Time) {
 	if f.ResolvedAt == nil {
 		f.ResolutionDue = f.Calendar.Pause(f.ResolutionDue, *f.Waiting, now)
 	}
+}
+
+// expired applies to the categories that age from the day a case was closed.
+func (f file) expired(p policy, category string, now time.Time) bool {
+	return f.Status == "closed" && f.Updated.Before(p.cutoff(category, now))
 }
 
 func listCases(q *request) (result, error) {
@@ -187,6 +197,9 @@ func (q *request) detail(f file, status int) (result, error) {
 	attached, err := q.attached("case_id", f.ID)
 	if err != nil {
 		return result{}, err
+	}
+	if f.expired(p.Settings, "contact", q.now) {
+		f.Intake.Contact = ""
 	}
 	allowed := f.Allowed(q.actor)
 	allowed = slices.DeleteFunc(allowed, func(op string) bool {

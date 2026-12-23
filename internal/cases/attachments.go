@@ -94,7 +94,7 @@ func (q *request) attachment(id, lock string) (Attachment, error) {
 	err = a.scan(q.tx.QueryRow(q.ctx, selectAttachment+` AND a.id=$3 AND (a.draft_id IS NOT NULL AND a.creator_id=$4
  OR EXISTS(SELECT FROM case_files c WHERE c.tenant_id=a.tenant_id AND c.id=a.case_id AND c.team_id=ANY($5::text[])
   AND (c.system_id IS NULL OR EXISTS(SELECT FROM team_systems ts WHERE
-  (ts.tenant_id,ts.team_id,ts.system_id)=(c.tenant_id,c.team_id,c.system_id))))) `+lock,
+  (ts.tenant_id,ts.team_id,ts.system_id)=(c.tenant_id,c.team_id,c.system_id))) AND `+caseKept+`)) `+lock,
 		q.actor.TenantID, cutoff, id, q.actor.UserID, q.actor.TeamIDs))
 	return a, err
 }

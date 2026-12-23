@@ -128,7 +128,7 @@ var renewed = []string{"analysis", "scan_attachment", "recognition", "embed_arti
 
 // Kinds that every tenant always has queued. A run ends by calling again, never
 // as completed. The jobs_recurring index keeps them unique.
-var recurring = []string{"scan_deadlines"}
+var recurring = []string{"scan_deadlines", "purge_expired"}
 
 // Schedule adds the recurring jobs of tenants that do not have them yet.
 func Schedule(ctx context.Context, db *pgxpool.Pool) error {
