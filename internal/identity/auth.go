@@ -236,6 +236,10 @@ func permissions(roles, scopes []string, bearer bool) []string {
 			if (!bearer || slices.Contains(scopes, "cases:write")) && !slices.Contains(grants, "cases:write") {
 				grants = append(grants, "cases:write")
 			}
+			// Names a purpose, so only a token issued for it carries the grant.
+			if bearer && slices.Contains(scopes, "mcp:read") && !slices.Contains(grants, "mcp:read") {
+				grants = append(grants, "mcp:read")
+			}
 		default:
 			continue
 		}
