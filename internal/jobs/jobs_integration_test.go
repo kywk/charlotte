@@ -18,13 +18,22 @@ import (
 // Use a separate schema so a test worker can never claim a pre-existing job.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("CHARLOTTE_DATABASE_URL")
-	if url == "" {
-		t.Fatal("set CHARLOTTE_DATABASE_URL to run PostgreSQL tests")
-	}
 	migration, err := os.ReadFile("../../db/migration/V2__jobs.sql")
 	if err != nil {
 		t.Fatal(err)
+	}
+	return schemaPool(t, `
+        CREATE TABLE tenants(id text PRIMARY KEY);
+        CREATE TABLE sessions(tenant_id text, expires_at timestamptz);
+        INSERT INTO tenants VALUES ('a'),('b');
+    `+string(migration))
+}
+
+func schemaPool(t *testing.T, setup string) *pgxpool.Pool {
+	t.Helper()
+	url := os.Getenv("CHARLOTTE_DATABASE_URL")
+	if url == "" {
+		t.Fatal("set CHARLOTTE_DATABASE_URL to run PostgreSQL tests")
 	}
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
@@ -47,11 +56,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 			t.Error(err)
 		}
 	})
-	execSQL(t, db, `
-        CREATE TABLE tenants(id text PRIMARY KEY);
-        CREATE TABLE sessions(tenant_id text, expires_at timestamptz);
-        INSERT INTO tenants VALUES ('a'),('b');
-    `+string(migration))
+	execSQL(t, db, setup)
 	return db
 }
 
