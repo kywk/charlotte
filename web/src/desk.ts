@@ -3,15 +3,9 @@ import { onScopeDispose, shallowRef } from 'vue'
 import { HttpError, json } from './api'
 import { useSession } from './session'
 
-export const statuses = {
-  new: '新受理', queued: '待處理', working: '處理中', waiting: '待補資料',
-  pending_reply: '待回覆', resolved: '已解決', closed: '已結案',
-}
-export const progress = {
-  waiting_clues: '等待線索', searching: '搜尋中', awaiting_candidate: '等待確認候選',
-  verifying: '查證中', analyzing: '分析中', completed: '分析完成',
-  insufficient: '資料不足', failed: '調查失敗',
-}
+import { progress, statuses } from './detail'
+
+export { progress, statuses }
 export const priorities = ['P1', 'P2', 'P3', 'P4']
 export interface Page<T> { items: T[]; nextCursor?: string }
 export interface Summary {

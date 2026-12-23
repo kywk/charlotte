@@ -18,7 +18,7 @@ const supplement = reactive({ clues: {} as Clues, reason: '', candidateId: '', p
 const reply = reactive({ body: '', confirmed: false, channel: 'phone', contactedAt: '' })
 const format = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
 const prefixPattern = String.raw`(?:\S{6}|\S{8})`
-const eventNames: Record<string, string> = { ...actions, reply: '實際回覆', create: '受理', supplement: '補件' }
+const eventNames: Record<string, string> = { ...actions, reply: '實際回覆', received: '受理', supplement: '補件' }
 
 function resetAction() {
   Object.assign(operation, { action: '', reason: '', teamId: '', ownerId: '', priority: 'P3' })
@@ -62,7 +62,7 @@ const assessment = computed(() => data.value?.run?.assessment ?? detail.value?.a
 const current = computed(() => data.value?.run?.run.progress ?? record.value?.progress)
 const available = computed(() => Object.keys(actions).filter(key => detail.value?.allowedActions.includes(key)) as Action[])
 const assign = computed(() => ['assign', 'transfer'].includes(operation.action))
-const canReply = computed(() => session.user?.roles.some(role => role === 'support' || role === 'support_lead'))
+const canReply = computed(() => detail.value?.allowedActions.includes('reply'))
 const engineer = computed(() => session.user?.roles.some(role => role === 'engineer' || role === 'engineering_lead'))
 const editing = shallowRef(false)
 const active = computed(() => record.value?.status !== 'closed')
@@ -124,6 +124,12 @@ function useSuggestion(body?: string) {
   tab.value = 'work'
 }
 
+function useCurrentTime() {
+  const now = new Date()
+  reply.contactedAt = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 23)
+  reply.confirmed = false
+}
+
 function logReply() {
   if (!reply.confirmed || !reply.body.trim()) return
   void save(path.value + '/replies', {
@@ -146,7 +152,7 @@ function logReply() {
       <h1>{{ record.summary }}</h1>
       <p><strong>案件處理　{{ statuses[record.status] }}</strong>　｜　自動調查　{{ progress[current] }}</p>
       <p>承辦　{{ record.ownerId || '待認領' }}　團隊　{{ record.teamId || '未分派' }}　系統　{{ record.systemId || '未指定' }}</p>
-      <p>首次回應期限　{{ format(record.firstReplyDue) }}　處理期限　{{ format(record.resolutionDue) }}</p>
+      <p>首次回應期限　{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}　處理期限　{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</p>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
@@ -237,13 +243,14 @@ function logReply() {
                   <option value="phone">電話</option><option value="email">電子郵件</option>
                   <option value="external">外部系統</option><option value="in_person">當面</option>
                 </select></label>
-                <label>實際聯絡時間<input v-model="reply.contactedAt" type="datetime-local" required @input="reply.confirmed = false" /></label>
+                <label>實際聯絡時間<input v-model="reply.contactedAt" type="datetime-local" step="any" required @input="reply.confirmed = false" /></label>
+                <ElButton @click="useCurrentTime">帶入目前時間</ElButton>
                 <label><input v-model="reply.confirmed" type="checkbox" required /> 已實際聯絡並確認回覆內容</label>
                 <ElButton type="primary" native-type="submit" :disabled="busy || !reply.confirmed || !reply.body.trim()">記錄回覆</ElButton>
               </fieldset>
             </form>
           </section>
-          <section v-if="active">
+          <section v-if="active && session.canWrite && record.status !== 'resolved'">
             <h2>補件與確認候選</h2>
             <p v-if="data.run">目前調查 · 第 {{ data.run.run.revision }} 版</p>
             <form @submit.prevent="investigate">

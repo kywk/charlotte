@@ -127,7 +127,11 @@ func (s *server) handle(pattern string, run handler) {
 		if !ok {
 			return
 		}
-		write := r.Method != http.MethodGet && r.Method != http.MethodHead
+		if r.Method == http.MethodHead {
+			r = r.Clone(r.Context())
+			r.Method = http.MethodGet
+		}
+		write := r.Method != http.MethodGet
 		ok = slices.Contains(a.Permissions, "cases:read") && (!write || slices.Contains(a.Permissions, "cases:write"))
 		if r.URL.Path == "/api/v1/settings" {
 			ok = slices.Contains(a.Permissions, "members:manage") || ok && slices.Contains(a.Roles, "support_lead")

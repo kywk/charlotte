@@ -72,7 +72,10 @@ type caseDetail struct {
 		ID, Number, Status, Progress, OwnerID, RunID string
 		Version                                      int
 	}
-	Events []struct{ Action, Reason string }
+	Events []struct {
+		Action, Reason string
+		At             time.Time
+	}
 }
 
 func (d caseDetail) tag() string { return fmt.Sprintf(`"%d"`, d.Record.Version) }
@@ -140,12 +143,14 @@ func TestC11(t *testing.T) {
 		ID, CaseID, Progress string
 		Revision             int
 	}
+	var waiting caseDetail
+	alice.caseJSON(alice.caseRequest(path+"/actions", "ask", d.tag(), map[string]string{"action": "request_clues"}), &waiting, 200)
 	var started runRef
-	alice.caseJSON(alice.caseRequest(path+"/investigations", "supplement", d.tag(), map[string]any{
+	alice.caseJSON(alice.caseRequest(path+"/investigations", "supplement", waiting.tag(), map[string]any{
 		"reason": "來電者補充追蹤碼與事發時間",
 		"clues":  map[string]string{"traceId": "0123456789abcdef0123456789abcdef", "occurredAt": "2026-01-02T10:15:00+08:00"},
 	}), &started, 202)
-	if started.ID == "" || started.CaseID != d.Record.ID || started.Revision < 1 {
+	if started.ID == "" || started.CaseID != d.Record.ID || started.Revision != 2 {
 		t.Fatalf("supplement: %+v", started)
 	}
 	eventually(t, func() bool {
@@ -165,6 +170,19 @@ func TestC11(t *testing.T) {
 		}
 		return true
 	})
+	// Raising priority after a wait must carry the pause into the new deadline.
+	current := alice.readCase(path)
+	var changed struct {
+		Record struct{ ReceivedAt, ResolutionDue time.Time }
+	}
+	alice.caseJSON(alice.caseRequest(path+"/actions", "urgent", current.tag(), map[string]string{"action": "reprioritize", "priority": "P2"}), &changed, 200)
+	if len(current.Events) != 3 {
+		t.Fatalf("history: %+v", current.Events)
+	}
+	pause := current.Events[2].At.Sub(current.Events[1].At)
+	if got := changed.Record.ResolutionDue.Sub(changed.Record.ReceivedAt); got != 8*time.Hour+pause {
+		t.Fatalf("P2 resolution duration %v lost pause %v", got, pause)
+	}
 }
 
 func TestC30(t *testing.T) {

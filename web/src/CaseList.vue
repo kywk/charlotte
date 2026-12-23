@@ -18,6 +18,8 @@ const cursor = shallowRef('')
 const now = shallowRef(Date.now())
 const timer = window.setInterval(() => { now.value = Date.now() }, 60000)
 onScopeDispose(() => clearInterval(timer))
+const mayAssign = computed(() => session.canWrite && session.user?.roles.some(role =>
+  role === 'support_lead' || role === 'engineering_lead'))
 const selected = computed(() => visible.value.filter(row => checked.value.includes(row.id)))
 
 function active(row: Summary) {
@@ -173,7 +175,7 @@ void run(async signal => {
         <thead><tr><th>選取</th><th>案號／摘要</th><th>優先級</th><th>承辦</th><th>案件處理</th><th>自動調查</th><th>期限</th></tr></thead>
         <tbody>
           <tr v-for="row in visible" :key="row.id">
-            <td><input v-model="checked" type="checkbox" v-if="session.canWrite" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
+            <td><input v-model="checked" type="checkbox" v-if="mayAssign" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
             <td><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
               <div>{{ row.summary }}</div></td>
             <td :class="{ warn: row.priority === 'P1' }">{{ row.priority }}</td>

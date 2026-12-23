@@ -114,8 +114,7 @@ func linkIncidentCases(q *request, i Incident) (result, error) {
 	slices.Sort(input.CaseIDs)
 	input.CaseIDs = slices.Compact(input.CaseIDs)
 	// Lock the whole visible batch in stable order so a transfer cannot race confirmation.
-	tag, err := q.tx.Exec(q.ctx, `SELECT id FROM case_files WHERE tenant_id=$1 AND id=ANY($2::text[])
- AND team_id=ANY($3::text[]) ORDER BY id FOR SHARE`, q.actor.TenantID, input.CaseIDs, q.actor.TeamIDs)
+	tag, err := q.tx.Exec(q.ctx, `SELECT id FROM case_files c WHERE `+caseScope+` AND id=ANY($3::text[]) ORDER BY id FOR SHARE OF c`, q.actor.TenantID, q.actor.TeamIDs, input.CaseIDs)
 	if err != nil {
 		return result{}, err
 	}

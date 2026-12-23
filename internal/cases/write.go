@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -70,6 +71,46 @@ func (q *request) event(f file, from, action, reason, note string) error {
 	return err
 }
 
+// Recompute against the original calendar and replay completed pauses from
+// this round. The open pause is still applied by record or on leaving waiting.
+func (q *request) reprioritize(f *file) error {
+	first, resolution := f.Calendar.Deadlines(f.Start, f.Priority)
+	if f.Calendar.PauseOnWaiting {
+		rows, err := q.tx.Query(q.ctx, `SELECT (prior.details->>'waitingSince')::timestamptz, e.at
+        FROM case_events e JOIN case_events prior
+          ON (prior.tenant_id,prior.case_id,prior.version)=(e.tenant_id,e.case_id,e.version-1)
+        WHERE e.tenant_id=$1 AND e.case_id=$2 AND e.at >= $3
+          AND e.old_status='waiting' AND e.new_status<>'waiting'
+        ORDER BY e.version`, q.actor.TenantID, f.ID, f.Start)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var start, end time.Time
+			if err = rows.Scan(&start, &end); err != nil {
+				return err
+			}
+			first = f.Calendar.Pause(first, start, end)
+			resolution = f.Calendar.Pause(resolution, start, end)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	cutoff := q.now
+	if f.Waiting != nil && f.Calendar.PauseOnWaiting {
+		cutoff = *f.Waiting
+	}
+	if f.FirstReplyAt == nil && f.FirstDue.After(cutoff) {
+		f.FirstDue = first
+	}
+	if f.ResolutionDue.After(cutoff) {
+		f.ResolutionDue = resolution
+	}
+	return nil
+}
+
 func (q *request) save(f *file, from, op, reason, note string) error {
 	p, err := q.policy()
 	if err != nil {
@@ -84,12 +125,8 @@ func (q *request) save(f *file, from, op, reason, note string) error {
 		f.FirstDue, f.ResolutionDue = f.Calendar.Deadlines(f.Start, f.Priority)
 	}
 	if op == "reprioritize" {
-		first, resolve := f.Calendar.Deadlines(f.Start, f.Priority)
-		if f.FirstReplyAt == nil && f.FirstDue.After(q.now) {
-			f.FirstDue = first
-		}
-		if f.ResolutionDue.After(q.now) {
-			f.ResolutionDue = resolve
+		if err := q.reprioritize(f); err != nil {
+			return err
 		}
 	}
 	if from == "waiting" && f.Status != "waiting" {
@@ -162,7 +199,9 @@ func changeCase(q *request) (result, error) {
 		if err = f.RecordReply(q.actor, reply); err != nil {
 			return result{}, err
 		}
-		if err = q.save(&f, f.Status, "reply", "", reply.Body); err != nil {
+		channel := map[string]string{"phone": "電話", "email": "電子郵件", "external": "外部管道", "in_person": "當面"}[reply.Channel]
+		note := reply.ContactedAt.Format(time.RFC3339) + " · " + channel + "\n" + reply.Body
+		if err = q.save(&f, f.Status, "reply", "", note); err != nil {
 			return result{}, err
 		}
 		_, err = q.tx.Exec(q.ctx, `INSERT INTO case_replies(tenant_id,case_id,version,contacted_at,channel,body)

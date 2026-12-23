@@ -53,7 +53,7 @@ const visibleIncidents = `
             array_agg(DISTINCT c.system_id) AS systems
      FROM incident_cases l
      JOIN case_files c ON (c.tenant_id,c.id)=(l.tenant_id,l.case_id)
-     WHERE l.tenant_id=i.tenant_id AND l.incident_id=i.id AND c.team_id=ANY($2::text[])
+     WHERE l.tenant_id=i.tenant_id AND l.incident_id=i.id AND ` + caseScope + `
  ) links
  WHERE i.tenant_id=$1 AND (origin.teams IS NOT NULL OR links.ids IS NOT NULL)`
 
