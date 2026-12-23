@@ -6,6 +6,8 @@ import { HttpError, json } from './api'
 import { useSession } from './session'
 import { actions, fields, incidentList, progress, repairs, resource, statuses,
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
+import EvidenceView from './EvidenceView.vue'
+import CoverageView from './CoverageView.vue'
 import { useDetail } from './useDetail'
 
 const route = useRoute()
@@ -15,6 +17,10 @@ const path = computed(() => resource('/cases', id.value))
 const tab = shallowRef('case')
 const operation = reactive({ action: '' as Action | '', reason: '', teamId: '', ownerId: '', priority: 'P3' })
 const supplement = reactive({ clues: {} as Clues, reason: '', candidateId: '', previousRunId: '' })
+const retry = reactive({ sourceId: '', reason: '', runId: '' })
+function resetRetry() {
+  Object.assign(retry, { sourceId: '', reason: '', runId: '' })
+}
 const reply = reactive({ body: '', confirmed: false, channel: 'phone', contactedAt: '' })
 const format = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
 const prefixPattern = String.raw`(?:\S{6}|\S{8})`
@@ -54,6 +60,7 @@ const { data, busy, error, notice, reload, save } = useDetail(() => id.value, lo
   resetAction()
   resetClues()
   resetReply()
+  resetRetry()
   tab.value = 'case'
 })
 const detail = computed(() => data.value?.detail)
@@ -66,14 +73,24 @@ const canReply = computed(() => detail.value?.allowedActions.includes('reply'))
 const engineer = computed(() => session.user?.roles.some(role => role === 'engineer' || role === 'engineering_lead'))
 const editing = shallowRef(false)
 const active = computed(() => record.value?.status !== 'closed')
+const canInvestigate = computed(() => active.value && session.canWrite && record.value?.status !== 'resolved')
+const running = computed(() => ['searching', 'verifying', 'analyzing'].includes(current.value ?? ''))
+const gaps = computed(() => engineer.value ? [...new Set((data.value?.run?.coverage ?? [])
+  .flatMap(phase => phase.sources ?? [])
+  .filter(source => source.status !== 'complete' || source.truncated)
+  .map(source => source.sourceId))] : [])
 const hasDraft = computed(() => !!(operation.action || operation.reason || reply.body || reply.contactedAt ||
-  supplement.reason || supplement.candidateId || Object.values(supplement.clues).some(Boolean)))
+  retry.reason || retry.sourceId || supplement.reason || supplement.candidateId || Object.values(supplement.clues).some(Boolean)))
 
 watch(data, value => {
   if (!value) {
     editing.value = false
     reply.confirmed = false
     return
+  }
+  if (retry.runId && (retry.runId !== value.detail.record.runId || !gaps.value.includes(retry.sourceId))) {
+    resetRetry()
+    notice.value += ' 來源缺口已更新，請重新確認。'
   }
   if (!supplement.candidateId) return
   if (supplement.previousRunId !== value.detail.record.runId || current.value !== 'awaiting_candidate' ||
@@ -84,7 +101,7 @@ watch(data, value => {
 })
 
 watch([data, busy, hasDraft, editing], (_, __, cleanup) => {
-  if (!editing.value && !busy.value && !hasDraft.value && !error.value && ['searching', 'verifying', 'analyzing'].includes(current.value ?? '')) {
+  if (!editing.value && !busy.value && !hasDraft.value && !error.value && running.value) {
     const timer = window.setTimeout(reload, 5000)
     cleanup(() => window.clearTimeout(timer))
   }
@@ -99,22 +116,33 @@ function act() {
   }, record.value!.version, resetAction)
 }
 
+function retrySource() {
+  const { sourceId, reason, runId } = retry
+  if (!canInvestigate.value || running.value || !reason.trim() || !gaps.value.includes(sourceId) ||
+    !record.value || runId !== record.value.runId || runId !== data.value?.run?.run.id) return
+  void save(resource(path.value + '/investigations', runId) + '/retry',
+    { sourceIds: [sourceId], reason }, record.value.version, resetRetry)
+}
+
 function investigate() {
   const { candidateId, previousRunId, reason } = supplement
+  if (!canInvestigate.value || !record.value || !reason.trim()) return
+  const endpoint = path.value + '/investigations'
+  if (candidateId) {
+    if (previousRunId !== record.value.runId || current.value !== 'awaiting_candidate' ||
+      !data.value?.run?.candidates.some(item => item.id === candidateId)) {
+      error.value = '調查已更新，請重新選擇候選。'
+      return
+    }
+    return save(endpoint, { previousRunId, candidateId, reason }, record.value.version, resetClues)
+  }
   const clues = Object.fromEntries(Object.entries(supplement.clues).filter(([, value]) => value))
-  if (clues.occurredAt) clues.occurredAt = new Date(clues.occurredAt).toISOString()
-  if (!candidateId && !Object.keys(clues).length) {
+  if (!Object.keys(clues).length) {
     error.value = '請提供至少一項線索或確認候選。'
     return
   }
-  if (candidateId && previousRunId !== record.value?.runId) {
-    error.value = '調查已更新，請重新選擇候選。'
-    return
-  }
-  void save(path.value + '/investigations', {
-    reason, previousRunId: record.value?.runId, candidateId: candidateId || undefined,
-    clues: Object.keys(clues).length ? clues : undefined,
-  }, record.value!.version, resetClues)
+  if (clues.occurredAt) clues.occurredAt = new Date(clues.occurredAt).toISOString()
+  void save(endpoint, { reason, previousRunId: record.value.runId, clues }, record.value.version, resetClues)
 }
 
 function useSuggestion(body?: string) {
@@ -156,7 +184,7 @@ function logReply() {
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
-        <button :aria-pressed="tab === 'work'" @click="tab = 'work'">處理與回覆</button>
+        <button :aria-pressed="tab === 'work'" @click="tab = 'work'">{{ engineer ? '處理、回覆與證據' : '處理與回覆' }}</button>
       </div>
       <div class="columns" @focusin="editing = true" @focusout="editing = false">
         <div :class="{ hidden: tab !== 'case' }">
@@ -179,6 +207,29 @@ function logReply() {
               <p v-if="detail.intake?.externalRef">外部編號　{{ detail.intake.externalRef }}</p>
               <p v-if="detail.intake?.attachmentIds?.length">附件　{{ detail.intake.attachmentIds.join('、') }}</p>
             </details>
+          </section>
+          <section v-if="data.run">
+            <h2>調查進度 · 第 {{ data.run.run.revision }} 版</h2>
+            <CoverageView :coverage="data.run.coverage" :technical="!!engineer" />
+            <ol v-if="data.run.candidates.length" aria-label="調查候選">
+              <li v-for="item in data.run.candidates" :key="item.id">
+                {{ format(item.at) }} · 相差 {{ item.offsetSeconds }} 秒
+                {{ item.basis?.join('、') }}
+                <strong v-if="item.id === data.run.selectedId">已確認</strong>
+              </li>
+            </ol>
+            <form v-if="canInvestigate && !running && gaps.length" @submit.prevent="retrySource">
+              <fieldset :disabled="busy">
+                <label>缺漏來源
+                  <select v-model="retry.sourceId" required @change="retry.runId = record?.runId || ''">
+                    <option value="">選擇重試來源</option>
+                    <option v-for="source in gaps" :key="source" :value="source">{{ source }}</option>
+                  </select>
+                </label>
+                <label>重試原因<textarea v-model.trim="retry.reason" required /></label>
+                <ElButton native-type="submit" :disabled="busy || !retry.sourceId || !retry.reason">重試指定來源</ElButton>
+              </fieldset>
+            </form>
           </section>
           <section>
             <h2>系統異常</h2>
@@ -210,6 +261,8 @@ function logReply() {
           </section>
         </div>
         <div :class="{ hidden: tab !== 'work' }">
+          <EvidenceView v-if="engineer && data.run?.evidence?.length" :key="data.run.run.id"
+            :evidence="data.run.evidence" :coverage="data.run.coverage" />
           <section v-if="available.length || operation.action">
             <h2>案件操作</h2>
             <form @submit.prevent="act">
@@ -250,7 +303,7 @@ function logReply() {
               </fieldset>
             </form>
           </section>
-          <section v-if="active && session.canWrite && record.status !== 'resolved'">
+          <section v-if="canInvestigate">
             <h2>補件與確認候選</h2>
             <p v-if="data.run">目前調查 · 第 {{ data.run.run.revision }} 版</p>
             <form @submit.prevent="investigate">
@@ -258,19 +311,21 @@ function logReply() {
                 <label v-if="current === 'awaiting_candidate' && data.run?.candidates.length">候選操作
                   <select v-model="supplement.candidateId" @change="supplement.previousRunId = record?.runId || ''">
                     <option value="">僅補件</option>
-                    <option v-for="item in data.run.candidates" :key="item.id" :value="item.id">
-                      {{ format(item.at) }} · 相差 {{ item.offsetSeconds }} 秒 · {{ item.basis?.join('、') || item.id }}
+                    <option v-for="(item, index) in data.run.candidates" :key="item.id" :value="item.id">
+                      候選 {{ index + 1 }} ·
+                      {{ format(item.at) }} · 相差 {{ item.offsetSeconds }} 秒 · {{ item.basis?.join('、') }}
                     </option>
                   </select>
                 </label>
-                <div class="clues">
+                <p v-if="supplement.candidateId">只確認所選候選，不會送出其他線索。</p>
+                <div v-else class="clues">
                   <label v-for="(name, key) in fields" :key="key">{{ name }}
                     <input v-model.trim="supplement.clues[key]" :type="key === 'occurredAt' ? 'datetime-local' : 'text'"
                       :pattern="key === 'tracePrefix' ? prefixPattern : undefined" />
                   </label>
                 </div>
-                <label>補件原因<textarea v-model.trim="supplement.reason" required /></label>
-                <ElButton type="primary" native-type="submit" :disabled="busy || !supplement.reason">送出調查</ElButton>
+                <label>{{ supplement.candidateId ? '確認原因' : '補件原因' }}<textarea v-model.trim="supplement.reason" required /></label>
+                <ElButton type="primary" native-type="submit" :disabled="busy || !supplement.reason">{{ supplement.candidateId ? '確認候選' : '送出調查' }}</ElButton>
               </fieldset>
             </form>
           </section>

@@ -44,7 +44,42 @@ export interface CaseDetail {
   incidentIds?: string[]
   assessment?: Assessment
 }
+export const sourceStates = {
+  complete: '完整', timeout: '逾時', unavailable: '無法使用',
+  truncated: '已截斷', partial: '部分結果', unsupported: '不支援查詢',
+}
+export interface SourceStatus {
+  sourceId: string
+  status: keyof typeof sourceStates
+  hits: number | null
+  elapsedMs?: number
+  truncated?: boolean
+  from: string
+  to: string
+}
+export interface Coverage {
+  phase: 'candidate_search' | 'downstream'
+  coverage: 'complete' | 'partial' | 'unknown'
+  candidateCount: number
+  canAutoSelect: boolean
+  sources?: SourceStatus[]
+}
+export interface Evidence {
+  id: string
+  kind: 'event' | 'link' | 'location' | 'deployment'
+  summary: string
+  at?: string
+  service?: string
+  sourceIds?: string[]
+  origins?: { sourceId: string; index: string; documentId: string; originalTime: string }[]
+  relatedIds?: string[]
+  basis?: string
+  location?: { service: string; commit: string; snapshotRef: string; digest: string; file?: string; line?: number; symbol?: string }
+}
 export interface Investigation {
+  coverage: Coverage[]
+  evidence?: Evidence[]
+  selectedId?: string
   run: { id: string; caseId: string; revision: number; progress: Progress }
   candidates: { id: string; at: string; offsetSeconds: number; basis?: string[] }[]
   assessment?: Assessment
