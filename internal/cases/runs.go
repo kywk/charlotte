@@ -186,6 +186,11 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	data := map[string]any{"run": ref, "candidates": []any{}, "coverage": []any{}}
 	describeRun(data, ref.Progress)
+	latest, err := q.latestRound(runID)
+	if err != nil {
+		return result{}, err
+	}
+	latest.describe(data)
 	if len(report.Coverage) == 0 {
 		if ref.Progress == "completed" {
 			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"
@@ -201,18 +206,16 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		return result{status: 200, data: data}, nil
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
+	analyzed := latest.usable() && ref.Progress == "completed" && ref.ID == f.RunID && report.SelectedID != ""
 	if engineering {
-		if ref.Progress == "completed" && report.SelectedID != "" {
+		if report.SelectedID != "" && slices.Contains([]string{"verifying", "analyzing", "completed"}, ref.Progress) {
 			q.lookup = report.Lookup(current, q.actor.TenantID, id, runID, actor, q.actor.UserID)
 		}
-		data["evidence"] = report.Evidence
-		if report.Evidence == nil {
-			delete(data, "evidence")
-		}
-		if len(report.Gaps) > 0 {
-			data["gaps"] = report.Gaps
-		}
 	} else {
+		// Support reads what the investigator could verify, never the references.
+		if analyzed && latest.cites("location") {
+			q.lookup = report.Lookup(current, q.actor.TenantID, id, runID, actor, actor)
+		}
 		for i := range report.Coverage {
 			report.Coverage[i].Sources = nil
 		}
@@ -224,13 +227,31 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	if ref.Progress != "searching" {
 		if len(report.Gaps) > 0 {
-			data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
+			if ref.Progress != "verifying" && ref.Progress != "analyzing" {
+				data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
+			}
 			data["assessment"] = map[string]any{"preliminary": true, "summary": "目前資料不足以判定異常原因。", "nextSteps": []string{"補充線索或請工程人員查證缺漏來源。"}}
 		} else if ref.Progress == "completed" && report.SelectedID != "" {
 			data["assessment"] = map[string]any{"preliminary": true, "summary": "已確認符合線索的操作，仍需核對實際影響。",
 				"nextSteps": []string{"向報案人確認操作結果與影響範圍。"}, "suggestedReply": "我們已受理您的回報，正在確認操作結果。"}
 		} else if report.Coverage[0].Coverage == "unknown" {
 			data["nextStep"] = "沒有可查詢的入口，請確認系統與來源設定。"
+		}
+	}
+	latest.describe(data)
+	// Runs after the last transaction, with only what could be verified for this read.
+	q.project = func(extra []investigation.Evidence, gaps []string) {
+		evidence := slices.Concat(report.Evidence, extra)
+		if engineering {
+			if len(evidence) > 0 {
+				data["evidence"] = evidence
+			}
+			if all := slices.Concat(report.Gaps, gaps); len(all) > 0 {
+				data["gaps"] = all
+			}
+		}
+		if analyzed {
+			latest.apply(data, evidence, engineering)
 		}
 	}
 	return result{status: 200, data: data}, nil

@@ -3258,7 +3258,8 @@ components:
           pattern: ^[A-Za-z0-9._-]{1,128}$
         timeoutMs:
           type: integer
-          minimum: 0
+          minimum: 1
+          maximum: 600000
       allOf:
       - if:
           properties:
@@ -3345,7 +3346,10 @@ components:
           minimum: 1
           maximum: 20
         provider:
-          $ref: '#/components/schemas/Provider'
+          description: 僅成員管理者可讀寫。null 表示停用分析，讀取時省略。未獲部署核准時回 422 provider_not_authorized。
+          anyOf:
+          - $ref: '#/components/schemas/Provider'
+          - type: 'null'
         knowledgeRef:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$

@@ -57,6 +57,7 @@ type request struct {
 	tx        pgx.Tx
 	actor     identity.Actor
 	lookup    *investigation.Lookup
+	project   func([]investigation.Evidence, []string)
 	r         *http.Request
 	body, key []byte
 	now       time.Time
@@ -184,22 +185,21 @@ func (s *server) handle(pattern string, run handler) {
 			}
 			return err
 		}
+		var extra []investigation.Evidence
+		var gaps []string
 		err := pgx.BeginFunc(q.ctx, s.db, process)
 		if err == nil && !write && q.lookup != nil {
 			// Do not retain the case lock or a DB connection during the external read.
 			request := q.lookup
-			extra, gaps := request.Resolve(q.ctx)
-			q.lookup = nil
+			extra, gaps = request.Resolve(q.ctx)
+			q.lookup, q.project = nil, nil
 			err = pgx.BeginFunc(q.ctx, s.db, process)
-			if err == nil && reflect.DeepEqual(request, q.lookup) {
-				data := res.data.(map[string]any)
-				events, _ := data["evidence"].([]investigation.Evidence)
-				data["evidence"] = append(events, extra...)
-				if len(gaps) > 0 {
-					prior, _ := data["gaps"].([]string)
-					data["gaps"] = append(prior, gaps...)
-				}
+			if err == nil && !reflect.DeepEqual(request, q.lookup) {
+				extra, gaps = nil, nil
 			}
+		}
+		if err == nil && q.project != nil {
+			q.project(extra, gaps)
 		}
 		if err != nil {
 			var f failure
