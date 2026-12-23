@@ -100,6 +100,7 @@ function submit() {
         </div>
         <h3>欄位對照</h3>
         <p>填寫索引中的實際欄位名稱。timestamp 必填，traceId 和 errorCode 至少填一項。</p>
+        <p>可對照實例（instance）與建置產物（artifact）查證事發版本，並用符號（symbol）與操作（operation）查找程式位置。</p>
         <div class="grid">
           <label v-for="key in fieldNames" :key="key">{{ key }}
             <input v-model.trim="draft.fields[key]" :required="key === 'timestamp'" />

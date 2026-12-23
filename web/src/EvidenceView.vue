@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { sourceStates, type Evidence, type Coverage } from './detail'
+import { sourceStates, type Evidence, type Coverage, type Hypothesis } from './detail'
 
-const props = defineProps<{ evidence: Evidence[]; coverage: Coverage[] }>()
+const props = defineProps<{ evidence: Evidence[]; coverage: Coverage[]; hypotheses?: Hypothesis[] }>()
+const deploymentStates = { complete: '已確認', ambiguous_version: '版本並存', snapshot_not_ready: '尚無正式快照' }
 const selectedId = shallowRef('')
 const service = shallowRef('')
 const byId = computed(() => new Map(props.evidence.map(item => [item.id, item])))
@@ -20,15 +21,29 @@ const links = computed(() => props.evidence.filter(item => item.kind === 'link' 
   .map(item => {
     const ids = item.kind === 'link' ? item.relatedIds ?? [] : [item.id, ...(item.relatedIds ?? [])]
     const nodes = ids.map(id => byId.value.get(id)).filter((node): node is Evidence => node?.kind === 'event')
-    return { item, nodes, inferred: /static|infer|推測|靜態/i.test(item.basis ?? '') }
+    return { item, nodes, inferred: /static|infer|推測|靜態/i.test([item.basis, item.summary].join(' ')) }
   }))
 const isolated = computed(() => {
   const connected = new Set(links.value.flatMap(link => link.nodes.map(node => node.id)))
   return events.value.filter(item => !connected.has(item.id))
 })
-const references = computed(() => props.evidence.filter(item =>
-  (item.kind === 'deployment' || item.kind === 'location') && selected.value &&
-  (item.relatedIds?.includes(selected.value.id) || selected.value.relatedIds?.includes(item.id))))
+const references = computed(() => {
+  const event = selected.value
+  if (!event) return []
+  return props.evidence.filter(item => (item.kind === 'deployment' || item.kind === 'location') &&
+    item.relatedIds?.includes(event.id))
+})
+const deployments = computed(() => references.value.filter(item => item.kind === 'deployment'))
+const locations = computed(() => references.value.filter(item => item.kind === 'location'))
+const hypotheses = computed(() => {
+  const event = selected.value
+  if (!event) return []
+  const ids = new Set([event.id, ...references.value.map(item => item.id)])
+  for (const { item, nodes } of links.value) {
+    if (item.kind === 'link' && nodes.includes(event)) ids.add(item.id)
+  }
+  return props.hypotheses?.filter(item => [...item.support, ...item.against].some(id => ids.has(id))) ?? []
+})
 
 function focusEvent(node: Evidence) {
   service.value = node.service ?? ''
@@ -69,7 +84,7 @@ function focusEvent(node: Evidence) {
     </ol>
     <div v-if="selected" aria-live="polite">
       <h3>事件證據 · {{ selected.id }}</h3>
-      <b>{{ selected.service }} · {{ selected.at }}</b>
+      <b>{{ selected.service || '未知服務' }} · 事件時間　{{ selected.at || '未提供' }}</b>
       <p>{{ selected.summary }}</p>
       <p v-if="selected.basis">辨識依據　{{ selected.basis }}</p>
       <div v-for="{ phase, source } in selectedSources" :key="phase + ':' + source.sourceId">
@@ -82,10 +97,49 @@ function focusEvent(node: Evidence) {
           <div>原始時間　{{ origin.originalTime }}</div>
         </li>
       </ul>
-      <div v-for="ref in references" :key="ref.id">
-        {{ ref.summary }}
-        <div v-if="ref.location">{{ ref.location.commit }} · {{ ref.location.file }} {{ ref.location.line }} {{ ref.location.symbol }}</div>
-      </div>
+      <h3>事發版本候選</h3>
+      <p v-if="!deployments.length">尚無可查證的部署紀錄。</p>
+      <article v-for="{ id, summary, basis, deployment, at } in deployments" :key="id">
+        <strong>{{ summary }}</strong> · {{ id }}
+        <div v-if="at">證據時間　{{ at }}</div>
+        <template v-if="deployment">
+          <div>部署狀態　{{ deploymentStates[deployment.status] }}</div>
+          <div>部署時段　{{ deployment.startedAt || '起始時間未知' }} 至 {{ deployment.endedAt || '結束時間未提供' }}</div>
+          <div>Commit　{{ deployment.commit || '未確認' }}</div>
+          <div v-if="deployment.release">發行版本　{{ deployment.release }}</div>
+          <div v-if="deployment.instance">實例　{{ deployment.instance }}</div>
+          <div v-if="deployment.artifact">建置產物　{{ deployment.artifact }}</div>
+        </template>
+        <div v-if="basis">版本依據　{{ basis }}</div>
+      </article>
+      <h3>程式位置</h3>
+      <p v-if="!locations.length">尚無可查證的程式位置。</p>
+      <p v-else>靜態分析只指出可能路徑，實際是否執行仍待查證。</p>
+      <article v-for="{ id, summary, basis, location, at } in locations" :key="id">
+        <strong>{{ summary }}</strong> · {{ id }}
+        <div v-if="at">證據時間　{{ at }}</div>
+        <template v-if="location">
+          <div>{{ location.service }} · Commit　{{ location.commit }}</div>
+          <code>{{ location.file }}<template v-if="location.line != null">:{{ location.line }}</template> {{ location.symbol }}</code>
+          <details>
+            <summary>快照參照與摘要</summary>
+            <div>{{ location.snapshotRef }}</div>
+            <code>{{ location.digest }}</code>
+          </details>
+        </template>
+        <div v-if="basis">定位依據　{{ basis }}</div>
+      </article>
+      <h3>相關假設與反證</h3>
+      <p v-if="deployments.some(item => item.deployment?.status === 'ambiguous_version')">同時有其他版本提供服務。請比對事件的實例或建置產物，才能確認是哪一版。</p>
+      <p v-else-if="locations.some(item => item.basis?.includes('raises'))">若執行軌跡顯示沒有進入拋錯分支，就能排除該位置。請核對同一請求的堆疊。</p>
+      <p v-else-if="!hypotheses.length">尚無引用此事件或相關證據的假設。</p>
+      <article v-for="(item, index) in hypotheses" :key="index">
+        <strong>{{ item.cause }}</strong>
+        <div>假設依據　{{ item.basis }}</div>
+        <div v-if="item.counterpoint">反證說明　{{ item.counterpoint }}</div>
+        <div v-for="id in item.against" :key="id">反證　{{ id }} · {{ byId.get(id)?.summary || '無可讀摘要' }}</div>
+        <div v-if="!item.against.length && !item.counterpoint">尚未提供反證。</div>
+      </article>
     </div>
   </section>
 </template>
@@ -104,4 +158,6 @@ button[aria-pressed=true] { color: var(--accent); border-color: currentColor; bo
 .timeline { padding-left: 22px; max-height: 20rem; overflow: auto; }
 .timeline li { color: var(--muted); padding: 4px; }
 .timeline button { width: 100%; }
+article { padding-block: 12px; border-top: 1px solid var(--line); line-height: 1.65; }
+summary { cursor: pointer; color: var(--accent); }
 </style>

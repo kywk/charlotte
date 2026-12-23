@@ -24,7 +24,10 @@ function resetRetry() {
 const reply = reactive({ body: '', confirmed: false, channel: 'phone', contactedAt: '' })
 const format = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
 const prefixPattern = String.raw`(?:\S{6}|\S{8})`
-const eventNames: Record<string, string> = { ...actions, reply: '實際回覆', received: '受理', supplement: '補件' }
+const eventNames: Record<string, string> = {
+  ...actions, reply: '實際回覆', received: '受理', supplement: '補件',
+  select_candidate: '確認候選', retry_sources: '重試缺漏來源',
+}
 
 function resetAction() {
   Object.assign(operation, { action: '', reason: '', teamId: '', ownerId: '', priority: 'P3' })
@@ -261,8 +264,12 @@ function logReply() {
           </section>
         </div>
         <div :class="{ hidden: tab !== 'work' }">
+          <section v-if="engineer && data.run?.gaps?.length">
+            <h2>調查缺口</h2>
+            <ul><li v-for="gap in data.run.gaps" :key="gap">{{ gap }}</li></ul>
+          </section>
           <EvidenceView v-if="engineer && data.run?.evidence?.length" :key="data.run.run.id"
-            :evidence="data.run.evidence" :coverage="data.run.coverage" />
+            :evidence="data.run.evidence" :coverage="data.run.coverage" :hypotheses="data.run.analysis?.hypotheses" />
           <section v-if="available.length || operation.action">
             <h2>案件操作</h2>
             <form @submit.prevent="act">

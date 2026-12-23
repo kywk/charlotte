@@ -74,11 +74,24 @@ export interface Evidence {
   origins?: { sourceId: string; index: string; documentId: string; originalTime: string }[]
   relatedIds?: string[]
   basis?: string
+  deployment?: {
+    status: 'complete' | 'ambiguous_version' | 'snapshot_not_ready'; commit: string; instance?: string; artifact?: string
+    release?: string; startedAt: string; endedAt?: string
+  }
   location?: { service: string; commit: string; snapshotRef: string; digest: string; file?: string; line?: number; symbol?: string }
+}
+export interface Hypothesis {
+  cause: string
+  basis: string
+  support: string[]
+  against: string[]
+  counterpoint?: string
 }
 export interface Investigation {
   coverage: Coverage[]
   evidence?: Evidence[]
+  gaps?: string[]
+  analysis?: { hypotheses: Hypothesis[] }
   selectedId?: string
   run: { id: string; caseId: string; revision: number; progress: Progress }
   candidates: { id: string; at: string; offsetSeconds: number; basis?: string[] }[]

@@ -5,6 +5,7 @@ import { useSession } from './session'
 export const fieldNames = [
   'timestamp', 'traceId', 'errorCode', 'service', 'eventId', 'reference', 'spanId',
   'parentSpanId', 'requestId', 'messageId', 'transactionId', 'correlationId',
+  'instance', 'artifact', 'symbol', 'operation',
 ] as const
 
 export interface SourceInput {
