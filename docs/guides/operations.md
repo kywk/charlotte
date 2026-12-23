@@ -1,6 +1,6 @@
 # 部署、資料保存與營運
 
-第 4 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+第 5 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
 
 ## 啟動方式
 
@@ -37,7 +37,7 @@ npm ci --prefix web
 
 **身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 5 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`。升版時先停止舊程序，遷移至 [V5](../../db/migration/V5__investigations.sql) 並執行 validate，再啟動新版 API 與 Worker。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。異常修復只寫入 notification_outbox，未接外送服務。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 6 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V6](../../db/migration/V6__analyses.sql) 並執行 validate，再啟動新版 API 與 Worker。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。異常修復只寫入 notification_outbox，未接外送服務。
 
 **工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
 
@@ -57,7 +57,7 @@ npm ci --prefix web
 
 ## 啟用事發版本查證
 
-預設關閉。只需在 API 或 all 程序設定。未啟用時仍可查詢日誌。請先閱讀[索引契約](../architecture/index-contract.md)，確認各服務已產製事發索引、完成正式發布及登記部署區間。
+預設關閉。API 與 Worker 須使用相同設定。Worker 送出分析前與採用結果時也會查證，漏設時送件內容不含程式位置。未啟用時仍可查詢日誌。請先閱讀[索引契約](../architecture/index-contract.md)，確認各服務已產製事發索引、完成正式發布及登記部署區間。
 
 1. 使用安裝了相容 Dogstack Python client 與 psycopg 的 Python 3.12 以上環境。將其 bin 放在服務 PATH 前端。設定 `CHARLOTTE_KNOWLEDGE_ADAPTER` 為 [knowledge.py](../../adapters/knowledge.py) 的絕對路徑，與 [ci_bundle.py](../../adapters/ci_bundle.py) 一同部署，服務帳號須可執行前者。
 2. 設定 `CHARLOTTE_KNOWLEDGE_CONFIG` 指向服務帳號可讀的私有 JSON 陣列檔，建議權限 0600。每個物件填入 `tenant`、`team`、`system`、`environment` 及服務名稱陣列 `services`。案件和事件須命中唯一一筆。環境取自日誌來源。實例與產物可用 `instance`、`artifact` 區分並存部署，堆疊符號與操作識別可映射到 `symbol`、`operation`。
@@ -65,6 +65,21 @@ npm ci --prefix web
 4. 選配 `embedding` 物件提供 `model`、`dimensions` 與 `base_url`，須與索引一致，僅接獲准處理錯誤碼或符號的內部相容端點。目前子程序不繼承外部 API 金鑰。未配置時使用字面搜尋。
 
 讀取工程證據時，API 會釋放案件交易後呼叫轉接器，結束時再核對案件權限與調查範圍。每個程序至多四次並行，含等待最長八秒，每次最多查前 32 筆事件。失敗時以缺口顯示。撤銷資料集授權或移除私有綁定後，重新讀取原修訂即可檢查位置是否消失。部署資料、快照和私有設定禁止提交。
+
+## 啟用分析管道
+
+預設停用。停用時案件、日誌調查與時間線照常可用。
+
+1. 部署端為 API 和 Worker 注入相同的 `CHARLOTTE_ANALYSIS_SITES` JSON 陣列。每筆核准一個租戶的一個目的地。以下為本機合成端點。
+
+   ```sh
+   export CHARLOTTE_ANALYSIS_SITES='[{"tenantId":"demo","mode":"llm","endpoint":"http://127.0.0.1:18080/v1","model":"synthetic"}]'
+   ```
+
+2. `mode` 為 `llm` 時填 `model`，`corgi` 時填 `project` 與 `alias`，`a2a` 不加其他欄位。需要認證時同筆加入 `credentialRef` 與 `credential`，後者只留在部署環境。正式端點使用 HTTPS，HTTP 限本機回送，不跟隨轉址。
+3. 管理員在「分析管道」輸入相同內容並儲存。除逾時外須與核准值完全一致，否則回 422。逾時為 1–600000 毫秒。
+4. 移除核准或停用管道後，未送出的輪次會取消，已送出的結果不再採用。變更環境設定後同步重啟 API 與 Worker。已完成的結果仍依讀者權限顯示。
+5. `analyses` 的 `unknown` 代表無法確認對方是否受理。系統不會重送，處理人員可補充線索另起修訂。
 
 ## 開放唯讀 MCP
 

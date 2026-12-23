@@ -39,7 +39,7 @@ erDiagram
 
 [V5](../../db/migration/V5__investigations.sql) 的 `log_sources` 以租戶及來源識別分隔設定，僅存憑證參照。`investigations` 保留發起成員版本、團隊與系統範圍、來源版本、查詢額度及報告。人工選取時沿用看過的入口結果，新線索只繼承已用額度。`investigation_queries` 依調查、工作、租約世代與序號記錄每個來源的條件摘要和結果狀態。歷史修訂讀取時重新核對範圍。
 
-第 4 批沿用 V5。`deployment` 和 `location` 在工程師讀取完成的修訂時按當下權限產生，透過 `relatedIds` 指向該版事件。保留原始日誌參照，不把授權可能變動的程式證據寫入報告。
+第 4 批起，`deployment` 和 `location` 在工程師讀取完成的修訂時按當下權限產生，透過 `relatedIds` 指向該版事件。保留原始日誌參照，不把授權可能變動的程式證據寫入報告。
 
 [V6](../../db/migration/V6__analyses.sql) 的 `analyses` 每輪一列，綁定調查修訂、發起成員版本、當時管道設定及訊息識別。`packet` 是遮罩後的送件內容，`manifest` 保存代號對應的證據識別、種類與內容摘要，不含程式位置原文。送出前先把狀態寫成 `unknown`，之後只查件，不再送出同一訊息。結果保存代號，讀取時依當下授權重新核對摘要後才換回證據。`investigation_queries` 新增案件識別，並以唯一索引阻擋同案重複補查。選用的管道存於 `case_policies.settings.provider`，未設定即停用分析。
 

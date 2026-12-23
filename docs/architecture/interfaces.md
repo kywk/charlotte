@@ -19,7 +19,7 @@
 | `POST /cases/{id}/investigations/{runId}/retry` | 工程人員傳入 reason 及選填的 sourceIds，省略時補查全部缺漏來源。回 202，沿用原調查修訂與查詢額度。 |
 | `/log-sources`、`/log-sources/{id}`、`POST /log-sources/{id}/test` | 管理員以 `sources:manage` 新增、查閱、PATCH 及停用[授權來源](../guides/operations.md)。連線測試只帶操作鍵和必要的授權表頭，回傳 ok、message 與 elapsedMs。 |
 | `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時產生待送通知。 |
-| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar、transitions 及查詢限制 windowsMinutes、maxCalls、maxRounds、totalSeconds。轉移規則可收緊特定來源與目標狀態的角色及理由要求。 |
+| `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar、transitions 及查詢限制 windowsMinutes、maxCalls、maxRounds、totalSeconds。分析管道 provider 僅具 `members:manage` 者可讀寫，null 表示停用，未獲部署核准時回 422。轉移規則可收緊特定來源與目標狀態的角色及理由要求。 |
 
 案件需 `cases:read`，寫入另需 `cases:write`。團隊範圍來自登入身分。受理會選擇可處理該系統的第一個所屬團隊（按識別碼排序），未指定系統時選第一個所屬團隊。ownerId 使用主體識別碼。個別案件的操作與補件使用目前 ETag 作為 If-Match。重送同一次寫入時保留原始內容、路徑、版本及操作鍵，變更內容或版本後請換新鍵。
 
