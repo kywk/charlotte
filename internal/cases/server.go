@@ -13,6 +13,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"charlotte/internal/identity"
+	"charlotte/internal/investigation"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -54,6 +56,7 @@ type request struct {
 	ctx       context.Context
 	tx        pgx.Tx
 	actor     identity.Actor
+	lookup    *investigation.Lookup
 	r         *http.Request
 	body, key []byte
 	now       time.Time
@@ -160,7 +163,7 @@ func (s *server) handle(pattern string, run handler) {
 			}
 		}
 		var res result
-		err := pgx.BeginFunc(q.ctx, s.db, func(tx pgx.Tx) error {
+		process := func(tx pgx.Tx) error {
 			q.tx = tx
 			// Lock membership until commit. Concurrent administrative revocation
 			// must either precede this check or follow the whole operation.
@@ -180,7 +183,24 @@ func (s *server) handle(pattern string, run handler) {
 				res, err = run(q)
 			}
 			return err
-		})
+		}
+		err := pgx.BeginFunc(q.ctx, s.db, process)
+		if err == nil && !write && q.lookup != nil {
+			// Do not retain the case lock or a DB connection during the external read.
+			request := q.lookup
+			extra, gaps := request.Resolve(q.ctx)
+			q.lookup = nil
+			err = pgx.BeginFunc(q.ctx, s.db, process)
+			if err == nil && reflect.DeepEqual(request, q.lookup) {
+				data := res.data.(map[string]any)
+				events, _ := data["evidence"].([]investigation.Evidence)
+				data["evidence"] = append(events, extra...)
+				if len(gaps) > 0 {
+					prior, _ := data["gaps"].([]string)
+					data["gaps"] = append(prior, gaps...)
+				}
+			}
+		}
 		if err != nil {
 			var f failure
 			switch {

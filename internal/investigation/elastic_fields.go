@@ -10,7 +10,7 @@ import (
 
 type elasticJSON map[string]any
 
-var elasticNames = []string{"timestamp", "traceId", "errorCode", "service", "eventId", "reference", "spanId", "parentSpanId", "requestId", "messageId", "transactionId", "correlationId"}
+var elasticNames = []string{"timestamp", "traceId", "errorCode", "service", "eventId", "reference", "spanId", "parentSpanId", "requestId", "messageId", "transactionId", "correlationId", "instance", "artifact", "symbol", "operation"}
 
 type elasticCondition struct {
 	name   string

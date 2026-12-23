@@ -173,10 +173,11 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		return result{}, err
 	}
 	var ref runRef
+	var actor string
 	var scope investigation.Scope
 	var report investigation.Report
-	err = q.tx.QueryRow(q.ctx, `SELECT id,case_id,revision,progress,coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb)
- FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`, q.actor.TenantID, id, runID).Scan(&ref.ID, &ref.CaseID, &ref.Revision, &ref.Progress, &scope, &report)
+	err = q.tx.QueryRow(q.ctx, `SELECT id,case_id,revision,progress,coalesce(scope,'{}'::jsonb),coalesce(report,'{}'::jsonb),coalesce(actor_id,'')
+ FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3`, q.actor.TenantID, id, runID).Scan(&ref.ID, &ref.CaseID, &ref.Revision, &ref.Progress, &scope, &report, &actor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return result{}, fail(404, "not_found")
 	}
@@ -201,6 +202,9 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
 	if engineering {
+		if ref.Progress == "completed" && report.SelectedID != "" {
+			q.lookup = report.Lookup(current, q.actor.TenantID, id, runID, actor, q.actor.UserID)
+		}
 		data["evidence"] = report.Evidence
 		if report.Evidence == nil {
 			delete(data, "evidence")

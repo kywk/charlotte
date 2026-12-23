@@ -34,10 +34,11 @@ func (l Limits) Valid() bool {
 // Scope contains no endpoint or credentials. Configuration changes invalidate
 // prior selections and partial retries, even if the same ID is reused.
 type Scope struct {
-	TeamID   string
-	SystemID string
-	Versions map[string]int64
-	Limits   Limits
+	TeamID       string
+	SystemID     string
+	Versions     map[string]int64
+	Environments map[string]string `json:"-"`
+	Limits       Limits
 }
 
 type Reader interface {
@@ -68,9 +69,10 @@ func Sources(ctx context.Context, db Reader, tenant, team, system string) ([]Sou
 }
 
 func NewScope(team, system string, sources []Source, limits Limits) Scope {
-	scope := Scope{team, system, map[string]int64{}, limits}
+	scope := Scope{TeamID: team, SystemID: system, Versions: map[string]int64{}, Environments: map[string]string{}, Limits: limits}
 	for _, s := range sources {
 		scope.Versions[s.ID] = s.Version
+		scope.Environments[s.ID] = s.Environment
 	}
 	return scope
 }

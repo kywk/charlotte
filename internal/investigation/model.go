@@ -93,15 +93,17 @@ type Candidate struct {
 }
 
 type Evidence struct {
-	ID         string    `json:"id"`
-	Kind       string    `json:"kind"`
-	Summary    string    `json:"summary"`
-	At         time.Time `json:"at"`
-	Service    string    `json:"service,omitempty"`
-	SourceIDs  []string  `json:"sourceIds,omitempty"`
-	Origins    []Origin  `json:"origins,omitempty"`
-	RelatedIDs []string  `json:"relatedIds,omitempty"`
-	Basis      string    `json:"basis,omitempty"`
+	ID         string      `json:"id"`
+	Kind       string      `json:"kind"`
+	Summary    string      `json:"summary"`
+	At         time.Time   `json:"at"`
+	Service    string      `json:"service,omitempty"`
+	SourceIDs  []string    `json:"sourceIds,omitempty"`
+	Origins    []Origin    `json:"origins,omitempty"`
+	RelatedIDs []string    `json:"relatedIds,omitempty"`
+	Basis      string      `json:"basis,omitempty"`
+	Deployment *Deployment `json:"deployment,omitempty"`
+	Location   *Location   `json:"location,omitempty"`
 }
 
 type Coverage struct {
