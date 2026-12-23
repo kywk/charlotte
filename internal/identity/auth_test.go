@@ -15,6 +15,22 @@ func TestBearerCannotExpandOrBypassScopes(t *testing.T) {
 	}
 }
 
+func TestMCPPurposeNeedsTokenAndCaseRole(t *testing.T) {
+	scopes := []string{"mcp:read", "cases:read"}
+	if got := permissions([]string{"engineer", "support"}, scopes, true); !slices.Equal(got, []string{"mcp:read", "cases:read"}) {
+		t.Fatalf("expected the purpose once, got %v", got)
+	}
+	for _, got := range [][]string{
+		permissions([]string{"admin"}, scopes, true),
+		permissions([]string{"engineer"}, []string{"analysis:delegate", "cases:read"}, true),
+		permissions([]string{"engineer"}, nil, false),
+	} {
+		if slices.Contains(got, "mcp:read") {
+			t.Errorf("unexpected MCP purpose in %v", got)
+		}
+	}
+}
+
 func TestRejectAmbiguousMemberPatch(t *testing.T) {
 	for _, body := range []string{
 		`{"active":true,"active":false}`,

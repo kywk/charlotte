@@ -41,6 +41,8 @@ erDiagram
 
 第 4 批沿用 V5。`deployment` 和 `location` 在工程師讀取完成的修訂時按當下權限產生，透過 `relatedIds` 指向該版事件。保留原始日誌參照，不把授權可能變動的程式證據寫入報告。
 
+[V6](../../db/migration/V6__analyses.sql) 的 `analyses` 每輪一列，綁定調查修訂、發起成員版本、當時管道設定及訊息識別。`packet` 是遮罩後的送件內容，`manifest` 保存代號對應的證據識別、種類與內容摘要，不含程式位置原文。送出前先把狀態寫成 `unknown`，之後只查件，不再送出同一訊息。結果保存代號，讀取時依當下授權重新核對摘要後才換回證據。`investigation_queries` 新增案件識別，並以唯一索引阻擋同案重複補查。選用的管道存於 `case_policies.settings.provider`，未設定即停用分析。
+
 ## 工作流程
 
 ```mermaid

@@ -111,4 +111,20 @@ sequenceDiagram
 | 出站直連 LLM | OpenAI 相容 Chat Completions | 由後端傳送遮罩後的證據包，回覆依 AgentResponse 驗證。 |
 | 出站 A2A | 外部 Agent 或 Corgi 探索後派工 | 後端保存 messageId、目的地，取得任務後保存 task.id 並追蹤終態，從成果讀取結構化回覆。無法判定是否受理時保留待確認。 |
 
+### 唯讀 MCP
+
+`POST /mcp` 採 [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28) 的 Streamable HTTP，每次請求獨立並回傳單一 JSON，不建立工作階段或 SSE。每個請求帶 `MCP-Protocol-Version`、`Mcp-Method` 及必要的 `_meta`，呼叫工具另帶 `Mcp-Name`，表頭須與本文相符。仍使用 `initialize` 的 2025-11-25 與 2025-06-18 用戶端也可連線。
+
+| 工具 | 參數 | 另需範圍 | 內容 |
+|---|---|---|---|
+| `case_summary` | caseId | `cases:read` | 案件現況、處理歷程、關聯異常及下一步。不含聯絡資訊。 |
+| `case_candidates` | caseId、runId | `cases:read` | 候選、已選定的操作與完整度。 |
+| `case_timeline` | caseId、runId | `cases:read`、`evidence:read` | 依時間排列的證據、來源狀態及缺口。不含 AI 研判，停用 AI 時仍可讀取。 |
+| `source_evidence` | caseId、runId、evidenceId | `cases:read`、`evidence:read` | 時間線中的一筆事件、關聯、部署或程式位置。 |
+| `search_cases_knowledge` | query，至多 200 字 | `cases:read` | 核准分享的歷史案例。目前回傳空清單及說明，不以本案或 AI 推論代替。 |
+
+- **授權**　只接受 Bearer，忽略 Cookie。權杖須具代表用途的 `mcp:read`，成員須有案件角色。各工具在程序內執行對應的 REST GET，每次重驗到期、成員、團隊與來源範圍。`tools/list` 只列目前可用的工具。
+- **拒絕**　憑證無效回 401，缺少範圍回 403，兩者都在讀取案件前判定。跨租戶、範圍外及不存在的識別碼一律回相同的 `not_found` 工具錯誤。參數不符或有多餘欄位時回 `invalid_arguments`。
+- **稽核**　每次已驗證身分的工具呼叫寫入 audit_events，action 為 `mcp:` 加工具名，另記結果及成功讀取的資源識別。不記參數原文與回應內容。無法寫入稽核時回 503，不提供資料。
+
 MCP 無寫入、任意日誌查詢及憑證讀取工具。直接或經 Corgi 委派均不隱含 MCP 權限。AI 送件、補查與驗證見[分析契約](analysis.md)。

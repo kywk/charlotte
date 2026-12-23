@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -22,12 +23,19 @@ func setupCases(t *testing.T) (base string, password string) {
 
 func setupCaseAPI(t *testing.T, mode string) (base string, password string) {
 	t.Helper()
+	password = seedCases(t, database(t))
+	base, _ = start(t, mode, 200, "CHARLOTTE_ORIGIN=http://127.0.0.1")
+	return base, password
+}
+
+func seedCases(t *testing.T, db *pgxpool.Pool) string {
+	t.Helper()
 	tenant := t.Name()
-	password = rand.Text()
+	password := rand.Text()
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	must(t, err)
 	ctx := t.Context()
-	tx, err := database(t).Begin(ctx)
+	tx, err := db.Begin(ctx)
 	must(t, err)
 	defer tx.Rollback(ctx)
 	insert := func(query string, args ...any) {
@@ -56,8 +64,7 @@ func setupCaseAPI(t *testing.T, mode string) (base string, password string) {
 		}
 	}
 	must(t, tx.Commit(ctx))
-	base, _ = start(t, mode, 200, "CHARLOTTE_ORIGIN=http://127.0.0.1")
-	return base, password
+	return password
 }
 
 func caseBrowser(t *testing.T, base, password, name string) client {

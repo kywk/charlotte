@@ -17,6 +17,7 @@
 │   ├── investigation/  # 多座日誌查詢、候選分組、事件圖、來源授權與版本查證
 │   ├── sla/  # 工作日曆、雙期限與暫停
 │   ├── identity/  # 本機、OIDC、LDAP 登入、授權與成員
+│   ├── mcp/  # 唯讀 MCP 工具與稽核
 │   ├── jobs/  # 領取、租約及恢復
 │   └── platform/  # 設定、健康與指標
 ├── db/migration/  # Flyway 版本化遷移
