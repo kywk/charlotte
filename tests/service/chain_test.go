@@ -374,7 +374,12 @@ func TestChainC2Reference(t *testing.T) {
 	b.event["traceId"] = "bbbbcdff112233445566778899aabbcc"
 	base, password := setupLogAPI(t, "all", a, b)
 	admin := caseBrowser(t, base, password, "admin")
-	limit := admin.caseRequest("/settings", "budget", `"0"`, map[string]int{"maxCalls": 4})
+	for key, windows := range map[string][]int{"descending": {10, 5}, "duplicate": {5, 5}} {
+		req := admin.caseRequest("/settings", key, `"0"`, map[string]any{"windowsMinutes": windows})
+		req.Method = http.MethodPatch
+		admin.caseJSON(req, nil, 400)
+	}
+	limit := admin.caseRequest("/settings", "budget", `"0"`, map[string]any{"maxCalls": 4, "windowsMinutes": []int{5, 10}})
 	limit.Method = http.MethodPatch
 	admin.caseJSON(limit, nil, 200)
 	alice := caseBrowser(t, base, password, "alice")

@@ -3287,7 +3287,8 @@ components:
       properties:
         windowsMinutes:
           type: array
-          description: 依序擴大的前後分鐘數，須嚴格遞增
+          description: 依序擴大的前後分鐘數，須嚴格遞增。服務端逐項比較，倒序或重複均回 400。
+          uniqueItems: true
           minItems: 1
           maxItems: 8
           items:
