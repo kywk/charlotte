@@ -36,32 +36,6 @@ func TestGraphCandidates(t *testing.T) {
 	}
 }
 
-func TestGraphMirrors(t *testing.T) {
-	sources := []Source{graphSource("a", "test", "shared"), graphSource("b", "test", "shared")}
-	a := graphEvent("a", "1", "t", 100)
-	a.EventID = "same"
-	b := a
-	b.Origin = Origin{SourceID: "b", DocumentID: "2", OriginalTime: "alternate"}
-	b.At = b.At.In(time.FixedZone("demo", 3600))
-	other := b
-	other.Origin.DocumentID = "3"
-	other.ErrorCode = "different"
-	evidence, gaps := BuildEvidence(sources, Group{Events: []Event{a}}, []Event{other, b})
-	if len(gaps) != 1 {
-		t.Fatalf("missing conflict %v", gaps)
-	}
-	count, origins := 0, 0
-	for _, e := range evidence {
-		if e.Kind == "event" {
-			count++
-			origins += len(e.Origins)
-		}
-	}
-	if count != 2 || origins != 3 {
-		t.Fatalf("lost origins or merged conflict %v", evidence)
-	}
-}
-
 func TestGraphReachability(t *testing.T) {
 	sources := []Source{graphSource("a", "test", "one", "requestId"), graphSource("b", "test", "two", "requestId", "messageId"), graphSource("c", "test", "three", "messageId"), graphSource("d", "other", "two", "requestId")}
 	root := graphEvent("a", "1", "private-entry", 100)

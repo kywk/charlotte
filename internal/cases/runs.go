@@ -25,7 +25,21 @@ func (q *request) enqueue() (int64, error) {
 }
 
 func (q *request) newRun(f *file) error {
-	return q.startRun(f, "", nil)
+	if f.RunID == "" {
+		return q.startRun(f, "", nil)
+	}
+	if f.Progress == "searching" {
+		return fail(409, "search_in_progress")
+	}
+	// New clues discard old observations, but not the case's query spending.
+	var spent investigation.Report
+	err := q.tx.QueryRow(q.ctx, `SELECT coalesce((report->>'Calls')::int,0),
+ coalesce((report->>'ElapsedMs')::bigint,0) FROM investigations
+ WHERE tenant_id=$1 AND case_id=$2 AND id=$3`, q.actor.TenantID, f.ID, f.RunID).Scan(&spent.Calls, &spent.ElapsedMs)
+	if err != nil {
+		return err
+	}
+	return q.startRun(f, "", &spent)
 }
 
 func (q *request) startRun(f *file, selected string, prior *investigation.Report) error {
@@ -37,6 +51,9 @@ func (q *request) startRun(f *file, selected string, prior *investigation.Report
 	var job *int64
 	f.Progress = "waiting_clues"
 	if c.TraceID != "" || c.OccurredAt != "" && (c.TracePrefix != "" || c.ErrorCode != "") {
+		if prior != nil && prior.Exhausted(scope.Limits) {
+			return fail(429, "query_limit")
+		}
 		f.Progress = "searching"
 		id, err := q.enqueue()
 		if err != nil {
@@ -67,7 +84,7 @@ func (q *request) currentReport(f file) (investigation.Report, error) {
 	if !scope.Same(current) {
 		return report, fail(409, "source_scope_changed")
 	}
-	if report.Calls >= current.Limits.MaxCalls || report.ElapsedMs >= int64(current.Limits.TotalSeconds*1000) {
+	if report.Exhausted(current.Limits) {
 		return report, fail(429, "query_limit")
 	}
 	return report, nil
@@ -169,6 +186,9 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	data := map[string]any{"run": ref, "candidates": []any{}, "coverage": []any{}}
 	describeRun(data, ref.Progress)
 	if len(report.Coverage) == 0 {
+		if ref.Progress == "completed" {
+			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"
+		}
 		return result{status: 200, data: data}, nil
 	}
 	current, err := q.runScope(f)
@@ -177,7 +197,6 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	if !scope.Same(current) {
 		data["nextStep"] = "來源範圍已變更，請重新調查。"
-		delete(data, "assessment")
 		return result{status: 200, data: data}, nil
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
@@ -203,6 +222,9 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		if len(report.Gaps) > 0 {
 			data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
 			data["assessment"] = map[string]any{"preliminary": true, "summary": "目前資料不足以判定異常原因。", "nextSteps": []string{"補充線索或請工程人員查證缺漏來源。"}}
+		} else if ref.Progress == "completed" && report.SelectedID != "" {
+			data["assessment"] = map[string]any{"preliminary": true, "summary": "已確認符合線索的操作，仍需核對實際影響。",
+				"nextSteps": []string{"向報案人確認操作結果與影響範圍。"}, "suggestedReply": "我們已受理您的回報，正在確認操作結果。"}
 		} else if report.Coverage[0].Coverage == "unknown" {
 			data["nextStep"] = "沒有可查詢的入口，請確認系統與來源設定。"
 		}

@@ -1426,7 +1426,7 @@ paths:
                   format: uri
                 authMode:
                   type: string
-                  minLength: 1
+                  enum: [none, basic, bearer, apiKey]
                 credentialRef:
                   type: string
                   pattern: ^[A-Za-z0-9._-]{1,128}$
@@ -1465,12 +1465,15 @@ paths:
                 timeoutMs:
                   type: integer
                   minimum: 1
+                  maximum: 20000
                 maxHits:
                   type: integer
                   minimum: 1
+                  maximum: 1000
                 traceScope:
                   type: string
-                  pattern: ^[A-Za-z0-9._-]{1,128}$
+                  description: 空字串取消跨來源共用
+                  pattern: ^[A-Za-z0-9._-]{0,128}$
                 correlationFields:
                   type: array
                   items:
@@ -2332,6 +2335,12 @@ components:
           minimum: 0
         truncated:
           type: boolean
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
     Coverage:
       type: object
       additionalProperties: false
@@ -2446,6 +2455,26 @@ components:
           - location
           - deployment
           - link
+        origins:
+          type: array
+          description: 工程檢視保留事件所有副本的出處與原始時間
+          items:
+            type: object
+            additionalProperties: false
+            required: [sourceId, index, documentId, originalTime]
+            properties:
+              sourceId:
+                type: string
+                pattern: ^[A-Za-z0-9._-]{1,128}$
+              index:
+                type: string
+                minLength: 1
+              documentId:
+                type: string
+                minLength: 1
+              originalTime:
+                type: string
+                minLength: 1
         sourceIds:
           type: array
           items:
@@ -2965,7 +2994,7 @@ components:
           format: uri
         authMode:
           type: string
-          minLength: 1
+          enum: [none, basic, bearer, apiKey]
         credentialRef:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
@@ -3004,9 +3033,11 @@ components:
         timeoutMs:
           type: integer
           minimum: 1
+          maximum: 20000
         maxHits:
           type: integer
           minimum: 1
+          maximum: 1000
         traceScope:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
@@ -3040,7 +3071,7 @@ components:
           format: uri
         authMode:
           type: string
-          minLength: 1
+          enum: [none, basic, bearer, apiKey]
         credentialRef:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
@@ -3079,9 +3110,11 @@ components:
         timeoutMs:
           type: integer
           minimum: 1
+          maximum: 20000
         maxHits:
           type: integer
           minimum: 1
+          maximum: 1000
         traceScope:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
@@ -3254,18 +3287,25 @@ components:
       properties:
         windowsMinutes:
           type: array
+          description: 依序擴大的前後分鐘數，須嚴格遞增
+          minItems: 1
+          maxItems: 8
           items:
             type: integer
-            minimum: 0
+            minimum: 1
+            maximum: 1440
         maxCalls:
           type: integer
-          minimum: 0
+          minimum: 1
+          maximum: 128
         maxRounds:
           type: integer
-          minimum: 0
+          minimum: 1
+          maximum: 10
         totalSeconds:
           type: integer
-          minimum: 0
+          minimum: 1
+          maximum: 20
         provider:
           $ref: '#/components/schemas/Provider'
         knowledgeRef:

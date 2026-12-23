@@ -67,8 +67,8 @@ func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	if j.kind == "synthetic_investigation" {
 		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-			// A result belongs only to its original revision. No case transition.
-			tag, err := tx.Exec(ctx, `UPDATE investigations SET progress='completed'
+			// Retire pre-V5 jobs without claiming that a log search took place.
+			tag, err := tx.Exec(ctx, `UPDATE investigations SET progress='insufficient'
 				WHERE tenant_id=$1 AND job_id=$2 AND progress='searching'`, j.tenant, j.id)
 			if err != nil {
 				return err

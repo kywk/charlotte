@@ -131,7 +131,7 @@ func decodeSource(q *request, s *investigation.SourceInput, patch bool) error {
 			return fail(400, "invalid_source")
 		}
 	}
-	if input["traceScope"] != nil && s.TraceScope == "" || input["credentialRef"] != nil && s.CredentialRef == "" {
+	if !patch && input["traceScope"] != nil && s.TraceScope == "" || input["credentialRef"] != nil && s.CredentialRef == "" {
 		return fail(422, "invalid_source")
 	}
 	if patch && s.AuthMode == "none" && input["credentialRef"] == nil {

@@ -40,7 +40,7 @@ func (j job) investigate(ctx context.Context, db *pgxpool.Pool) error {
 		ok, err := j.current(ctx, db, run.scope)
 		return err == nil && ok
 	}
-	var report investigation.Report
+	report := investigation.Report{Calls: run.previous.Calls, ElapsedMs: run.previous.ElapsedMs}
 	var attempts []investigation.Attempt
 	progress := "failed"
 	if run.plan.Allowed(ctx) {
@@ -52,7 +52,7 @@ func (j job) investigate(ctx context.Context, db *pgxpool.Pool) error {
 			return err
 		}
 		if !current {
-			report, progress = investigation.Report{}, "failed"
+			report, progress = investigation.Report{Calls: report.Calls, ElapsedMs: report.ElapsedMs}, "failed"
 		}
 		for n, a := range attempts {
 			_, err := tx.Exec(ctx, `INSERT INTO investigation_queries

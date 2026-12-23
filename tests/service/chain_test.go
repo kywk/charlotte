@@ -22,6 +22,7 @@ type chainSite struct {
 	name, scope, match, id string
 	event                  map[string]string
 	timeout                atomic.Bool
+	truncated              atomic.Bool
 	calls                  atomic.Int32
 }
 
@@ -59,9 +60,13 @@ func (s *chainSite) serve(t *testing.T, w http.ResponseWriter, r *http.Request) 
 			hits = append(hits, map[string]any{"_index": s.name, "_id": "doc-" + s.name, "_source": s.event})
 		}
 	}
+	relation := "eq"
+	if s.truncated.Load() {
+		relation = "gte"
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"timed_out": false, "_shards": map[string]int{"total": 1, "successful": 1, "failed": 0},
-		"hits": map[string]any{"total": map[string]any{"value": len(hits), "relation": "eq"}, "hits": hits}})
+		"hits": map[string]any{"total": map[string]any{"value": len(hits), "relation": relation}, "hits": hits}})
 }
 
 type chainRef struct {
@@ -209,6 +214,7 @@ func (c chainCase) support(t *testing.T, phase string, count int) {
 
 func TestChainC21C23C24C25(t *testing.T) {
 	a, b, late := chainEntry("edge-a"), chainEntry("edge-b"), chainEntry("edge-c")
+	b.event["timestamp"] = "2026-01-02T10:15:00+08:00"
 	late.event["traceId"] = "ab12cdff112233445566778899aabbcc"
 	late.event["timestamp"] = "2026-01-02T02:15:20Z"
 	late.event["requestId"] = "req-b"
@@ -286,8 +292,35 @@ func TestChainC22EventConflict(t *testing.T) {
 	b.event["service"] = "gateway"
 	c := chainStart(t, a, b)
 	r, _ := c.wait(t, "candidate_search", "complete")
-	if r.eventID(t, a) == r.eventID(t, b) {
+	if r.eventID(t, a) == r.eventID(t, b) || len(r.Gaps) == 0 {
 		t.Fatalf("collapsed conflicting e1 events: %+v", r.Evidence)
+	}
+}
+
+func TestRetryAfterManualSelection(t *testing.T) {
+	a, b := chainEntry("east"), chainEntry("west")
+	b.truncated.Store(true)
+	c := chainStart(t, a, b)
+	first, v := c.wait(t, "candidate_search", "partial")
+	chainStatus(t, v, b, "truncated", 1)
+	if v.CanAutoSelect || first.SelectedID != "" || len(first.Candidates) != 1 {
+		t.Fatalf("truncated search: %+v", first)
+	}
+	id := first.Candidates[0].ID
+	runs := c.path + "/investigations"
+	var selected chainRef
+	c.alice.caseJSON(c.alice.caseRequest(runs, "manual", c.alice.readCase(c.path).tag(), map[string]string{
+		"previousRunId": c.runID, "candidateId": id, "reason": "已人工核對操作",
+	}), &selected, 202)
+	c.runID = selected.ID
+	c.wait(t, "candidate_search", "partial")
+	b.truncated.Store(false)
+	c.dev.caseJSON(c.dev.caseRequest(runs+"/"+c.runID+"/retry", "retry-truncated", c.dev.readCase(c.path).tag(), map[string]string{
+		"reason": "補查被截斷的結果",
+	}), nil, 202)
+	final, _ := c.wait(t, "candidate_search", "complete")
+	if final.SelectedID != id || a.calls.Load() != 1 || b.calls.Load() != 2 {
+		t.Fatalf("lost selection or repeated successful source: %+v", final)
 	}
 }
 
@@ -340,6 +373,10 @@ func TestChainC2Reference(t *testing.T) {
 	a.event["reference"], b.event["reference"] = "R1", "R2"
 	b.event["traceId"] = "bbbbcdff112233445566778899aabbcc"
 	base, password := setupLogAPI(t, "all", a, b)
+	admin := caseBrowser(t, base, password, "admin")
+	limit := admin.caseRequest("/settings", "budget", `"0"`, map[string]int{"maxCalls": 4})
+	limit.Method = http.MethodPatch
+	admin.caseJSON(limit, nil, 200)
 	alice := caseBrowser(t, base, password, "alice")
 	var d caseDetail
 	alice.caseJSON(alice.caseRequest("/cases", "error-code", "", map[string]any{
@@ -361,7 +398,9 @@ func TestChainC2Reference(t *testing.T) {
 		t.Fatalf("reference selection: %+v", result)
 	}
 	result.eventID(t, b)
-	admin := caseBrowser(t, base, password, "admin")
+	alice.caseJSON(alice.caseRequest(runs, "over-budget", alice.readCase(c.path).tag(), map[string]string{
+		"reason": "嘗試再查", "previousRunId": c.runID,
+	}), nil, 429)
 	disable := admin.caseRequest("/log-sources/"+b.id, "disable", `"1"`, map[string]bool{"enabled": false})
 	disable.Method = http.MethodPatch
 	admin.caseJSON(disable, nil, 200)

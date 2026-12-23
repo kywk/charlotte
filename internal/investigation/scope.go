@@ -90,6 +90,10 @@ type Report struct {
 	ElapsedMs           int64
 }
 
+func (r Report) Exhausted(l Limits) bool {
+	return r.Calls >= l.MaxCalls || r.ElapsedMs >= int64(l.TotalSeconds*1000)
+}
+
 func (r Report) Missing() []string {
 	var ids []string
 	for _, phase := range r.Coverage {

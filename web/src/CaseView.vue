@@ -307,7 +307,7 @@ function logReply() {
             <h2>補件與確認候選</h2>
             <p v-if="data.run">目前調查 · 第 {{ data.run.run.revision }} 版</p>
             <form @submit.prevent="investigate">
-              <fieldset :disabled="busy">
+              <fieldset :disabled="busy || running">
                 <label v-if="current === 'awaiting_candidate' && data.run?.candidates.length">候選操作
                   <select v-model="supplement.candidateId" @change="supplement.previousRunId = record?.runId || ''">
                     <option value="">僅補件</option>

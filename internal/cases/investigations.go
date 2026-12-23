@@ -28,9 +28,7 @@ func describeRun(data map[string]any, progress string) {
 	case "failed":
 		data["nextStep"] = "調查已失效，請確認案件權限及來源設定後重查。"
 	case "completed":
-		data["nextStep"] = "請確認實際影響，再決定如何回覆。"
-		data["assessment"] = map[string]any{"preliminary": true, "summary": "已確認符合線索的操作，仍需核對實際影響。",
-			"nextSteps": []string{"向報案人確認操作結果與影響範圍。"}, "suggestedReply": "我們已受理您的回報，正在確認操作結果。"}
+		data["nextStep"] = "請開啟調查核對可用證據，再決定如何回覆。"
 	}
 }
 

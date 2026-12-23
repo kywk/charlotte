@@ -55,7 +55,7 @@ function submit() {
       ...draft, indices, systemIds, fields,
       services: split(draft.services),
       correlationFields: split(draft.correlationFields),
-      traceScope: draft.traceScope || undefined,
+      traceScope: draft.traceScope || (source?.traceScope ? '' : undefined),
       credentialRef: needsRef.value ? draft.credentialRef : undefined,
     })
   }
@@ -89,8 +89,8 @@ function submit() {
           <label>系統代碼<input v-model.trim="draft.systemIds" required /></label>
           <label>服務<input v-model.trim="draft.services" /></label>
           <label>時區<input v-model.trim="draft.timeZone" required /></label>
-          <label>逾時（毫秒）<input v-model.number="draft.timeoutMs" type="number" min="1" required /></label>
-          <label>筆數上限<input v-model.number="draft.maxHits" type="number" min="1" required /></label>
+          <label>逾時（毫秒）<input v-model.number="draft.timeoutMs" type="number" min="1" max="20000" required /></label>
+          <label>筆數上限<input v-model.number="draft.maxHits" type="number" min="1" max="1000" required /></label>
           <label>Trace ID 共用範圍<input v-model.trim="draft.traceScope" :pattern="identifier" /></label>
           <label>關聯欄位<input v-model.trim="draft.correlationFields" placeholder="requestId, messageId" /></label>
         </div>

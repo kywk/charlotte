@@ -82,7 +82,7 @@ func (p SearchPlan) Run(ctx context.Context, previous Report) (Report, []Attempt
 		progress = "completed"
 		break
 	}
-	if s.Coverage[0].Coverage != "complete" {
+	if s.Coverage[0].Coverage == "partial" {
 		s.Gaps = append(s.Gaps, "入口日誌尚未查完，無法確認所有候選。")
 	}
 	s.ElapsedMs += time.Since(start).Milliseconds()
@@ -151,7 +151,7 @@ func (s *session) entries() []Group {
 		query := Query{From: center.Add(-delta), To: center.Add(delta), Clues: s.Clues}
 		var tasks []task
 		for _, source := range s.Sources {
-			if !source.Entry || s.SearchPlan.SelectedID != "" {
+			if !source.Entry || s.SearchPlan.SelectedID != "" && len(s.Retry) == 0 {
 				continue
 			}
 			if len(s.Retry) > 0 && !slices.Contains(s.Retry, source.ID) {
