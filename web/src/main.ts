@@ -1,0 +1,53 @@
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import { createRouter, createWebHistory } from 'vue-router'
+import 'element-plus/theme-chalk/base.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
+import 'element-plus/theme-chalk/el-button.css'
+import 'element-plus/theme-chalk/el-input.css'
+import './style.css'
+import App from './App.vue'
+import LoginView from './LoginView.vue'
+import WorkbenchView from './WorkbenchView.vue'
+import MembersView from './MembersView.vue'
+import { useSession } from './session'
+import { api } from './api'
+
+const app = createApp(App).use(createPinia())
+const session = useSession()
+
+async function start() {
+  if (location.pathname === '/auth/callback') {
+    const params = new URLSearchParams(location.search)
+    const code = params.get('code')
+    const state = params.get('state')
+    try {
+      if (!code || !state) throw new Error()
+      session.set(await api.callback(code, state))
+    } catch {
+      session.set(undefined, '企業登入未完成，請重新登入。')
+    } finally {
+      history.replaceState(null, '', '/')
+    }
+  } else {
+    await session.verify()
+  }
+
+  const router = createRouter({
+    history: createWebHistory(),
+    routes: [
+      { path: '/', component: WorkbenchView },
+      { path: '/login', component: LoginView },
+      { path: '/members', component: MembersView },
+      { path: '/:pathMatch(.*)*', redirect: '/' },
+    ],
+  })
+  router.beforeEach(to => {
+    if (!session.user && to.path !== '/login') return '/login'
+    if (session.user && to.path === '/login') return '/'
+  })
+  app.use(router)
+  await router.isReady()
+  app.mount('#app')
+}
+void start()
