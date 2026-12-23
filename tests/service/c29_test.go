@@ -151,6 +151,10 @@ func TestC29(t *testing.T) {
 	}
 	admin.request("GET", "/members/e1", 404, nil)
 	admin.request("GET", "/systems", 403, nil)
+	report := west.createCase()
+	east.request("GET", "/cases/"+report.Record.ID, 404, nil)
+	admin.request("GET", "/cases", 403, nil)
+	bearer.request("POST", "/cases", 403, map[string]string{"description": "限讀"}, "Idempotency-Key", "readonly")
 	page := admin.request("GET", "/members?limit=1", 200, nil)
 	if len(page.Items) != 1 || page.NextCursor == "" {
 		t.Fatal("missing member page")
@@ -193,11 +197,19 @@ func TestC29(t *testing.T) {
 		t.Fatalf("expected one creation and two changes, got %d and %d", created, updated)
 	}
 	if os.Getenv("CHARLOTTE_BROWSER") == "1" {
-		t.Run("Workbench", func(t *testing.T) { workbench(t, origin, base, data.password) })
+		t.Run("Workbench", func(t *testing.T) { workbench(t, origin, base, data.password, "access.spec.ts") })
 	}
 }
 
-func workbench(t *testing.T, origin, api, password string) {
+func TestBatch2Workbench(t *testing.T) {
+	if os.Getenv("CHARLOTTE_BROWSER") != "1" {
+		t.Skip("requires CHARLOTTE_BROWSER=1")
+	}
+	base, password := setupCases(t)
+	workbench(t, "http://"+address(t), base, password, "cases.spec.ts")
+}
+
+func workbench(t *testing.T, origin, api, password, spec string) {
 	_, port, err := net.SplitHostPort(strings.TrimPrefix(origin, "http://"))
 	must(t, err)
 	vite := exec.Command("node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", port, "--strictPort")
@@ -215,7 +227,7 @@ func workbench(t *testing.T, origin, api, password string) {
 		_, err = io.Copy(io.Discard, resp.Body)
 		return err == nil && resp.StatusCode == 200
 	})
-	check := exec.Command("npm", "run", "e2e")
+	check := exec.Command("npm", "run", "e2e", "--", spec)
 	check.Dir = vite.Dir
 	check.Env = append(os.Environ(), "BASE_URL="+origin, "DEMO_PASSWORD="+password)
 	check.Stdout, check.Stderr = os.Stdout, os.Stderr

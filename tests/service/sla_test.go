@@ -12,7 +12,7 @@ import (
 )
 
 func TestC17(t *testing.T) {
-	base, password := setupCases(t)
+	base, password := setupCaseAPI(t, "api")
 	admin := caseBrowser(t, base, password, "admin")
 	alice := caseBrowser(t, base, password, "alice")
 
@@ -33,23 +33,6 @@ func TestC17(t *testing.T) {
 	patch.Method = http.MethodPatch
 	admin.caseJSON(patch, nil, 200)
 
-	// Hold this tenant's job from insertion so even an immediate poll cannot win the race.
-	db := database(t)
-	ctx := t.Context()
-	_, err = db.Exec(ctx, `
-		CREATE FUNCTION delay_c17_job() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN
-			NEW.run_at := now() + interval '1 hour';
-			RETURN NEW;
-		END $$;
-		CREATE TRIGGER delay_c17_job BEFORE INSERT ON jobs
-		FOR EACH ROW WHEN (NEW.tenant_id = 'TestC17') EXECUTE FUNCTION delay_c17_job()`)
-	must(t, err)
-	defer func() {
-		_, err := db.Exec(ctx, "DROP TRIGGER delay_c17_job ON jobs; DROP FUNCTION delay_c17_job()")
-		must(t, err)
-	}()
-
 	var created caseDetail
 	alice.caseJSON(alice.caseRequest("/cases", "intake", "", map[string]any{
 		"description": "送出申請時失敗", "priority": "P2",
@@ -67,15 +50,7 @@ func TestC17(t *testing.T) {
 	if waiting.Record.Status != "waiting" || waiting.Record.Progress != "searching" {
 		t.Fatalf("before worker: %+v", waiting.Record)
 	}
-	result, err := db.Exec(ctx, `
-		UPDATE jobs j SET run_at=now() FROM investigations i
-		WHERE j.tenant_id=i.tenant_id AND j.id=i.job_id AND j.status='pending'
-		AND i.tenant_id=$1 AND i.case_id=$2`, t.Name(), created.Record.ID)
-	must(t, err)
-	if result.RowsAffected() != 1 {
-		t.Fatalf("released %d investigation jobs", result.RowsAffected())
-	}
-
+	start(t, "worker", 200)
 	eventually(t, func() bool {
 		var detail struct {
 			Record struct {

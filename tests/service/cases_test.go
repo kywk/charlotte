@@ -17,6 +17,11 @@ import (
 
 func setupCases(t *testing.T) (base string, password string) {
 	t.Helper()
+	return setupCaseAPI(t, "all")
+}
+
+func setupCaseAPI(t *testing.T, mode string) (base string, password string) {
+	t.Helper()
 	tenant := t.Name()
 	password = rand.Text()
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -51,7 +56,7 @@ func setupCases(t *testing.T) (base string, password string) {
 		}
 	}
 	must(t, tx.Commit(ctx))
-	base, _ = start(t, "all", 200)
+	base, _ = start(t, mode, 200, "CHARLOTTE_ORIGIN=http://127.0.0.1")
 	return base, password
 }
 
@@ -235,6 +240,38 @@ func TestCasePrivacy(t *testing.T) {
 	eve.request("POST", path+"/actions", 404, map[string]string{"action": "claim"}, "Idempotency-Key", "foreign-claim", "If-Match", d.tag())
 	if len(eve.request("GET", "/cases", 200, nil).Items) != 0 {
 		t.Fatal("case listed outside desk")
+	}
+}
+
+func TestBatchAssignment(t *testing.T) {
+	base, password := setupCases(t)
+	alice := caseBrowser(t, base, password, "alice")
+	first := alice.createCase()
+	var second caseDetail
+	alice.caseJSON(alice.caseRequest("/cases", "another", "", map[string]string{"description": "登入後沒有畫面", "systemId": "portal"}), &second, 201)
+	page := alice.request("GET", "/cases?limit=1", 200, nil)
+	if len(page.Items) != 1 || page.Items[0].ID != second.Record.ID || page.NextCursor == "" {
+		t.Fatal("expected latest case and cursor")
+	}
+	next := "/cases?limit=1&cursor=" + page.NextCursor
+	alice.request("GET", next+"&systemId=portal", 400, nil)
+	if previous := alice.request("GET", next, 200, nil); len(previous.Items) != 1 || previous.Items[0].ID != first.Record.ID {
+		t.Fatal("missing earlier case")
+	}
+	body := map[string]any{"assignments": []map[string]any{
+		{"caseId": first.Record.ID, "version": first.Record.Version, "teamId": "desk", "ownerId": t.Name() + "-bob"},
+		{"caseId": second.Record.ID, "version": 0, "teamId": "desk"},
+	}}
+	var results []struct{ Status int }
+	alice.caseJSON(alice.caseRequest("/cases/batch-assign", "assign", "", body), &results, 200)
+	if len(results) != 2 || results[0].Status != 200 || results[1].Status != 412 {
+		t.Fatalf("batch: %+v", results)
+	}
+	if got := alice.readCase("/cases/" + first.Record.ID); got.Record.OwnerID != t.Name()+"-bob" || got.Record.Status != "queued" {
+		t.Fatalf("wrong owner: %+v", got.Record)
+	}
+	if got := alice.readCase("/cases/" + second.Record.ID); got.Record != second.Record {
+		t.Fatal("stale assignment was applied")
 	}
 }
 
