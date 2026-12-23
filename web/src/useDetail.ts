@@ -3,7 +3,7 @@ import { HttpError, json } from './api'
 import { useSession } from './session'
 
 export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void,
-  messages: Partial<Record<number, string>> = {}) {
+  messages: Partial<Record<string, string>> = {}) {
   const session = useSession()
   const data = shallowRef<T>()
   const busy = shallowRef(false)
@@ -28,7 +28,10 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
     } catch (cause) {
       if (signal.aborted) return
       const status = cause instanceof HttpError ? cause.status : 0
-      if (status === 401 || status === 403 || status === 404) {
+      const known = cause instanceof HttpError && messages[cause.code]
+      if (known) {
+        error.value = known
+      } else if (status === 401 || status === 403 || status === 404) {
         clear()
         error.value = '資料不存在或已無權存取。'
         if (status !== 404) await session.verify()

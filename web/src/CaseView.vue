@@ -8,6 +8,8 @@ import { actions, fields, incidentList, progress, providerStates, repairs, resou
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
 import EvidenceView from './EvidenceView.vue'
 import CoverageView from './CoverageView.vue'
+import AttachmentPanel from './AttachmentPanel.vue'
+import { useAttachments } from './useAttachments'
 import { useDetail } from './useDetail'
 
 const route = useRoute()
@@ -22,6 +24,7 @@ function resetRetry() {
   Object.assign(retry, { sourceId: '', reason: '', runId: '' })
 }
 const reply = reactive({ body: '', confirmed: false, channel: 'phone', contactedAt: '' })
+const files = useAttachments('caseId')
 const format = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
 const prefixPattern = String.raw`(?:\S{6}|\S{8})`
 const eventNames: Record<string, string> = {
@@ -64,6 +67,7 @@ const { data, busy, error, notice, reload, save } = useDetail(() => id.value, lo
   resetClues()
   resetReply()
   resetRetry()
+  files.reset()
   tab.value = 'case'
 })
 const detail = computed(() => data.value?.detail)
@@ -86,6 +90,10 @@ const gaps = computed(() => engineer.value ? [...new Set((data.value?.run?.cover
 const hasDraft = computed(() => !!(operation.action || operation.reason || reply.body || reply.contactedAt ||
   retry.reason || retry.sourceId || supplement.reason || supplement.candidateId || Object.values(supplement.clues).some(Boolean)))
 
+// Pending uploads survive a reload of the case.
+watch(data, value => {
+  if (value) files.merge(value.detail.attachments)
+})
 watch(data, value => {
   if (!value) {
     editing.value = false
@@ -223,8 +231,11 @@ function logReply() {
               <p v-if="detail.intake?.contact">聯絡資訊　{{ detail.intake.contact }}</p>
               <p v-for="(value, key) in detail.intake?.clues" :key="key">{{ fields[key] }}　{{ value }}</p>
               <p v-if="detail.intake?.externalRef">外部編號　{{ detail.intake.externalRef }}</p>
-              <p v-if="detail.intake?.attachmentIds?.length">附件　{{ detail.intake.attachmentIds.join('、') }}</p>
             </details>
+          </section>
+          <section aria-labelledby="attachments">
+            <h2 id="attachments">附件</h2>
+            <AttachmentPanel :files="files" :writable="active && session.canWrite" @add="files.add($event, id)" />
           </section>
           <section v-if="data.run">
             <h2>調查進度 · 第 {{ data.run.run.revision }} 版</h2>

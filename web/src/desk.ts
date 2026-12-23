@@ -4,6 +4,7 @@ import { HttpError, json } from './api'
 import { useSession } from './session'
 
 import { progress, statuses } from './detail'
+import type { Attachment } from './attachments'
 
 export { progress, statuses }
 export const priorities = ['P1', 'P2', 'P3', 'P4']
@@ -38,7 +39,7 @@ export interface Intake {
   attachmentIds?: string[]
   clues?: Clues
 }
-export interface Draft { id: string; version: number; input: Intake }
+export interface Draft { id: string; version: number; input: Intake; attachments: Attachment[] }
 
 export function write<T>(path: string, payload: unknown, signal: AbortSignal,
   options: { key?: string; version?: number; method?: string } = {}) {
@@ -51,7 +52,7 @@ export function write<T>(path: string, payload: unknown, signal: AbortSignal,
   })
 }
 
-export function useOperation() {
+export function useOperation(messages: Partial<Record<string, string>> = {}) {
   const session = useSession()
   const controller = new AbortController()
   onScopeDispose(() => controller.abort())
@@ -66,7 +67,10 @@ export function useOperation() {
     } catch (cause) {
       if (controller.signal.aborted) return
       const status = cause instanceof HttpError ? cause.status : 0
-      if (status === 401 || status === 403) {
+      const known = cause instanceof HttpError && messages[cause.code]
+      if (known) {
+        error.value = known
+      } else if (status === 401 || status === 403) {
         error.value = '權限不足，請確認登入身分。'
         await session.verify()
       } else if ([404, 409, 412].includes(status)) {
