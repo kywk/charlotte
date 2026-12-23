@@ -153,8 +153,9 @@ func TestAnalysisC26(t *testing.T) {
 		if len(r.Analysis.Facts) != 1 {
 			t.Errorf("%s kept %d facts", a.mode, len(r.Analysis.Facts))
 		}
-		excludes(t, a.mode+" engineer view", r.raw, "E99", invented)
-		excludes(t, a.mode+" support view", lab.read(lab.alice, c).raw, "E99", invented)
+		// Quoted, because evidence IDs are hex digests that may contain e99.
+		excludes(t, a.mode+" engineer view", r.raw, `"E99"`, invented)
+		excludes(t, a.mode+" support view", lab.read(lab.alice, c).raw, `"E99"`, invented)
 		if first == nil {
 			first = r.Analysis
 		} else if !reflect.DeepEqual(r.Analysis, first) {
