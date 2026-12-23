@@ -162,7 +162,7 @@ func (c *a2aClient) call(ctx context.Context, api agentInterface, method, path s
 }
 
 func a2aData(packet Packet) map[string]any {
-	return map[string]any{"packet": packet}
+	return map[string]any{"instructions": Instructions, "packet": packet}
 }
 
 func (c *a2aClient) Send(ctx context.Context, req Request) (Receipt, error) {
@@ -175,7 +175,7 @@ func (c *a2aClient) Send(ctx context.Context, req Request) (Receipt, error) {
 		"configuration": map[string]bool{"returnImmediately": true},
 	}
 	reply := c.call(ctx, api, "SendMessage", "/message:send", params)
-	if !reply.wrote || reply.status >= 400 && reply.status < 500 {
+	if !reply.wrote || reply.status >= 400 && reply.status < 500 && reply.status != http.StatusRequestTimeout {
 		return Receipt{}, ErrNotAccepted
 	}
 	var result struct {
@@ -290,7 +290,7 @@ func finishAgent(r Receipt, parts []agentPart) Receipt {
 			if raw != nil {
 				return r
 			}
-			raw = bytes.TrimSpace([]byte(*part.Text))
+			raw = bytes.TrimSpace(unfence([]byte(*part.Text)))
 		}
 		if raw == nil {
 			continue
