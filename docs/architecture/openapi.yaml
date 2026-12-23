@@ -3790,6 +3790,10 @@ components:
         handlingMinutes:
           type: integer
           minimum: 0
+        resolved:
+          type: integer
+          minimum: 0
+          description: 已解決件數，即計入 handlingMinutes 的案件數。只出現在 resolution 列。
         reopened:
           type: integer
           minimum: 0
