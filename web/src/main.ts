@@ -12,6 +12,7 @@ import WorkbenchView from './WorkbenchView.vue'
 import IntakeView from './IntakeView.vue'
 import CaseView from './CaseView.vue'
 import IncidentsView from './IncidentsView.vue'
+import KnowledgeView from './KnowledgeView.vue'
 import MembersView from './MembersView.vue'
 import ProviderView from './ProviderView.vue'
 import SourcesView from './SourcesView.vue'
@@ -46,6 +47,7 @@ async function start() {
       { path: '/cases/new', component: IntakeView, meta: { cases: true, write: true } },
       { path: '/cases/:id', component: CaseView, meta: { cases: true } },
       { path: '/incidents', component: IncidentsView, meta: { cases: true } },
+      { path: '/knowledge', component: KnowledgeView, meta: { knowledge: true } },
       { path: '/login', component: LoginView },
       { path: '/members', component: MembersView },
       { path: '/analysis-provider', component: ProviderView, meta: { provider: true } },

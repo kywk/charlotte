@@ -9,6 +9,7 @@ export const useSession = defineStore('session', () => {
   const canManage = computed(() => user.value?.permissions.includes('members:manage'))
   const canRead = computed(() => user.value?.permissions.includes('cases:read'))
   const canWrite = computed(() => canRead.value && user.value?.permissions.includes('cases:write'))
+  const canReview = computed(() => user.value?.permissions.includes('knowledge:review'))
 
   function set(next?: Session, message = '') {
     user.value = next
@@ -33,5 +34,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, notice, checking, canManage, canRead, canWrite, set, verify }
+  return { user, notice, checking, canManage, canRead, canWrite, canReview, set, verify }
 })

@@ -16,12 +16,13 @@ const identity = computed(() => JSON.stringify(session.user))
 const canManageSources = computed(() => session.canManage && session.user?.roles.includes('admin'))
 const denied = computed(() => {
   if (route.meta.sources) return !canManageSources.value
+  if (route.meta.knowledge) return !session.canRead && !session.canReview
   if (route.meta.write) return !session.canWrite
   if (route.meta.cases) return !session.canRead
   return (route.meta.provider || route.path === '/members') && !session.canManage
 })
 const subject = computed(() => route.meta.cases ? '案件資料' : route.meta.sources ? '日誌來源'
-  : route.meta.provider ? '分析管道' : '成員清單')
+  : route.meta.knowledge ? '知識庫' : route.meta.provider ? '分析管道' : '成員清單')
 watch(identity, () => desk.$reset(), { flush: 'sync' })
 watch(dark, value => document.documentElement.classList.toggle('dark', value))
 watch(() => session.user, user => {
@@ -73,6 +74,7 @@ onUnmounted(() => {
         <RouterLink to="/cases">案件中心</RouterLink>
         <RouterLink to="/incidents">系統異常</RouterLink>
       </template>
+      <RouterLink v-if="session.canRead || session.canReview" to="/knowledge">知識庫</RouterLink>
       <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
       <RouterLink v-if="session.canManage" to="/analysis-provider">分析管道</RouterLink>
       <RouterLink v-if="canManageSources" to="/log-sources">日誌來源管理</RouterLink>
