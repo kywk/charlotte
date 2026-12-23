@@ -9,9 +9,10 @@ import (
 )
 
 type Draft struct {
-	ID      string `json:"id"`
-	Version int64  `json:"version"`
-	Input   Intake `json:"input"`
+	ID          string       `json:"id"`
+	Version     int64        `json:"version"`
+	Input       Intake       `json:"input"`
+	Attachments []Attachment `json:"attachments"`
 }
 
 type draftPage struct {
@@ -55,6 +56,18 @@ func listDrafts(q *request) (result, error) {
 	if err := rows.Err(); err != nil {
 		return result{}, err
 	}
+	rows.Close()
+	ids := make([]string, len(page.Items))
+	for i, d := range page.Items {
+		ids[i] = d.ID
+	}
+	attached, err := q.attached("draft_id", ids...)
+	if err != nil {
+		return result{}, err
+	}
+	for i, d := range page.Items {
+		page.Items[i].Attachments = attached[d.ID]
+	}
 	return result{status: 200, data: page}, nil
 }
 
@@ -71,7 +84,7 @@ func decodeDraft(q *request, d *Draft) error {
 }
 
 func createDraft(q *request) (result, error) {
-	d := Draft{ID: rand.Text(), Version: 1}
+	d := Draft{ID: rand.Text(), Version: 1, Attachments: []Attachment{}}
 	if err := decodeDraft(q, &d); err != nil {
 		return result{}, err
 	}
@@ -102,6 +115,13 @@ func draftByID(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
+	if q.r.Method != http.MethodDelete {
+		attached, err := q.attached("draft_id", d.ID)
+		if err != nil {
+			return result{}, err
+		}
+		d.Attachments = attached[d.ID]
+	}
 	if q.r.Method == http.MethodGet {
 		return result{status: 200, data: d, version: d.Version}, nil
 	}
@@ -109,8 +129,7 @@ func draftByID(q *request) (result, error) {
 		return result{}, err
 	}
 	if q.r.Method == http.MethodDelete {
-		_, err := q.tx.Exec(q.ctx, "DELETE FROM drafts"+draftOwner, tenant, owner, d.ID)
-		return result{status: 204}, err
+		return result{status: 204}, q.dropDraft(d.ID)
 	}
 	if err := decodeDraft(q, &d); err != nil {
 		return result{}, err

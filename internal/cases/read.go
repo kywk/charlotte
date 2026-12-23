@@ -184,6 +184,10 @@ func (q *request) detail(f file, status int) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
+	attached, err := q.attached("case_id", f.ID)
+	if err != nil {
+		return result{}, err
+	}
 	allowed := f.Allowed(q.actor)
 	allowed = slices.DeleteFunc(allowed, func(op string) bool {
 		if !slices.Contains(q.actor.Permissions, "cases:write") {
@@ -196,7 +200,7 @@ func (q *request) detail(f file, status int) (result, error) {
 		err := next.Apply(q.actor, Action{Action: op, Reason: "check", TeamID: f.TeamID, Priority: f.Priority}, q.now)
 		return err != nil || p.Settings.allow(q.actor, f.Status, next.Status, "check") != nil
 	})
-	data := map[string]any{"record": f.record(q.now), "intake": f.Intake, "events": events, "incidentIds": incidents, "allowedActions": allowed}
+	data := map[string]any{"record": f.record(q.now), "intake": f.Intake, "events": events, "incidentIds": incidents, "attachments": attached[f.ID], "allowedActions": allowed}
 	describeRun(data, f.Progress)
 	switch f.Status {
 	case "pending_reply":
