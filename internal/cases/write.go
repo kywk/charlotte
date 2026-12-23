@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"charlotte/internal/notify"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -150,7 +152,7 @@ func (q *request) save(f *file, from, op, reason, note string) error {
 }
 
 func (q *request) act(f *file, a Action) error {
-	from := f.Status
+	from, owner := f.Status, f.OwnerID
 	if err := f.Apply(q.actor, a, q.now); err != nil {
 		return err
 	}
@@ -174,7 +176,13 @@ func (q *request) act(f *file, a Action) error {
 			return fail(422, "invalid_assignment")
 		}
 	}
-	return q.save(f, from, a.Action, a.Reason, "")
+	if err := q.save(f, from, a.Action, a.Reason, ""); err != nil {
+		return err
+	}
+	if f.OwnerID == "" || f.OwnerID == owner || f.OwnerID == q.actor.UserID {
+		return nil
+	}
+	return notify.Assigned(q.ctx, q.tx, q.actor.TenantID, f.ID, f.Number, f.Version, f.OwnerID, q.now)
 }
 
 func changeCase(q *request) (result, error) {

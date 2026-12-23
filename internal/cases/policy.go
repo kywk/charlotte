@@ -12,6 +12,7 @@ import (
 	"charlotte/internal/analysis"
 	"charlotte/internal/identity"
 	"charlotte/internal/investigation"
+	"charlotte/internal/notify"
 	"charlotte/internal/retention"
 	"charlotte/internal/sites"
 	"charlotte/internal/sla"
@@ -100,7 +101,7 @@ func (s *server) registerSettings() {
 }
 
 func defaultPolicy() policy {
-	return policy{Limits: investigation.Defaults(), Calendar: sla.Default(), Transitions: []transitionRule{}, RemindMinutes: 30}
+	return policy{Limits: investigation.Defaults(), Calendar: sla.Default(), Transitions: []transitionRule{}, RemindMinutes: notify.DefaultRemindMinutes}
 }
 
 const selectPolicy = "SELECT version,settings FROM case_policies WHERE tenant_id=$1"
