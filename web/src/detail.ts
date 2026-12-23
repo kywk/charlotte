@@ -8,6 +8,10 @@ export const progress = {
   waiting_clues: '等待線索', searching: '搜尋中', awaiting_candidate: '等待確認候選',
   verifying: '查證中', analyzing: '分析中', completed: '分析完成', insufficient: '資料不足', failed: '調查失敗',
 }
+export const providerStates = {
+  pending: '等待送件', unknown: '無法確認受理', running: '分析中',
+  completed: '已完成', failed: '未完成', cancelled: '已取消',
+}
 export const actions = {
   assign: '分派', claim: '認領', transfer: '轉派', start: '開始處理', request_clues: '要求補件',
   submit_result: '提交處理結果並交接客服', return: '退回', resolve: '標記已解決',
@@ -81,18 +85,34 @@ export interface Evidence {
   }
   location?: { service: string; commit: string; snapshotRef: string; digest: string; file?: string; line?: number; symbol?: string }
 }
+export interface Fact {
+  statement: string
+  evidenceIds: string[]
+}
 export interface Hypothesis {
   cause: string
+  suspectedSystem: string
+  confidence: '高' | '中' | '低' | '證據不足'
   basis: string
   support: string[]
   against: string[]
   counterpoint?: string
 }
+export interface Analysis {
+  summary: string
+  facts: Fact[]
+  hypotheses: Hypothesis[]
+  impact?: Fact
+  gaps: string[]
+  nextSteps: string[]
+  suggestedReply: string
+}
 export interface Investigation {
   coverage: Coverage[]
   evidence?: Evidence[]
   gaps?: string[]
-  analysis?: { hypotheses: Hypothesis[] }
+  analysis?: Analysis
+  providerState?: keyof typeof providerStates
   selectedId?: string
   run: { id: string; caseId: string; revision: number; progress: Progress }
   candidates: { id: string; at: string; offsetSeconds: number; basis?: string[] }[]

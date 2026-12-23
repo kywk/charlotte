@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
-import { sourceStates, type Evidence, type Coverage, type Hypothesis } from './detail'
+import { computed, nextTick, shallowRef } from 'vue'
+import { sourceStates, type Analysis, type Evidence, type Coverage } from './detail'
 
-const props = defineProps<{ evidence: Evidence[]; coverage: Coverage[]; hypotheses?: Hypothesis[] }>()
+const props = defineProps<{ evidence: Evidence[]; coverage: Coverage[]; analysis?: Analysis }>()
 const deploymentStates = { complete: '已確認', ambiguous_version: '版本並存', snapshot_not_ready: '尚無正式快照' }
 const selectedId = shallowRef('')
 const service = shallowRef('')
@@ -42,16 +42,75 @@ const hypotheses = computed(() => {
   for (const { item, nodes } of links.value) {
     if (item.kind === 'link' && nodes.includes(event)) ids.add(item.id)
   }
-  return props.hypotheses?.filter(item => [...item.support, ...item.against].some(id => ids.has(id))) ?? []
+  return props.analysis?.hypotheses.filter(item => [...item.support, ...item.against].some(id => ids.has(id))) ?? []
 })
 
 function focusEvent(node: Evidence) {
   service.value = node.service ?? ''
   selectedId.value = node.id
 }
+
+const names = { event: '事件', location: '程式位置', deployment: '部署', link: '關聯' }
+const cite = (id: string) => {
+  const item = byId.value.get(id)
+  return item ? `${names[item.kind]} · ${item.service || '未知服務'} · ${item.summary}` : id
+}
+const statements = computed(() => {
+  const { facts = [], impact } = props.analysis ?? {}
+  return [...facts.map(fact => ({ label: '事實', fact })), ...(impact ? [{ label: '影響範圍', fact: impact }] : [])]
+})
+const findings = computed(() => props.analysis?.hypotheses.map(item => ({
+  item, sides: [{ label: '支持證據', ids: item.support }, { label: '反對證據', ids: item.against }],
+})) ?? [])
+
+// A location is only listed under the event it belongs to.
+async function openCitation(id: string) {
+  const item = byId.value.get(id)
+  const event = item?.kind === 'event' ? item : item?.relatedIds?.map(key => byId.value.get(key)).find(node => node?.kind === 'event')
+  if (!item || !event) return
+  focusEvent(event)
+  await nextTick()
+  const target = document.getElementById('evidence-' + id)
+  target?.scrollIntoView({ block: 'center' })
+  target?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
+  <section v-if="analysis" aria-label="分析結果">
+    <h2>分析結果 · 初步研判</h2>
+    <p>{{ analysis.summary }}</p>
+    <h3>事實</h3>
+    <p v-if="!statements.length">尚無可引用的事實。</p>
+    <article v-for="({ label, fact }, index) in statements" :key="index">
+      <div>{{ label }}　{{ fact.statement }}</div>
+      <div class="citations">
+        <button v-for="id in fact.evidenceIds" :key="id" @click="openCitation(id)">{{ cite(id) }}</button>
+      </div>
+    </article>
+    <h3>原因假設</h3>
+    <p v-if="!findings.length">證據不足，尚無可引用的假設。</p>
+    <article v-for="({ item, sides }, index) in findings" :key="index">
+      <strong>{{ item.cause }}</strong>
+      <div>信心　{{ item.confidence }}　疑似系統　{{ item.suspectedSystem }}</div>
+      <div>判斷依據　{{ item.basis }}</div>
+      <div v-if="item.counterpoint">反證說明　{{ item.counterpoint }}</div>
+      <template v-for="{ label, ids } in sides" :key="label">
+        <div>{{ label }}<template v-if="!ids.length">　尚未提供</template></div>
+        <div class="citations">
+          <button v-for="id in ids" :key="id" @click="openCitation(id)">{{ cite(id) }}</button>
+        </div>
+      </template>
+    </article>
+    <template v-if="analysis.gaps.length">
+      <h3>待補資料</h3>
+      <ul><li v-for="gap in analysis.gaps" :key="gap">{{ gap }}</li></ul>
+    </template>
+    <template v-if="analysis.nextSteps.length">
+      <h3>處理建議</h3>
+      <ul><li v-for="step in analysis.nextSteps" :key="step">{{ step }}</li></ul>
+    </template>
+  </section>
   <section>
     <h2>服務呼叫圖</h2>
     <p v-if="!events.length">尚無可查核的事件。</p>
@@ -83,7 +142,7 @@ function focusEvent(node: Evidence) {
       </li>
     </ol>
     <div v-if="selected" aria-live="polite">
-      <h3>事件證據 · {{ selected.id }}</h3>
+      <h3 :id="'evidence-' + selected.id" tabindex="-1">事件證據 · {{ selected.id }}</h3>
       <b>{{ selected.service || '未知服務' }} · 事件時間　{{ selected.at || '未提供' }}</b>
       <p>{{ selected.summary }}</p>
       <p v-if="selected.basis">辨識依據　{{ selected.basis }}</p>
@@ -115,7 +174,7 @@ function focusEvent(node: Evidence) {
       <h3>程式位置</h3>
       <p v-if="!locations.length">尚無可查證的程式位置。</p>
       <p v-else>靜態分析只指出可能路徑，實際是否執行仍待查證。</p>
-      <article v-for="{ id, summary, basis, location, at } in locations" :key="id">
+      <article v-for="{ id, summary, basis, location, at } in locations" :id="'evidence-' + id" :key="id" tabindex="-1">
         <strong>{{ summary }}</strong> · {{ id }}
         <div v-if="at">證據時間　{{ at }}</div>
         <template v-if="location">
@@ -134,7 +193,7 @@ function focusEvent(node: Evidence) {
       <p v-else-if="locations.some(item => item.basis?.includes('raises'))">若執行軌跡顯示沒有進入拋錯分支，就能排除該位置。請核對同一請求的堆疊。</p>
       <p v-else-if="!hypotheses.length">尚無引用此事件或相關證據的假設。</p>
       <article v-for="(item, index) in hypotheses" :key="index">
-        <strong>{{ item.cause }}</strong>
+        <strong>{{ item.cause }}</strong> · 信心 {{ item.confidence }}
         <div>假設依據　{{ item.basis }}</div>
         <div v-if="item.counterpoint">反證說明　{{ item.counterpoint }}</div>
         <div v-for="id in item.against" :key="id">反證　{{ id }} · {{ byId.get(id)?.summary || '無可讀摘要' }}</div>
@@ -151,6 +210,7 @@ button[aria-pressed=true] { color: var(--accent); border-color: currentColor; bo
 .edge { margin-bottom: 14px; color: var(--muted); }
 .nodes, .isolated { display: flex; align-items: center; gap: 24px; }
 .isolated { flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.citations { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 6px; }
 .nodes { overflow-x: auto; padding: 6px; }
 .nodes button { position: relative; flex: 1; min-width: 6rem; }
 .nodes button + button::before { content: ''; position: absolute; right: 100%; width: 24px; top: 50%; border-top: 2px solid var(--muted); }

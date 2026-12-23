@@ -50,7 +50,8 @@ func entryTime(r investigation.Report, events []investigation.Evidence) time.Tim
 	return time.Time{}
 }
 
-func BuildPacket(symptoms string, report investigation.Report, knowledge []investigation.Evidence, gaps []string, allowed []string) (Packet, Manifest) {
+// BuildPacket also masks known, the identifiers a caller typed into the case.
+func BuildPacket(symptoms string, known []string, report investigation.Report, knowledge []investigation.Evidence, gaps []string, allowed []string) (Packet, Manifest) {
 	p := Packet{Events: []PacketEvent{}, Locations: []PacketLocation{}, Gaps: []string{}, AllowedLookups: []string{}}
 	m := Manifest{Evidence: map[string]Citation{}, Services: map[string]string{}, Partial: len(report.Coverage) == 0}
 	for _, c := range report.Coverage {
@@ -84,7 +85,7 @@ func BuildPacket(symptoms string, report investigation.Report, knowledge []inves
 			m.Services[alias] = e.Service
 		}
 	}
-	mask := packetMask(report, services)
+	mask := packetMask(report, services, known)
 	p.Symptoms = mask(symptoms)
 	for _, gap := range slices.Concat(report.Gaps, gaps) {
 		p.Gaps = append(p.Gaps, mask(gap))

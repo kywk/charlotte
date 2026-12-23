@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,31 +18,91 @@ var errUnsupported = errors.New("jobs: unsupported job kind")
 type job struct {
 	tenant, kind, worker string
 	id, generation       int64
+	// Keeps a renewal from racing the transaction that releases the job.
+	lock *sync.Mutex
 }
 
-// RunOnce reports whether a job was claimed, even if execution failed.
+// RunOnce reports whether a job was claimed, even if execution failed. Cancelling
+// ctx stops new claims, but an already claimed job may run for one more lease.
 func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.Duration) (bool, error) {
 	if strings.TrimSpace(workerID) == "" || lease.Microseconds() < 1 {
 		return false, errors.New("jobs: worker ID and lease of at least one microsecond required")
 	}
-	j, err := claim(ctx, db, workerID, lease)
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	detached := context.WithoutCancel(ctx)
+	limited, cancel := context.WithTimeout(detached, lease)
+	defer cancel()
+	j, err := claim(limited, db, workerID, lease)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	err = j.execute(ctx, db)
-	if err == nil || errors.Is(err, ErrLeaseLost) {
-		return true, err
+	work := limited
+	if j.kind == "analysis" {
+		renewed, stop := context.WithCancelCause(detached)
+		defer stop(nil)
+		go j.renew(renewed, stop, ctx.Done(), db, lease)
+		work = renewed
+	}
+	err = j.execute(work, db)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, ErrLeaseLost) || errors.Is(context.Cause(work), ErrLeaseLost) {
+		return true, ErrLeaseLost
 	}
 	// If the database is unavailable or shutdown cancels the retry, expiry releases the job.
-	return true, errors.Join(err, j.retry(ctx, db))
+	return true, errors.Join(err, j.retry(work, db))
+}
+
+// renew extends the lease until ctx ends. A failed renewal cancels the work at
+// once, because another worker may already own the job.
+func (j job) renew(ctx context.Context, stop context.CancelCauseFunc, shutdown <-chan struct{}, db *pgxpool.Pool, lease time.Duration) {
+	ticker := time.NewTicker(max(lease/3, 1))
+	defer ticker.Stop()
+	var drained <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-shutdown:
+			shutdown = nil
+			drained = time.After(lease)
+		case <-drained:
+			stop(context.Canceled)
+			return
+		case <-ticker.C:
+			if j.extend(ctx, db, lease) != nil {
+				stop(ErrLeaseLost)
+				return
+			}
+		}
+	}
+}
+
+func (j job) extend(ctx context.Context, db *pgxpool.Pool, lease time.Duration) error {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, max(lease/3, 1))
+	defer cancel()
+	return checkLease(db.Exec(ctx, `UPDATE jobs
+ SET lease_until=clock_timestamp() + $5::bigint * interval '1 microsecond'`+owned,
+		j.tenant, j.id, j.worker, j.generation, lease.Microseconds()))
+}
+
+func (j job) transact(ctx context.Context, db *pgxpool.Pool, fn func(pgx.Tx) error) error {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	return pgx.BeginFunc(ctx, db, fn)
 }
 
 // A single autocommitted statement releases the row lock before execution.
 func claim(ctx context.Context, db *pgxpool.Pool, worker string, lease time.Duration) (job, error) {
-	j := job{worker: worker}
+	j := job{worker: worker, lock: new(sync.Mutex)}
 	err := db.QueryRow(ctx, `
         WITH candidate AS (
             SELECT tenant_id, id FROM jobs
@@ -64,6 +125,9 @@ const owned = ` WHERE tenant_id=$1 AND id=$2 AND worker_id=$3 AND generation=$4
 func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
 	if j.kind == "log_investigation" {
 		return j.investigate(ctx, db)
+	}
+	if j.kind == "analysis" {
+		return j.analyze(ctx, db)
 	}
 	if j.kind == "synthetic_investigation" {
 		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
@@ -112,6 +176,14 @@ func (j job) retry(ctx context.Context, db *pgxpool.Pool) error {
 	return checkLease(db.Exec(ctx, `
         UPDATE jobs SET status='pending', worker_id=NULL, lease_until=NULL,
             run_at=clock_timestamp()+interval '30 seconds'`+owned, j.tenant, j.id, j.worker, j.generation))
+}
+
+// advanced requires the round to still be in the state this step started from.
+func advanced(tag pgconn.CommandTag, err error) error {
+	if err == nil && tag.RowsAffected() != 1 {
+		return errDispatched
+	}
+	return err
 }
 
 func checkLease(tag pgconn.CommandTag, err error) error {

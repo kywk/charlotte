@@ -22,7 +22,7 @@ func TestC6Packet(t *testing.T) {
 	other := loc
 	other.RelatedIDs = []string{"not-selected"}
 	knowledge := []investigation.Evidence{loc, other, {Kind: "deployment"}}
-	p, m := BuildPacket("TRACExyz Demo-Web 出錯", r, knowledge, []string{"demo-web req-demo"}, []string{"service", "invalid"})
+	p, m := BuildPacket("TRACExyz Demo-Web 前綴 AB12CD 出錯", []string{"ab12cd", ""}, r, knowledge, []string{"demo-web req-demo"}, []string{"service", "invalid"})
 	if !m.Partial || len(m.Evidence) != 4 || len(p.Events) != 3 || len(p.Locations) != 1 || len(p.AllowedLookups) != 1 || p.Locations[0].EventID != "E2" || p.Locations[0].VersionAlias != "V1" {
 		t.Fatal("scope")
 	}
@@ -33,7 +33,7 @@ func TestC6Packet(t *testing.T) {
 		t.Fatal("masked gaps")
 	}
 	data, _ := json.Marshal(p)
-	for _, term := range []string{"private", "demo", "tracexyz", "example.org"} {
+	for _, term := range []string{"private", "demo", "tracexyz", "ab12cd", "example.org"} {
 		if strings.Contains(strings.ToLower(string(data)), term) {
 			t.Fatal("packet disclosure")
 		}
@@ -47,7 +47,7 @@ func TestC6Packet(t *testing.T) {
 		t.Fatal("evidence changed")
 	}
 	r.SelectedID = ""
-	p, m = BuildPacket("症狀", r, knowledge, nil, nil)
+	p, m = BuildPacket("症狀", nil, r, knowledge, nil, nil)
 	if len(m.Evidence)+len(p.Events)+len(p.Locations) != 0 {
 		t.Fatal("candidate not selected")
 	}
@@ -61,7 +61,7 @@ func TestPacketLimits(t *testing.T) {
 		r.Evidence = append(r.Evidence, investigation.Evidence{Kind: "event", ID: id, Service: "test-" + id, Summary: "日誌事件"})
 		knowledge = append(knowledge, investigation.Evidence{Kind: "location", ID: "loc" + id, RelatedIDs: []string{id}, Location: &investigation.Location{Service: "test-" + id, Commit: id, Digest: id}})
 	}
-	p, m := BuildPacket("症狀", r, knowledge, nil, nil)
+	p, m := BuildPacket("症狀", nil, r, knowledge, nil, nil)
 	if m.Partial || len(p.Events) != 64 || len(p.Locations) != 32 || len(p.Gaps) != 2 || len(m.Evidence) != 96 || p.Events[26].ServiceAlias != "SVC-AA" || p.Events[0].Outcome != "unknown" {
 		t.Fatal("limits or legacy outcome")
 	}

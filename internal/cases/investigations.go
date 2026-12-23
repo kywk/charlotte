@@ -23,6 +23,10 @@ func describeRun(data map[string]any, progress string) {
 		data["nextStep"] = "正在查詢獲准的日誌來源。"
 	case "awaiting_candidate":
 		data["nextStep"] = "請核對操作時間、參照編號與候選依據，確認後再追查下游。"
+	case "verifying":
+		data["nextStep"] = "正在核對事發版本與程式位置，可先查看事件時間線。"
+	case "analyzing":
+		data["nextStep"] = "正在分析已取得的證據，可先查看事件時間線。"
 	case "insufficient":
 		data["nextStep"] = "未找到可確認的操作，請補充時間或其他線索。"
 	case "failed":

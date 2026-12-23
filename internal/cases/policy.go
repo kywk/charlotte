@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"charlotte/internal/analysis"
 	"charlotte/internal/identity"
 	"charlotte/internal/investigation"
 	"charlotte/internal/sla"
@@ -22,8 +23,9 @@ type policyView struct {
 
 type policy struct {
 	investigation.Limits
-	Calendar    sla.Calendar     `json:"calendar"`
-	Transitions []transitionRule `json:"transitions"`
+	Calendar    sla.Calendar       `json:"calendar"`
+	Transitions []transitionRule   `json:"transitions"`
+	Provider    *analysis.Provider `json:"provider,omitempty"`
 }
 
 type transitionRule struct {
@@ -77,7 +79,15 @@ func getSettings(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	return result{status: 200, data: v, version: v.Version}, nil
+	return q.settings(v), nil
+}
+
+// A support lead may tune the desk but never sees where cases are sent.
+func (q *request) settings(v policyView) result {
+	if !slices.Contains(q.actor.Permissions, "members:manage") {
+		v.Settings.Provider = nil
+	}
+	return result{status: 200, data: v, version: v.Version}
 }
 
 func patchSettings(q *request) (result, error) {
@@ -126,6 +136,20 @@ func patchSettings(q *request) (result, error) {
 				return result{}, fail(400, "invalid_transitions")
 			}
 			v.Settings.Transitions = rules
+		case "provider":
+			if !slices.Contains(q.actor.Permissions, "members:manage") {
+				return result{}, fail(403, "forbidden")
+			}
+			var p *analysis.Provider
+			if dec.Decode(&p) != nil {
+				return result{}, fail(400, "invalid_provider")
+			}
+			if p != nil {
+				if _, err := analysis.Authorize(tenant, *p); err != nil {
+					return result{}, fail(422, "provider_not_authorized")
+				}
+			}
+			v.Settings.Provider = p
 		default:
 			return result{}, fail(400, "invalid_settings")
 		}
@@ -138,7 +162,7 @@ func patchSettings(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	return result{status: 200, data: v, version: v.Version}, nil
+	return q.settings(v), nil
 }
 
 func validTransitions(rules []transitionRule) bool {
