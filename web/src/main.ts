@@ -9,6 +9,9 @@ import './style.css'
 import App from './App.vue'
 import LoginView from './LoginView.vue'
 import WorkbenchView from './WorkbenchView.vue'
+import IntakeView from './IntakeView.vue'
+import CaseView from './CaseView.vue'
+import IncidentsView from './IncidentsView.vue'
 import MembersView from './MembersView.vue'
 import { useSession } from './session'
 import { api } from './api'
@@ -37,6 +40,10 @@ async function start() {
     history: createWebHistory(),
     routes: [
       { path: '/', component: WorkbenchView },
+      { path: '/cases', component: WorkbenchView, meta: { cases: true } },
+      { path: '/cases/new', component: IntakeView, meta: { cases: true, write: true } },
+      { path: '/cases/:id', component: CaseView, meta: { cases: true } },
+      { path: '/incidents', component: IncidentsView, meta: { cases: true } },
       { path: '/login', component: LoginView },
       { path: '/members', component: MembersView },
       { path: '/:pathMatch(.*)*', redirect: '/' },

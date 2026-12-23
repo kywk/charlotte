@@ -3,15 +3,22 @@ import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { api, roleNames } from './api'
+import { useDesk } from './desk'
 import { useSession } from './session'
 
 const session = useSession()
+const desk = useDesk()
 const route = useRoute()
 const router = useRouter()
 const dark = shallowRef(false)
 const leaving = shallowRef(false)
 const identity = computed(() => JSON.stringify(session.user))
-const denied = computed(() => route.path === '/members' && !session.canManage)
+const denied = computed(() => {
+  if (route.meta.write) return !session.canWrite
+  if (route.meta.cases) return !session.canRead
+  return route.path === '/members' && !session.canManage
+})
+watch(identity, () => desk.$reset(), { flush: 'sync' })
 watch(dark, value => document.documentElement.classList.toggle('dark', value))
 watch(() => session.user, user => {
   if (!user) void router.replace('/login')
@@ -57,12 +64,17 @@ onUnmounted(() => {
   <div v-if="session.user" class="workspace">
     <nav aria-label="主要導覽">
       <RouterLink to="/">工作台</RouterLink>
+      <template v-if="session.canRead">
+        <RouterLink v-if="session.canWrite" to="/cases/new">新增報案</RouterLink>
+        <RouterLink to="/cases">案件中心</RouterLink>
+        <RouterLink to="/incidents">系統異常</RouterLink>
+      </template>
       <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
       <ElButton text :loading="session.checking" @click="session.verify()">重新驗證</ElButton>
     </nav>
     <main :key="identity">
       <section v-if="denied" role="alert">
-        <h1>無權讀取成員清單</h1>
+        <h1>無權讀取{{ route.meta.cases ? '案件資料' : '成員清單' }}</h1>
         <RouterLink to="/">返回工作台</RouterLink>
       </section>
       <RouterView v-else-if="route.path !== '/login'" />

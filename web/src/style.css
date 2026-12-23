@@ -59,3 +59,20 @@ a { color: var(--accent); text-underline-offset: 4px; }
   .account { order: 1; width: 100%; margin: 8px 0 0; }
   .brand { font-size: 17px; gap: 6px; }
 }
+
+.desk fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.desk :is(input:not([type=checkbox]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.desk textarea { resize: vertical; }
+.desk label { overflow-wrap: anywhere; }

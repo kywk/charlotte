@@ -8,6 +8,7 @@ export const useSession = defineStore('session', () => {
   const checking = shallowRef(false)
   const canManage = computed(() => user.value?.permissions.includes('members:manage'))
   const canRead = computed(() => user.value?.permissions.includes('cases:read'))
+  const canWrite = computed(() => canRead.value && user.value?.permissions.includes('cases:write'))
 
   function set(next?: Session, message = '') {
     user.value = next
@@ -32,5 +33,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, notice, checking, canManage, canRead, set, verify }
+  return { user, notice, checking, canManage, canRead, canWrite, set, verify }
 })

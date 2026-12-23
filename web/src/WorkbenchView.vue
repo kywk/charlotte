@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { useRoute } from 'vue-router'
+import CaseList from './CaseList.vue'
+import { useDesk } from './desk'
 import { ElButton } from 'element-plus'
 import { api } from './api'
 import { useSession } from './session'
 import { useResource } from './useResource'
 
 const session = useSession()
-const system = shallowRef('')
-const team = shallowRef('')
+const route = useRoute()
+const desk = useDesk()
 const { data, error, run } = useResource(async signal => {
   if (!session.canRead) return
   const [systems, teams] = await Promise.all([api.systems(signal), api.teams(signal)])
@@ -17,18 +19,18 @@ const { data, error, run } = useResource(async signal => {
 
 <template>
   <small>WORKSPACE</small>
-  <h1>工作台</h1>
+  <h1>{{ route.path === '/' ? '工作台' : '案件中心' }}</h1>
   <section v-if="session.canRead">
     <h2>選擇工作範圍</h2>
     <div v-if="data" class="choices">
       <label>發生系統
-        <select v-model="system" :disabled="!data.systems.length">
+        <select v-model="desk.filters.systemId" :disabled="!data.systems.length">
           <option value="">{{ data.systems.length ? '請選擇系統' : '無可選系統' }}</option>
           <option v-for="item in data.systems" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
       </label>
       <label>可分派團隊
-        <select v-model="team" :disabled="!data.teams.length">
+        <select v-model="desk.team" :disabled="!data.teams.length">
           <option value="">{{ data.teams.length ? '請選擇團隊' : '無可選團隊' }}</option>
           <option v-for="item in data.teams" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
@@ -38,6 +40,7 @@ const { data, error, run } = useResource(async signal => {
     <p v-else role="status">正在載入系統與團隊…</p>
   </section>
   <section v-else-if="!session.canManage">目前帳號沒有可用的工作權限。</section>
+  <CaseList v-if="session.canRead" :teams="data?.teams ?? []" />
   <section v-if="session.canManage">
     <h2>租戶管理</h2>
     <RouterLink to="/members">查看成員與帳號狀態 →</RouterLink>

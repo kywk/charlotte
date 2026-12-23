@@ -43,7 +43,7 @@ async function request(path: string, init: RequestInit = {}) {
   return response
 }
 
-async function json<T>(path: string, init?: RequestInit): Promise<T> {
+export async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return (await request(path, init)).json()
 }
 

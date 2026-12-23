@@ -1,0 +1,221 @@
+<script setup lang="ts">
+import { computed, nextTick, onScopeDispose, shallowRef } from 'vue'
+import { ElButton } from 'element-plus'
+import { json, type Choice } from './api'
+import { emptyFilters, priorities, progress, statuses, useDesk, useOperation, write,
+  type BatchResult, type Page, type Summary } from './desk'
+import { useSession } from './session'
+
+const props = defineProps<{ teams: Choice[] }>()
+const session = useSession()
+const desk = useDesk()
+const { busy, error, run } = useOperation()
+const rows = shallowRef<Summary[]>([])
+const checked = shallowRef<string[]>([])
+const owner = shallowRef('')
+const results = shallowRef<string[]>([])
+const cursor = shallowRef('')
+const now = shallowRef(Date.now())
+const timer = window.setInterval(() => { now.value = Date.now() }, 60000)
+onScopeDispose(() => clearInterval(timer))
+const selected = computed(() => visible.value.filter(row => checked.value.includes(row.id)))
+
+function active(row: Summary) {
+  return row.status !== 'closed' && row.status !== 'resolved'
+}
+function claimable(row: Summary) {
+  return !row.ownerId && (row.status === 'new' || row.status === 'queued')
+}
+function remaining(row: Summary) {
+  return Math.min(...[row.firstReplyDue, row.resolutionDue].flatMap(due => due ? [Date.parse(due)] : [])) - now.value
+}
+const shortcuts = computed(() => {
+  const open = rows.value.filter(active)
+  return [
+    { name: '全部', items: rows.value },
+    { name: '我的待辦', items: open.filter(r => r.ownerId === session.user?.userId) },
+    { name: '待認領', items: open.filter(claimable) },
+    { name: '緊急', items: open.filter(r => r.priority === 'P1') },
+    { name: '即將逾期', items: open.filter(r => remaining(r) >= 0 && remaining(r) <= 3600000) },
+    { name: '已逾期', items: open.filter(r => remaining(r) < 0) },
+    { name: '待回覆', items: open.filter(r => r.status === 'pending_reply') },
+  ]
+})
+const visible = computed(() => shortcuts.value.find(s => s.name === desk.quick)?.items ?? rows.value)
+
+function deadline(value: string) {
+  const delta = Date.parse(value) - now.value
+  return new Date(value).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' }) +
+    (delta < 0 ? ' ⚠ 逾期' : '')
+}
+
+let applied = new URLSearchParams()
+async function load(signal: AbortSignal, more = false) {
+  if (!more) {
+    checked.value = []
+    rows.value = []
+    cursor.value = ''
+    applied = new URLSearchParams()
+    for (const [key, value] of Object.entries(desk.filters)) {
+      if (value) applied.set(key, key === 'from' || key === 'to' ? new Date(value).toISOString() : value)
+    }
+  }
+  const params = new URLSearchParams(applied)
+  if (more && cursor.value) params.set('cursor', cursor.value)
+  const page = await json<Page<Summary>>('/cases?' + params, { signal })
+  rows.value = [...rows.value, ...page.items]
+  cursor.value = page.nextCursor ?? ''
+}
+
+function search(clear = false) {
+  if (clear) {
+    desk.filters = emptyFilters()
+  }
+  results.value = []
+  desk.quick = ''
+  void run(signal => load(signal))
+}
+
+function moreCases() {
+  void run(signal => load(signal, true))
+}
+
+function remember(row: Summary) {
+  desk.lastCase = row.id
+  desk.lastNumber = row.number
+}
+
+function claim(row: Summary) {
+  results.value = []
+  void run(async signal => {
+    await write('/cases/' + encodeURIComponent(row.id) + '/actions', { action: 'claim' }, signal, { version: row.version })
+    results.value = [row.number + ' 已認領']
+    await load(signal)
+  })
+}
+
+function assign() {
+  if (!desk.team || !selected.value.length) return
+  const assignments = selected.value.map(({ id, version }) => ({
+    caseId: id, version, teamId: desk.team, ownerId: owner.value || undefined,
+  }))
+  const numbers = new Map(selected.value.map(row => [row.id, row.number]))
+  results.value = []
+  void run(async signal => {
+    const batch = await write<BatchResult[]>('/cases/batch-assign', { assignments }, signal)
+    results.value = batch.map(item => {
+      const message = item.status >= 200 && item.status < 300 ? '分派成功'
+        : [409, 412].includes(item.status) ? '版本衝突，請重新確認' : '分派失敗 ' + (item.code || item.status)
+      return numbers.get(item.caseId) + ' · ' + message
+    })
+    await load(signal)
+  })
+}
+
+void run(async signal => {
+  await load(signal)
+  if (desk.lastCase) {
+    await nextTick()
+    if (document.activeElement === document.body) document.getElementById('case-' + desk.lastCase)?.focus()
+  }
+})
+</script>
+
+<template>
+  <section class="desk">
+    <h2>案件清單</h2>
+    <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">回到上次案件 {{ desk.lastNumber }}</RouterLink>
+    <form autocomplete="off" @submit.prevent="search()">
+      <fieldset :disabled="busy">
+        <label>搜尋案件<input v-model.trim="desk.filters.q" type="search" placeholder="案號、外部編號或摘要"></label>
+        <div class="filters">
+          <label>案件處理<select v-model="desk.filters.caseStatus">
+            <option value="">全部</option><option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option>
+          </select></label>
+          <label>自動調查<select v-model="desk.filters.progress">
+            <option value="">全部</option><option v-for="(name, key) in progress" :key="key" :value="key">{{ name }}</option>
+          </select></label>
+          <label>優先級<select v-model="desk.filters.priority">
+            <option value="">全部</option><option v-for="p in priorities" :key="p">{{ p }}</option>
+          </select></label>
+          <label>承辦團隊<select v-model="desk.filters.teamId">
+            <option value="">全部</option><option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
+          </select></label>
+          <label>承辦人<input v-model.trim="desk.filters.ownerId"></label>
+          <label>逾期條件<select v-model="desk.filters.due">
+            <option value="">不限期限</option>
+            <option value="overdue">任一逾期</option>
+            <option value="first">首次回應逾期</option>
+            <option value="resolution">處理逾期</option>
+          </select></label>
+          <label>受理起日<input v-model="desk.filters.from" type="datetime-local"></label>
+          <label>受理迄日<input v-model="desk.filters.to" type="datetime-local"></label>
+        </div>
+        <ElButton native-type="submit" type="primary">查詢</ElButton>
+        <ElButton @click="search(true)">清除篩選</ElButton>
+      </fieldset>
+    </form>
+    <p v-if="cursor">快速篩選與數量僅含已載入案件。可在表格下方載入更多。</p>
+    <div class="tools">
+      <ElButton v-for="s in shortcuts" :key="s.name" :disabled="busy"
+        :aria-pressed="(desk.quick || '全部') === s.name" :title="s.name === '即將逾期' ? '一小時內到期' : undefined"
+        @click="desk.quick = s.name; checked = []">{{ s.name }} {{ s.items.length }}</ElButton>
+    </div>
+    <div v-if="checked.length" class="tools">
+      <span>分派至 {{ props.teams.find(t => t.id === desk.team)?.name || '請先選擇上方可分派團隊' }}</span>
+      <label>指定承辦人<input v-model.trim="owner" :disabled="busy" placeholder="選填使用者 ID"></label>
+      <ElButton :disabled="busy || !desk.team || !selected.length" type="primary" @click="assign">批次分派（{{ selected.length }}）</ElButton>
+    </div>
+    <div role="status"><div v-for="result in results" :key="result">{{ result }}</div></div>
+    <p v-if="error" role="alert">{{ error }} <ElButton @click="search()">重新載入</ElButton></p>
+    <div class="scroll" tabindex="0" aria-label="案件清單">
+      <table>
+        <thead><tr><th>選取</th><th>案號／摘要</th><th>優先級</th><th>承辦</th><th>案件處理</th><th>自動調查</th><th>期限</th></tr></thead>
+        <tbody>
+          <tr v-for="row in visible" :key="row.id">
+            <td><input v-model="checked" type="checkbox" v-if="session.canWrite" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
+            <td><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
+              <div>{{ row.summary }}</div></td>
+            <td :class="{ warn: row.priority === 'P1' }">{{ row.priority }}</td>
+            <td>{{ row.ownerId || teams.find(t => t.id === row.teamId)?.name || row.teamId || '未分派' }}
+              <ElButton v-if="session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
+            <td>{{ statuses[row.status] }}</td><td>{{ progress[row.progress] }}</td>
+            <td>
+              <div v-if="row.firstReplyDue" :class="{ warn: Date.parse(row.firstReplyDue) < now }">首次回應 {{ deadline(row.firstReplyDue) }}</div>
+              <div v-if="row.resolutionDue" :class="{ warn: Date.parse(row.resolutionDue) < now }">處理 {{ deadline(row.resolutionDue) }}</div>
+              <span v-if="!row.firstReplyDue && !row.resolutionDue">—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-if="busy" role="status">處理中…</p>
+    <p v-else-if="!visible.length && !error">{{ desk.quick === '我的待辦' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
+    <ElButton v-if="cursor" :disabled="busy" @click="moreCases">載入更多</ElButton>
+  </section>
+</template>
+
+<style scoped>
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr)); gap: 0 12px; margin-bottom: 12px; }
+.tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 18px 0; }
+.tools .el-button { margin: 0; }
+.tools [aria-pressed=true] { background: var(--accent); color: var(--panel); }
+.scroll { overflow: auto; max-height: 65vh; }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
+th, td { padding: 9px 7px; border-bottom: 1px solid var(--line); min-width: 5em; }
+th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+td:first-child, th:first-child { min-width: 3.5em; }
+td:nth-child(2), td:last-child { min-width: 12em; overflow-wrap: anywhere; }
+.warn { color: var(--danger); font-weight: bold; }
+@media (max-width: 760px) {
+  table, tbody { display: block; }
+  thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 10px 0; }
+  tr td:nth-child(n) { min-width: 0; border: 0; padding: 5px; overflow-wrap: anywhere; }
+  td:nth-child(2), td:last-child { grid-column: span 2; }
+  td:nth-child(2) { order: -2; }
+  td:nth-child(5)::before { content: '案件處理　'; color: var(--muted); }
+  td:nth-child(6)::before { content: '自動調查　'; color: var(--muted); }
+  td:nth-child(4) { grid-column: span 2; }
+}
+</style>
