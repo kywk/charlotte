@@ -228,6 +228,11 @@ func permissions(roles, scopes []string, bearer bool) []string {
 			if !bearer || slices.Contains(scopes, "sources:manage") {
 				grants = append(grants, "sources:manage")
 			}
+			if !bearer || slices.Contains(scopes, "audit:read") {
+				grants = append(grants, "audit:read")
+			}
+		case "reviewer":
+			grant = "knowledge:review"
 		case "support", "support_lead", "engineer", "engineering_lead":
 			grant = "cases:read"
 			if (role == "engineer" || role == "engineering_lead") && (!bearer || slices.Contains(scopes, "evidence:read")) && !slices.Contains(grants, "evidence:read") {
@@ -235,6 +240,10 @@ func permissions(roles, scopes []string, bearer bool) []string {
 			}
 			if (!bearer || slices.Contains(scopes, "cases:write")) && !slices.Contains(grants, "cases:write") {
 				grants = append(grants, "cases:write")
+			}
+			lead := role == "support_lead" || role == "engineering_lead"
+			if lead && (!bearer || slices.Contains(scopes, "metrics:read")) && !slices.Contains(grants, "metrics:read") {
+				grants = append(grants, "metrics:read")
 			}
 			// Names a purpose, so only a token issued for it carries the grant.
 			if bearer && slices.Contains(scopes, "mcp:read") && !slices.Contains(grants, "mcp:read") {

@@ -154,7 +154,7 @@ func TestC18(t *testing.T) {
 	}
 
 	ctx, db := t.Context(), database(t)
-	const query = "SELECT case_id, recipient_id FROM notification_outbox WHERE tenant_id=$1 AND incident_id=$2"
+	const query = "SELECT case_id, recipient_id FROM notifications WHERE tenant_id=$1 AND incident_id=$2"
 	var count int
 	must(t, db.QueryRow(ctx, "SELECT count(*) FROM ("+query+") AS notices", t.Name(), linked.ID).Scan(&count))
 	if count != 0 {

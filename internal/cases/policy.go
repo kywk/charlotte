@@ -7,10 +7,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"charlotte/internal/analysis"
 	"charlotte/internal/identity"
 	"charlotte/internal/investigation"
+	"charlotte/internal/retention"
+	"charlotte/internal/sites"
 	"charlotte/internal/sla"
 
 	"github.com/jackc/pgx/v5"
@@ -19,13 +22,40 @@ import (
 type policyView struct {
 	Version  int64  `json:"version"`
 	Settings policy `json:"settings"`
+	// What the deployment allows this tenant to choose from. Administrators only.
+	Approved *approvals `json:"approved,omitempty"`
+}
+
+type approvals struct {
+	Destinations []approvedSite    `json:"destinations"`
+	Recognition  []approvedSite    `json:"recognition"`
+	Embeddings   []approvedSite    `json:"embeddings"`
+	Retention    []retention.Grant `json:"retention"`
+}
+
+type approvedSite struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	External bool   `json:"external,omitempty"`
 }
 
 type policy struct {
 	investigation.Limits
-	Calendar    sla.Calendar       `json:"calendar"`
-	Transitions []transitionRule   `json:"transitions"`
-	Provider    *analysis.Provider `json:"provider,omitempty"`
+	Calendar    sla.Calendar     `json:"calendar"`
+	Transitions []transitionRule `json:"transitions"`
+	// Minutes before a deadline when its reminder is due.
+	RemindMinutes int `json:"remindMinutes"`
+	adminPolicy
+}
+
+// adminPolicy decides where data goes and how long it stays. Only a member
+// administrator may see or change it.
+type adminPolicy struct {
+	Provider           *analysis.Provider `json:"provider,omitempty"`
+	DestinationRefs    []string           `json:"destinationRefs,omitempty"`
+	RecognitionEnabled bool               `json:"recognitionEnabled,omitempty"`
+	KnowledgeRef       string             `json:"knowledgeRef,omitempty"`
+	RetentionDays      map[string]int     `json:"retentionDays,omitempty"`
 }
 
 type transitionRule struct {
@@ -54,13 +84,23 @@ func (p policy) allow(a identity.Actor, from, to, reason string) error {
 	return nil
 }
 
+// cutoff is the time before which a category has expired. It is the zero time
+// when the period is not configured, so nothing expires.
+func (p policy) cutoff(category string, now time.Time) time.Time {
+	days, ok := p.RetentionDays[category]
+	if !ok {
+		return time.Time{}
+	}
+	return now.AddDate(0, 0, -days)
+}
+
 func (s *server) registerSettings() {
 	s.handle("GET /api/v1/settings", getSettings)
 	s.handle("PATCH /api/v1/settings", patchSettings)
 }
 
 func defaultPolicy() policy {
-	return policy{Limits: investigation.Defaults(), Calendar: sla.Default(), Transitions: []transitionRule{}}
+	return policy{Limits: investigation.Defaults(), Calendar: sla.Default(), Transitions: []transitionRule{}, RemindMinutes: 30}
 }
 
 const selectPolicy = "SELECT version,settings FROM case_policies WHERE tenant_id=$1"
@@ -85,9 +125,83 @@ func getSettings(q *request) (result, error) {
 // A support lead may tune the desk but never sees where cases are sent.
 func (q *request) settings(v policyView) result {
 	if !slices.Contains(q.actor.Permissions, "members:manage") {
-		v.Settings.Provider = nil
+		v.Settings.adminPolicy = adminPolicy{}
+	} else {
+		v.Approved = approved(q.actor.TenantID)
 	}
 	return result{status: 200, data: v, version: v.Version}
+}
+
+// A malformed grant reads as no grant, and saving then reports the refusal.
+func approved(tenant string) *approvals {
+	list := func(g sites.Group) []approvedSite {
+		out := []approvedSite{}
+		granted, _ := sites.List(g, tenant)
+		for _, s := range granted {
+			out = append(out, approvedSite{s.ID, s.Kind, s.External})
+		}
+		return out
+	}
+	periods, _ := retention.Grants(tenant)
+	if periods == nil {
+		periods = []retention.Grant{}
+	}
+	return &approvals{list(sites.Notify), list(sites.Recognition), list(sites.Embedding), periods}
+}
+
+// patch changes one administrator setting. JSON null restores the default.
+func (p *adminPolicy) patch(tenant, name string, dec *json.Decoder) error {
+	invalid := fail(400, "invalid_"+name)
+	switch name {
+	case "provider":
+		var v *analysis.Provider
+		if dec.Decode(&v) != nil {
+			return invalid
+		}
+		if v != nil {
+			if _, err := analysis.Authorize(tenant, *v); err != nil {
+				return fail(422, "provider_not_authorized")
+			}
+		}
+		p.Provider = v
+	case "destinationRefs":
+		var v []string
+		if dec.Decode(&v) != nil {
+			return invalid
+		}
+		slices.Sort(v)
+		p.DestinationRefs = slices.Compact(v)
+		for _, id := range v {
+			if _, err := sites.Find(sites.Notify, tenant, id); err != nil {
+				return fail(422, "destination_not_authorized")
+			}
+		}
+	case "recognitionEnabled":
+		p.RecognitionEnabled = false
+		if dec.Decode(&p.RecognitionEnabled) != nil {
+			return invalid
+		}
+	case "knowledgeRef":
+		p.KnowledgeRef = ""
+		if dec.Decode(&p.KnowledgeRef) != nil {
+			return invalid
+		}
+		if p.KnowledgeRef != "" {
+			if _, err := sites.Find(sites.Embedding, tenant, p.KnowledgeRef); err != nil {
+				return fail(422, "knowledge_not_authorized")
+			}
+		}
+	case "retentionDays":
+		var v map[string]int
+		if dec.Decode(&v) != nil {
+			return invalid
+		}
+		if !retention.Allowed(tenant, v) {
+			return fail(422, "retention_not_authorized")
+		}
+		p.RetentionDays = v
+	}
+	return nil
 }
 
 func patchSettings(q *request) (result, error) {
@@ -136,20 +250,19 @@ func patchSettings(q *request) (result, error) {
 				return result{}, fail(400, "invalid_transitions")
 			}
 			v.Settings.Transitions = rules
-		case "provider":
+		case "remindMinutes":
+			var n int
+			if dec.Decode(&n) != nil || n < 1 || n > 1440 {
+				return result{}, fail(400, "invalid_remindMinutes")
+			}
+			v.Settings.RemindMinutes = n
+		case "provider", "destinationRefs", "recognitionEnabled", "knowledgeRef", "retentionDays":
 			if !slices.Contains(q.actor.Permissions, "members:manage") {
 				return result{}, fail(403, "forbidden")
 			}
-			var p *analysis.Provider
-			if dec.Decode(&p) != nil {
-				return result{}, fail(400, "invalid_provider")
+			if err := v.Settings.patch(tenant, name, dec); err != nil {
+				return result{}, err
 			}
-			if p != nil {
-				if _, err := analysis.Authorize(tenant, *p); err != nil {
-					return result{}, fail(422, "provider_not_authorized")
-				}
-			}
-			v.Settings.Provider = p
 		default:
 			return result{}, fail(400, "invalid_settings")
 		}

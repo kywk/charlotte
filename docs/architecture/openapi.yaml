@@ -1238,6 +1238,66 @@ paths:
                 $ref: '#/components/schemas/Notification'
         default:
           $ref: '#/components/responses/Error'
+  /deliveries:
+    get:
+      operationId: listDeliveries
+      summary: 通知投遞紀錄
+      tags:
+      - notifications
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, delivered, failed, cancelled]
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [inbox, email, webhook]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryPage'
+        default:
+          $ref: '#/components/responses/Error'
+  /deliveries/{id}/retry:
+    post:
+      operationId: retryDelivery
+      summary: 重新投遞已失敗的外部通知
+      tags:
+      - notifications
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+      - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '202':
+          description: 已排入重試
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        default:
+          $ref: '#/components/responses/Error'
   /metrics:
     get:
       operationId: readMetrics
@@ -1276,7 +1336,8 @@ paths:
         required: false
         schema:
           type: string
-          minLength: 1
+          enum: [day, week, month]
+          default: day
       responses:
         '200':
           description: 成功
@@ -1284,6 +1345,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricPage'
+        default:
+          $ref: '#/components/responses/Error'
+  /metrics/cases:
+    get:
+      operationId: listMetricCases
+      summary: 統計明細
+      tags:
+      - metrics
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: systemId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: teamId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: bucket
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [day, week, month]
+          default: day
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricCasePage'
         default:
           $ref: '#/components/responses/Error'
   /audit:
@@ -1994,6 +2104,10 @@ components:
           minimum: 0
         input:
           $ref: '#/components/schemas/Intake'
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
     CaseSummary:
       type: object
       additionalProperties: false
@@ -2101,6 +2215,10 @@ components:
         nextStep:
           type: string
           minLength: 1
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
         assessment:
           $ref: '#/components/schemas/SupportView'
         allowedActions:
@@ -2932,6 +3050,8 @@ components:
           minLength: 1
         audiences:
           type: array
+          description: 可讀的團隊識別碼，或單獨一個 * 表示租戶內所有承辦團隊。
+          minItems: 1
           items:
             type: string
             minLength: 1
@@ -2962,8 +3082,21 @@ components:
         solution:
           type: string
           minLength: 1
+        caseId:
+          type: string
+          description: 來源案件，僅讀者可讀該案時提供。
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewReason:
+          type: string
+          description: 最近一次審核理由，僅提案人與審核人員可見。
+          minLength: 1
         audiences:
           type: array
+          description: 可讀的團隊識別碼，或單獨一個 * 表示租戶內所有承辦團隊。
+          minItems: 1
           items:
             type: string
             minLength: 1
@@ -3357,8 +3490,9 @@ components:
           - $ref: '#/components/schemas/Provider'
           - type: 'null'
         knowledgeRef:
+          description: 歷史案例向量模型的核准識別碼，空字串表示只用字面搜尋。僅成員管理者可讀寫。
           type: string
-          pattern: ^[A-Za-z0-9._-]{1,128}$
+          pattern: ^[A-Za-z0-9._-]{0,128}$
         calendar:
           $ref: '#/components/schemas/Calendar'
         transitions:
@@ -3380,6 +3514,7 @@ components:
               reasonRequired:
                 type: boolean
         retentionDays:
+          description: 各類資料的保存天數，未列者為待設定且不刪除。整份替換，須在部署端核准的範圍內，否則回 422 retention_not_authorized。僅成員管理者可讀寫。
           type: object
           additionalProperties: false
           properties:
@@ -3407,30 +3542,20 @@ components:
             audit:
               type: integer
               minimum: 1
-        channels:
-          type: array
-          items:
-            type: string
-            enum:
-            - inbox
-            - email
-            - webhook
+        remindMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: 期限前幾分鐘提醒承辦人，預設 30。
         destinationRefs:
           type: array
+          description: 站內通知以外的投遞目的地。僅成員管理者可讀寫，須為部署端核准的識別碼。
           items:
             type: string
             pattern: ^[A-Za-z0-9._-]{1,128}$
         recognitionEnabled:
           type: boolean
-        attachmentStoreRef:
-          type: string
-          pattern: ^[A-Za-z0-9._-]{1,128}$
-        maxParallelSources:
-          type: integer
-          minimum: 1
-        workflow:
-          type: string
-          description: 租戶目前採用的流程版本
+          description: 是否允許將附件送往核准的辨識端點。僅成員管理者可讀寫。
     PolicyView:
       type: object
       additionalProperties: false
@@ -3443,12 +3568,75 @@ components:
           minimum: 0
         settings:
           $ref: '#/components/schemas/Policy'
+        approved:
+          $ref: '#/components/schemas/Approvals'
+    Approvals:
+      type: object
+      description: 部署端核准的可選項目，僅成員管理者可見。不含端點與憑證。
+      additionalProperties: false
+      required:
+      - destinations
+      - recognition
+      - embeddings
+      - retention
+      properties:
+        destinations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovedSite'
+        recognition:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovedSite'
+        embeddings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovedSite'
+        retention:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - tenantId
+            - category
+            - minDays
+            - maxDays
+            properties:
+              tenantId:
+                type: string
+                minLength: 1
+              category:
+                type: string
+                enum: [draft, attachment, contact, evidence, analysis, case, knowledge, audit]
+              minDays:
+                type: integer
+                minimum: 1
+              maxDays:
+                type: integer
+                minimum: 1
+    ApprovedSite:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        kind:
+          type: string
+          enum: [ocr, multimodal, embedding, email, webhook]
+        external:
+          type: boolean
     Notification:
       type: object
       additionalProperties: false
       required:
       - id
       - at
+      - kind
       - title
       - read
       properties:
@@ -3461,11 +3649,72 @@ components:
         title:
           type: string
           minLength: 1
+        kind:
+          type: string
+          enum: [incident_fixed, case_assigned, deadline_soon, deadline_overdue]
         caseId:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        incidentId:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
         read:
           type: boolean
+    Delivery:
+      type: object
+      description: 一則通知在一個管道的投遞紀錄，不含通知以外的案件內容。
+      additionalProperties: false
+      required:
+      - id
+      - notificationId
+      - kind
+      - recipientId
+      - channel
+      - state
+      - attempts
+      - updatedAt
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        notificationId:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        kind:
+          type: string
+          enum: [incident_fixed, case_assigned, deadline_soon, deadline_overdue]
+        recipientId:
+          type: string
+          minLength: 1
+        channel:
+          type: string
+          enum: [inbox, email, webhook]
+        destination:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        state:
+          type: string
+          enum: [pending, delivered, failed, cancelled]
+        attempts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - at
+            properties:
+              at:
+                type: string
+                format: date-time
+              finishedAt:
+                type: string
+                format: date-time
+              outcome:
+                type: string
+                minLength: 1
+        updatedAt:
+          type: string
+          format: date-time
     Audit:
       type: object
       additionalProperties: false
@@ -3474,7 +3723,6 @@ components:
       - at
       - action
       - result
-      - requestId
       properties:
         id:
           type: string
@@ -3488,18 +3736,12 @@ components:
         action:
           type: string
           minLength: 1
-        reason:
-          type: string
-          minLength: 1
         resourceId:
           type: string
-          pattern: ^[A-Za-z0-9._-]{1,128}$
+          minLength: 1
         result:
           type: string
           minLength: 1
-        requestId:
-          type: string
-          pattern: ^[A-Za-z0-9._-]{1,128}$
     Metric:
       type: object
       additionalProperties: false
@@ -3537,6 +3779,59 @@ components:
         reopened:
           type: integer
           minimum: 0
+    MetricCase:
+      type: object
+      description: 統計使用的一件案件。相同篩選條件的全部明細可重算各區間數值。
+      additionalProperties: false
+      required:
+      - caseId
+      - number
+      - bucket
+      - teamId
+      - receivedAt
+      - incidentIds
+      - reopened
+      - firstReply
+      - resolution
+      properties:
+        caseId:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        number:
+          type: string
+          minLength: 1
+        bucket:
+          type: string
+          minLength: 1
+        systemId:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+        teamId:
+          type: string
+          minLength: 1
+        receivedAt:
+          type: string
+          format: date-time
+        incidentIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9._-]{1,128}$
+        reopened:
+          type: integer
+          minimum: 0
+        handlingMinutes:
+          type: integer
+          minimum: 0
+          description: 各輪從受理或重開至解決的工作分鐘合計，已扣除適用的待補件暫停。尚未解決時省略。
+        firstReply:
+          $ref: '#/components/schemas/Punctuality'
+        resolution:
+          $ref: '#/components/schemas/Punctuality'
+    Punctuality:
+      type: string
+      description: 任一輪逾期即為 late。not_due 表示期限未到且尚未完成，不列入分母。
+      enum: [on_time, late, not_due]
     Preference:
       type: object
       additionalProperties: false
@@ -3762,6 +4057,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+        nextCursor:
+          type: string
+          minLength: 1
+    DeliveryPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delivery'
+        nextCursor:
+          type: string
+          minLength: 1
+    MetricCasePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricCase'
         nextCursor:
           type: string
           minLength: 1

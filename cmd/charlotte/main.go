@@ -69,6 +69,7 @@ func run() error {
 		for range 4 {
 			workers.Go(func() { work(ctx, health) })
 		}
+		workers.Go(func() { schedule(ctx, health) })
 	}
 	<-ctx.Done()
 	stop()
@@ -84,6 +85,25 @@ func run() error {
 		return serveErr
 	}
 	return err
+}
+
+// New tenants can appear at any time, so recurring work is topped up each minute.
+func schedule(ctx context.Context, h *platform.Health) {
+	for {
+		wait := time.Second
+		if h.Ready(ctx) {
+			wait = time.Minute
+			if err := jobs.Schedule(ctx, h.DB); err != nil && ctx.Err() == nil {
+				h.JobErrors.Add(1)
+				slog.Warn("recurring jobs not scheduled")
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
 }
 
 func work(ctx context.Context, h *platform.Health) {

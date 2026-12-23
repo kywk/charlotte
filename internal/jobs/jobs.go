@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -42,11 +43,11 @@ func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.
 		return false, err
 	}
 	work := limited
-	if j.kind == "analysis" {
-		renewed, stop := context.WithCancelCause(detached)
+	if slices.Contains(renewed, j.kind) {
+		held, stop := context.WithCancelCause(detached)
 		defer stop(nil)
-		go j.renew(renewed, stop, ctx.Done(), db, lease)
-		work = renewed
+		go j.renew(held, stop, ctx.Done(), db, lease)
+		work = held
 	}
 	err = j.execute(work, db)
 	if err == nil {
@@ -122,12 +123,48 @@ func claim(ctx context.Context, db *pgxpool.Pool, worker string, lease time.Dura
 const owned = ` WHERE tenant_id=$1 AND id=$2 AND worker_id=$3 AND generation=$4
     AND status='running' AND lease_until > clock_timestamp()`
 
+// Kinds that wait on an outside service keep their lease until they finish.
+var renewed = []string{"analysis", "scan_attachment", "recognition", "embed_article", "delivery", "purge_expired"}
+
+// Kinds that every tenant always has queued. A run ends by calling again, never
+// as completed. The jobs_recurring index keeps them unique.
+var recurring = []string{}
+
+// Schedule adds the recurring jobs of tenants that do not have them yet.
+func Schedule(ctx context.Context, db *pgxpool.Pool) error {
+	_, err := db.Exec(ctx, `INSERT INTO jobs(tenant_id,kind)
+ SELECT t.id,k.kind FROM tenants t CROSS JOIN unnest($1::text[]) k(kind)
+ WHERE NOT EXISTS(SELECT FROM jobs j WHERE j.tenant_id=t.id AND j.kind=k.kind AND j.status<>'completed')
+ ON CONFLICT DO NOTHING`, recurring)
+	return err
+}
+
+// again releases the job and makes it due after delay, in the same transaction
+// as the work it reports.
+func (j job) again(ctx context.Context, tx pgx.Tx, delay time.Duration) error {
+	return checkLease(tx.Exec(ctx, `UPDATE jobs SET status='pending', worker_id=NULL, lease_until=NULL,
+ run_at=clock_timestamp()+$5::bigint * interval '1 microsecond'`+owned,
+		j.tenant, j.id, j.worker, j.generation, delay.Microseconds()))
+}
+
 func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
-	if j.kind == "log_investigation" {
+	switch j.kind {
+	case "log_investigation":
 		return j.investigate(ctx, db)
-	}
-	if j.kind == "analysis" {
+	case "analysis":
 		return j.analyze(ctx, db)
+	case "scan_attachment":
+		return j.scanAttachment(ctx, db)
+	case "recognition":
+		return j.recognize(ctx, db)
+	case "embed_article":
+		return j.embedArticle(ctx, db)
+	case "delivery":
+		return j.deliver(ctx, db)
+	case "scan_deadlines":
+		return j.scanDeadlines(ctx, db)
+	case "purge_expired":
+		return j.purgeExpired(ctx, db)
 	}
 	if j.kind == "synthetic_investigation" {
 		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {

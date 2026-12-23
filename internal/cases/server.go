@@ -41,6 +41,10 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 	s.handle(probeRoute, nil)
 	s.handle("POST /api/v1/cases/{id}/investigations/{runId}/retry", retryInvestigation)
 	s.registerIncidents()
+	s.registerAttachments()
+	s.registerKnowledge()
+	s.registerNotifications()
+	s.registerMetrics()
 	s.handle("POST /api/v1/cases", createCase)
 	s.handle("GET /api/v1/cases", listCases)
 	s.handle("GET /api/v1/cases/{id}", getCase)
@@ -128,6 +132,41 @@ func (q *request) page() (string, int, error) {
 
 type handler func(*request) (result, error)
 
+// permitted checks the grant for a whole resource. Handlers then apply team,
+// case and ownership scope.
+func permitted(a identity.Actor, path string, write bool) bool {
+	has := func(grant string) bool { return slices.Contains(a.Permissions, grant) }
+	resource, rest, _ := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
+	switch resource {
+	case "log-sources":
+		return has("sources:manage")
+	case "audit":
+		return has("audit:read")
+	case "deliveries":
+		return has("members:manage")
+	case "metrics":
+		return has("cases:read") && has("metrics:read")
+	case "notifications":
+		// Marking one's own notice as read changes no case.
+		return has("cases:read")
+	case "knowledge":
+		if strings.HasSuffix(rest, "/reviews") {
+			return has("knowledge:review")
+		}
+		if !write && has("knowledge:review") {
+			return true
+		}
+	case "settings":
+		if has("members:manage") {
+			return true
+		}
+		if !slices.Contains(a.Roles, "support_lead") {
+			return false
+		}
+	}
+	return has("cases:read") && (!write || has("cases:write"))
+}
+
 func (s *server) handle(pattern string, run handler) {
 	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		a, ok := identity.Authenticate(s.db, w, r)
@@ -139,13 +178,7 @@ func (s *server) handle(pattern string, run handler) {
 			r.Method = http.MethodGet
 		}
 		write := r.Method != http.MethodGet
-		ok = slices.Contains(a.Permissions, "cases:read") && (!write || slices.Contains(a.Permissions, "cases:write"))
-		if strings.HasPrefix(r.URL.Path, "/api/v1/log-sources") {
-			ok = slices.Contains(a.Permissions, "sources:manage")
-		}
-		if r.URL.Path == "/api/v1/settings" {
-			ok = slices.Contains(a.Permissions, "members:manage") || ok && slices.Contains(a.Roles, "support_lead")
-		}
+		ok = permitted(a, r.URL.Path, write)
 		if !ok {
 			identity.Problem(w, 403, "forbidden")
 			return
