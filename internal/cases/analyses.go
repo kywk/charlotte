@@ -2,8 +2,10 @@ package cases
 
 import (
 	"errors"
+	"regexp"
 
 	"charlotte/internal/analysis"
+	"charlotte/internal/investigation"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -36,4 +38,63 @@ func (r round) describe(data map[string]any) {
 	case analysis.Failed:
 		data["nextStep"] = "分析未能完成，可沿用現有時間線與缺口交接。"
 	}
+}
+
+func (r round) usable() bool { return r.state == analysis.Completed && r.result != nil }
+
+func (r round) cites(kind string) bool {
+	for _, c := range r.manifest.Evidence {
+		if c.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// apply shows only conclusions whose evidence is still readable and unchanged.
+// Once anything is withdrawn, the reader keeps the conservative assessment.
+func (r round) apply(data map[string]any, evidence []investigation.Evidence, engineering bool) {
+	current := make(map[string]investigation.Evidence, len(evidence))
+	for _, e := range evidence {
+		current[e.ID] = e
+	}
+	a, removed := analysis.Filter(*r.result, r.manifest, func(c analysis.Citation) bool {
+		e, ok := current[c.EvidenceID]
+		return ok && e.Kind == c.Kind && analysis.DigestOf(e) == c.Digest
+	})
+	a = analysis.Reveal(analysis.Rank(a, r.manifest), r.manifest)
+	if engineering {
+		data["analysis"] = a
+	}
+	if !removed {
+		data["assessment"] = r.assessment(a)
+	}
+}
+
+var citedAliases = regexp.MustCompile(`\b[EL][0-9]+\b(?:\s*(?:[、,，/及和與]|至)\s*[EL][0-9]+\b)*`)
+var citedAlias = regexp.MustCompile(`[EL][0-9]+`)
+
+// Models may repeat an alias in prose, where it means nothing to the reader.
+func (r round) plain(text string) string {
+	return citedAliases.ReplaceAllStringFunc(text, func(match string) string {
+		for _, id := range citedAlias.FindAllString(match, -1) {
+			if _, ok := r.manifest.Evidence[id]; !ok {
+				return match
+			}
+		}
+		return "調查紀錄"
+	})
+}
+
+func (r round) assessment(a analysis.Analysis) map[string]any {
+	steps := make([]string, 0, len(a.NextSteps))
+	for _, step := range a.NextSteps {
+		steps = append(steps, r.plain(step))
+	}
+	view := map[string]any{"preliminary": true, "summary": "初步研判，仍待查證。" + r.plain(a.Summary),
+		"nextSteps": steps, "suggestedReply": r.plain(a.SuggestedReply)}
+	if len(a.Hypotheses) > 0 && a.Hypotheses[0].Confidence != "證據不足" {
+		view["possibleSystem"] = r.plain(a.Hypotheses[0].SuspectedSystem)
+	}
+	return view
 }

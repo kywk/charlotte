@@ -206,27 +206,16 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		return result{status: 200, data: data}, nil
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
+	analyzed := latest.usable() && ref.Progress == "completed" && ref.ID == f.RunID && report.SelectedID != ""
 	if engineering {
 		if report.SelectedID != "" && slices.Contains([]string{"verifying", "analyzing", "completed"}, ref.Progress) {
 			q.lookup = report.Lookup(current, q.actor.TenantID, id, runID, actor, q.actor.UserID)
 		}
-		data["evidence"] = report.Evidence
-		if report.Evidence == nil {
-			delete(data, "evidence")
-		}
-		if len(report.Gaps) > 0 {
-			data["gaps"] = report.Gaps
-		}
-		// Runs after the last transaction, with whatever this reader may see now.
-		q.project = func(extra []investigation.Evidence, gaps []string) {
-			if len(extra) > 0 {
-				data["evidence"] = slices.Concat(report.Evidence, extra)
-			}
-			if len(gaps) > 0 {
-				data["gaps"] = slices.Concat(report.Gaps, gaps)
-			}
-		}
 	} else {
+		// Support reads what the investigator could verify, never the references.
+		if analyzed && latest.cites("location") {
+			q.lookup = report.Lookup(current, q.actor.TenantID, id, runID, actor, actor)
+		}
 		for i := range report.Coverage {
 			report.Coverage[i].Sources = nil
 		}
@@ -250,5 +239,20 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		}
 	}
 	latest.describe(data)
+	// Runs after the last transaction, with only what could be verified for this read.
+	q.project = func(extra []investigation.Evidence, gaps []string) {
+		evidence := slices.Concat(report.Evidence, extra)
+		if engineering {
+			if len(evidence) > 0 {
+				data["evidence"] = evidence
+			}
+			if all := slices.Concat(report.Gaps, gaps); len(all) > 0 {
+				data["gaps"] = all
+			}
+		}
+		if analyzed {
+			latest.apply(data, evidence, engineering)
+		}
+	}
 	return result{status: 200, data: data}, nil
 }
