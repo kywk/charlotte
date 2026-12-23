@@ -32,7 +32,7 @@ const y = (value: number) => top + (1 - value / (step.value * 4)) * (height - to
 
 // A bucket without a value breaks the line. Its neighbours still show as points.
 // Earlier series get larger points, so equal values stay visible behind each other.
-const lines = computed(() => props.series.map((line, index) => ({ ...line, r: 4 + 2 * (props.series.length - 1 - index),
+const lines = computed(() => props.series.map((line, index) => ({ ...line, r: 4 + 4 * (props.series.length - 1 - index),
   path: line.values.map((value, i) => value === undefined ? ''
     : (line.values[i - 1] === undefined ? 'M' : 'L') + x(i) + ' ' + y(value)).join(''),
   dots: line.values.flatMap((value, i) => value !== undefined && (props.labels.length <= 14
