@@ -20,7 +20,12 @@ export async function as(browser: Browser, tenant: string, username: string) {
 /** Checks for sideways scrolling and, with SCREENSHOTS set to a directory, saves every size and theme. */
 export async function shots(page: Page, name: string) {
   const dir = process.env.SCREENSHOTS
-  await page.addStyleTag({ content: '* { transition: none !important }' })
+  // A constructed sheet, because the content security policy refuses inline styles.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('* { transition: none !important }')
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  })
   for (const [size, width, height] of [['wide', 1280, 900], ['narrow', 390, 844]] as const) {
     await page.setViewportSize({ width, height })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name + ' ' + size).toBeLessThanOrEqual(0)
