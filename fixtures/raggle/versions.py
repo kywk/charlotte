@@ -29,8 +29,6 @@ DATA = {
 
 
 def publish(storage, writers):
-    # Bloodhound still uses the old names of Raggle.
-    os.environ["DOGSTACK_CHECKOUT"] = os.environ["RAGGLE_CHECKOUT"]
     sys.path.insert(0, str(Path(os.environ["BLOODHOUND_CHECKOUT"]) / "tests"))
     from ci_incident import CI, build
 
@@ -40,7 +38,7 @@ def publish(storage, writers):
         mode = ["preview"] if run == "preview" else ["release", "--skip-embed"]
         subprocess.run(["sh", CI / "backend.sh", *mode, "--service", service, "--repo", args.repo,
                         "--commit", args.commit, "--bundle", args.bundle, "--select"],
-                       env={**os.environ, "RAGGLE_DSN": writers[service], "DOGSTACK_DSN": writers[service]}, check=True)
+                       env={**os.environ, "RAGGLE_DSN": writers[service]}, check=True)
 
     def at(hm):
         return datetime.fromisoformat("2026-01-02T" + hm + ":00Z") if hm else None
