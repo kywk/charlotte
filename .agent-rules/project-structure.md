@@ -30,6 +30,8 @@
 ├── db/migration/  # Flyway 版本化遷移
 ├── deploy/  # 發布包、systemd、Compose、備份還原、合成資料庫與驗收腳本
 ├── web/  # Vue 工作台、型別化用戶端、瀏覽器驗收與 Go 內嵌
+│   ├── src/case/  # 案件頁的讀取、操作、回覆、補件與重試
+│   └── e2e/  # Chrome 流程
 ├── tests/service/  # 實際程序、合成身分與 HTTP 驗收
 ├── docs/
 │   ├── adr/  # 已確認的架構決策

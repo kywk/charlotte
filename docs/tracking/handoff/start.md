@@ -1,6 +1,6 @@
 # Charlotte 接手入口
 
-第 8–13 批 CH-44–54 的程式與合成驗收見[第 13 批紀錄](../devlog/ch-52.md)。第 14 批 [CH-55 工作台改版](../devlog/ch-55.md)沿用相同介面與權限，[CH-56](../devlog/ch-56.md) 改善載入與操作連續性，完成三項重構，並列出其餘待選項目。接續 CH-43 第 4 階段與部署端試點。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。
+第 8–13 批 CH-44–54 的程式與合成驗收見[第 13 批紀錄](../devlog/ch-52.md)。第 14 批 [CH-55 工作台改版](../devlog/ch-55.md)沿用相同介面與權限，[CH-56](../devlog/ch-56.md) 改善載入與操作連續性，待辦改由伺服器列出與計數，並完成三項重構。接續 CH-43 第 4 階段與部署端試點。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。
 
 ## 故障定位與通報試點
 
@@ -18,7 +18,7 @@
 |---|---|
 | 程式 | `main` 的 `41963c4` 起，直連模型、多模態辨識、直連 A2A 與 Corgi 都經 Rudy `v0.1.2` |
 | 資料庫 | V13。下一個遷移從 V14 起 |
-| 合成驗收 | [CH-54](../devlog/ch-52.md) 空庫重播 190 個 Go 頂層測試及 62 條 Chrome 流程通過。另驗四服務回滾、Husky 替身與隔離補查。[CH-43 整合驗收](../devlog/ch-43.md#第-4-階段整合驗收)含補測共 192 個 Go 頂層測試與 62 條 Chrome 流程通過 |
+| 合成驗收 | [CH-54](../devlog/ch-52.md) 空庫重播 190 個 Go 頂層測試及 62 條 Chrome 流程通過。另驗四服務回滾、Husky 替身與隔離補查。[CH-43 整合驗收](../devlog/ch-43.md#第-4-階段整合驗收)含補測共 192 個 Go 頂層測試與 62 條 Chrome 流程通過。[CH-56](../devlog/ch-56.md#驗證) 重播 94 個服務測試與 75 條 Chrome 流程，未含版本查證、隔離補查及發布包 |
 | 上線條件 | 仍須完成下列 CH-43 第 4 階段與私有試點 |
 
 ## CH-43 第 4 階段
@@ -55,6 +55,8 @@
 
 ## 可另立任務的事項
 
+- **結構**　[CH-56 評估](../devlog/ch-56.md#結構評估)第 4–6 項尚未進行。
+- **連線**　HTTP 伺服器只限制標頭讀取時間，本文上傳過慢時依賴反向代理中斷。
 - **部署**　clamd 連線未加密，須放在隔離網路。
 - **整合**　MCP 未提供 OAuth 受保護資源探索。Charlotte 不是授權伺服器，權杖由部署端配置，改接外部授權伺服器時才需要。
 

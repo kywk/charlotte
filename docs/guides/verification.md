@@ -33,6 +33,8 @@ C38 的還原案例會在本機 Docker 的測試資料庫內執行 `pg_dump` 與
 | [C35](../../tests/service/retention_test.go) | 逐類到期清除，掃描所有文字欄位確認無殘留。未核准時不刪除，檔案刪除失敗時保留待重試。 |
 | [附件與知識庫](../../web/e2e/files.spec.ts)、[營運頁](../../web/e2e/operations.spec.ts)、[統計](../../web/e2e/metrics.spec.ts) | Chrome 逐欄帶入線索、審核與撤回、重試投遞、設定衝突保留輸入、由統計查到明細。 |
 | C36　[無障礙](../../web/e2e/accessibility.spec.ts)、[偏好](../../web/e2e/preferences.spec.ts)、[錯誤恢復](../../web/e2e/recovery.spec.ts)、[角色](../../web/e2e/roles.spec.ts) | 九畫面在 1280 與 390 寬、兩種主題下的對比、焦點、名稱與觸控目標。以鍵盤受理與篩選，重新登入後套用個人設定。斷線、逾時、撤權與衝突時保留輸入。六種角色的頁面與伺服器授權一致。 |
+| [操作連續性](../../web/e2e/continuity.spec.ts)、[案件表單](../../web/e2e/caseforms.spec.ts) | Chrome 換頁後還原未送出內容、認領只更新該列、第一頁以外的待辦仍計入並列出、讀取失敗或版本衝突後保留各表單輸入。 |
+| [待辦分類](../../tests/service/views_test.go) | 各分類的清單與筆數一致，涵蓋暫停計時、逾期、已解決、其他團隊與篩選條件。 |
 | C38　[觀測](../../tests/service/telemetry_test.go)、[還原](../../tests/service/recovery_test.go)、[內嵌](../../tests/service/release_test.go) | 掃描實際 `/metrics` 與 OTLP 內容，確認只有固定標籤。以真實備份還原，撤回與到期重新套用，外部替身收到的請求數不變。版本不符時 API 拒絕服務。 |
 | [管道設定與雙角色](../../web/e2e/provider.spec.ts)、[分析結果](../../web/e2e/analysis.spec.ts) | Chrome 停用與改設管道、版本衝突、帶入草稿後人工確認回覆、由假設跳到反對證據。 |
 
