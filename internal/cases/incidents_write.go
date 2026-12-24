@@ -84,6 +84,10 @@ func updateIncident(q *request, i Incident) (result, error) {
 		return result{}, err
 	}
 	if fixed {
+		_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET state='cancelled',version=version+1,cancel_reason='incident_fixed' WHERE tenant_id=$1 AND incident_id=$2 AND state IN ('pending','waiting','manual')`, q.actor.TenantID, i.ID)
+		if err != nil {
+			return result{}, err
+		}
 		// Fan out the shared repair event without changing individual case state or replies.
 		err = notify.IncidentFixed(q.ctx, q.tx, q.actor.TenantID, i.ID, i.Version, q.now)
 		if err != nil {

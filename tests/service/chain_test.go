@@ -417,9 +417,11 @@ func TestChainC2Reference(t *testing.T) {
 	}
 }
 
-func TestFaultGraphC44(t *testing.T) {
+func TestFaultGraphC44(t *testing.T)    { faultFlow(t, false) }
+func TestFaultPagesC54C56(t *testing.T) { faultFlow(t, true) }
+func faultFlow(t *testing.T, checkAPI bool) {
 	t.Setenv("CHARLOTTE_FAULT_TENANTS", t.Name())
-	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"TestFaultGraphC44":{"c":"驗證"}}`)
+	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"`+t.Name()+`":{"c":"驗證"}}`)
 	var sites []*chainSite
 	for i, name := range []string{"a", "b", "c", "d"} {
 		site := chainEntry(name)
@@ -454,7 +456,10 @@ func TestFaultGraphC44(t *testing.T) {
 	if p.Manual || p.Token == "" || p.Team != "desk" || p.Target != graph.Candidates[0].Target {
 		t.Fatal(p)
 	}
-	if os.Getenv("CHARLOTTE_BROWSER") == "1" {
+	if !checkAPI && os.Getenv("CHARLOTTE_BROWSER") == "1" {
 		workbench(t, "http://"+address(t), base, password, "fault.spec.ts")
+	}
+	if checkAPI {
+		verifyPage(t, c, admin, p.Token)
 	}
 }

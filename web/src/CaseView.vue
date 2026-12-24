@@ -7,6 +7,7 @@ import { useSession } from './session'
 import { actions, fields, incidentList, progress, providerStates, repairs, resource, statuses,
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
 import FaultPanel from './FaultPanel.vue'
+import PagePanel from "./PagePanel.vue"
 import type { FaultGraph } from './fault'
 import EvidenceView from './EvidenceView.vue'
 import CoverageView from './CoverageView.vue'
@@ -232,6 +233,7 @@ function logReply() {
       <p>首次回應期限　{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}　處理期限　{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</p>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
       <FaultPanel v-if="data.graph" :graph="data.graph" :engineer="!!engineer" :evidence="data.run?.evidence" />
+      <PagePanel v-if="data.graph?.revision" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
         <button :aria-pressed="tab === 'work'" @click="tab = 'work'">{{ engineer ? '處理、回覆與證據' : '處理與回覆' }}</button>

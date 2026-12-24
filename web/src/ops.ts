@@ -1,5 +1,5 @@
 export const noticeKinds = {
-  incident_fixed: '系統異常已修復', case_assigned: '案件指派', deadline_soon: '期限將至', deadline_overdue: '期限已過',
+  fault_page: '故障通報', incident_fixed: '系統異常已修復', case_assigned: '案件指派', deadline_soon: '期限將至', deadline_overdue: '期限已過',
 }
 export interface Notice {
   id: string; at: string; kind: keyof typeof noticeKinds; title: string; caseId?: string; incidentId?: string; read: boolean

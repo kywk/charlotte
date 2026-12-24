@@ -19,7 +19,7 @@ const other = "other"
 var known = map[string][]string{
 	"method": {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"},
 	"kind": {"log_investigation", "analysis", "scan_attachment", "recognition", "embed_article", "delivery",
-		"scan_deadlines", "purge_expired", "cleanup_expired_sessions", "synthetic_investigation"},
+		"fault_page", "scan_deadlines", "purge_expired", "cleanup_expired_sessions", "synthetic_investigation"},
 	"result": {
 		// jobs
 		"completed", "failed", "lease_lost",

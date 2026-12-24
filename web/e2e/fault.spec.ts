@@ -26,3 +26,23 @@ for (const user of ['dev', 'alice']) {
     await expect(panel.locator('summary').first()).toBeVisible()
   })
 }
+
+test('客服直接通知，工程師認領', async ({ page }) => {
+  async function open(user: string) {
+    await page.goto('/')
+    await page.getByLabel('租戶代碼').fill('TestFaultGraphC44')
+    await page.getByLabel('帳號', { exact: true }).fill(user)
+    await page.getByLabel('密碼', { exact: true }).fill(process.env.DEMO_PASSWORD!)
+    await page.getByRole('button', { name: '本機登入' }).click()
+    await page.getByRole('link', { name: '案件中心' }).click()
+    await page.getByRole('row').filter({ hasText: '合成故障定位' }).getByRole('link').click()
+  }
+  await open('alice')
+  await page.getByLabel('通報理由').fill('已核對驗證失敗')
+  await page.getByText('確認通知值班人員').click()
+  await expect(page.getByText(/已送出，尚無已讀回條/)).toBeVisible({timeout:12000})
+  await page.context().clearCookies()
+  await open('dev')
+  await page.getByText('認領通報', { exact: true }).click()
+  await expect(page.getByText(/desk · 已認領/)).toBeVisible()
+})

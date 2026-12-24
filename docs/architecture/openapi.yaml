@@ -712,6 +712,83 @@ paths:
         '409': {description: version_conflict}
         '422': {description: invalid_directory}
         default: {$ref: '#/components/responses/Error'}
+  /cases/{id}/pages:
+    get:
+      operationId: listPages
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 通報清單或通報操作結果}
+        '409': {description: stale_preview 或 page_conflict}
+        '422': {description: reason_required}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: confirmPage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+                token: {type: string}
+                incidentId: {type: string}
+      responses:
+        '200': {description: 通報清單或通報操作結果}
+        '409': {description: stale_preview 或 page_conflict}
+        '422': {description: reason_required}
+        default: {$ref: '#/components/responses/Error'}
+  /cases/{id}/pages/{pageId}/claim:
+    post:
+      operationId: claimPage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: pageId, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+                token: {type: string}
+                incidentId: {type: string}
+      responses:
+        '200': {description: 通報清單或通報操作結果}
+        '409': {description: stale_preview 或 page_conflict}
+        '422': {description: reason_required}
+        default: {$ref: '#/components/responses/Error'}
+  /cases/{id}/pages/{pageId}/cancel:
+    post:
+      operationId: cancelPage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: pageId, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+                token: {type: string}
+                incidentId: {type: string}
+      responses:
+        '200': {description: 通報清單或通報操作結果}
+        '409': {description: stale_preview 或 page_conflict}
+        '422': {description: reason_required}
+        default: {$ref: '#/components/responses/Error'}
   /cases/{id}/routing:
     get:
       operationId: getRoutePreview
@@ -3931,7 +4008,7 @@ components:
           minLength: 1
         kind:
           type: string
-          enum: [incident_fixed, case_assigned, deadline_soon, deadline_overdue]
+          enum: [fault_page, incident_fixed, case_assigned, deadline_soon, deadline_overdue]
         caseId:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
@@ -3962,7 +4039,7 @@ components:
           pattern: ^[A-Za-z0-9._-]{1,128}$
         kind:
           type: string
-          enum: [incident_fixed, case_assigned, deadline_soon, deadline_overdue]
+          enum: [fault_page, incident_fixed, case_assigned, deadline_soon, deadline_overdue]
         recipientId:
           type: string
           minLength: 1

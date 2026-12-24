@@ -1,6 +1,6 @@
 # Charlotte 接手入口
 
-已交付[第 11 批責任目錄與輪班](../devlog/ch-49.md)。接續第 12 批 CH-50、CH-51。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。四服務依[發版指南](../../guides/evidence.md)用 Raggle cb15913。第 8–13 批整合分支為 feature/fault-routing，每批快轉合併並做必要整合，最後完整驗收再合回 main。Raggle feature/service-deployer 最後合回 feat/multimodal-retrieval。
+已交付[第 12 批通報與認領](../devlog/ch-50.md)。接續第 13 批 CH-52、CH-53、CH-54。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。四服務依[發版指南](../../guides/evidence.md)用 Raggle cb15913。第 8–13 批整合分支為 feature/fault-routing，每批快轉合併並做必要整合，最後完整驗收再合回 main。Raggle feature/service-deployer 最後合回 feat/multimodal-retrieval。
 
 ## 正式升級前仍須完成 CH-43
 
@@ -11,7 +11,7 @@
 | 項目 | 狀態 |
 |---|---|
 | 程式 | `main` 的 `41963c4` 起，直連模型、多模態辨識、直連 A2A 與 Corgi 都經 Rudy `v0.1.2` |
-| 資料庫 | V11。下一個遷移從 V12 起 |
+| 資料庫 | V12。下一個遷移從 V13 起 |
 | 合成驗收 | C1–C40 最近一次完整重播在 [CH-41、CH-42](../devlog/ch-41.md)。CH-43 重播其中不含 Raggle 的 105 項整合測試，104 項通過 |
 | 已知失敗 | `TestPreferencesWorkbench` 在高負載時失敗，單獨執行通過 |
 

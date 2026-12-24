@@ -146,6 +146,12 @@ func (q *request) save(f *file, from, op, reason, note string) error {
 	if err != nil {
 		return err
 	}
+	if f.Status == "closed" || f.Status == "resolved" {
+		_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET state='cancelled',version=version+1,cancel_reason='case_closed' WHERE tenant_id=$1 AND case_id=$2 AND incident_id IS NULL AND state IN ('pending','waiting','manual')`, q.actor.TenantID, f.ID)
+		if err != nil {
+			return err
+		}
+	}
 	return q.event(*f, from, op, reason, note)
 }
 

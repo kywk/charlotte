@@ -194,6 +194,8 @@ func (j job) execute(ctx context.Context, db *pgxpool.Pool) error {
 		return j.recognize(ctx, db)
 	case "embed_article":
 		return j.embedArticle(ctx, db)
+	case "fault_page":
+		return j.page(ctx, db)
 	case "delivery":
 		return j.deliver(ctx, db)
 	case "scan_deadlines":

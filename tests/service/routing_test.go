@@ -38,3 +38,102 @@ func TestDirectoryC52(t *testing.T) {
 	alice := caseBrowser(t, base, password, "alice")
 	alice.caseJSON(alice.caseRequest("/routing/directory", "", "", nil), nil, 403)
 }
+
+func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
+	t.Helper()
+	var d routing.Directory
+	admin.caseJSON(admin.caseRequest("/routing/directory", "", "", nil), &d, 200)
+	d.Shifts[0].Substitute = true
+	for level := 1; level < 4; level++ {
+		shift := d.Shifts[0]
+		shift.Level = level
+		d.Shifts = append(d.Shifts, shift)
+	}
+	putRoute(admin, "rotations", "change-duty", 2, map[string]any{"shifts": d.Shifts}, 200)
+	var p struct {
+		Token       string
+		CaseVersion int
+	}
+	c.alice.caseJSON(c.alice.caseRequest(c.path+"/routing", "", "", nil), &p, 200)
+	tag := fmt.Sprintf(`"%d"`, p.CaseVersion)
+	path := c.path + "/pages"
+	confirm := func(token, key string, want int) {
+		c.alice.caseJSON(c.alice.caseRequest(path, key, tag, map[string]string{"token": token, "reason": "合成定位已核對"}), nil, want)
+	}
+	confirm(oldToken, "stale", 409)
+	confirm(p.Token, "confirm", 200)
+	confirm(p.Token, "confirm", 200)
+	confirm(p.Token, "duplicate", 409)
+	type page struct {
+		ID, State, ClaimedBy string
+		Version              int
+		Received, Sent       bool
+	}
+	var list []page
+	read := func() { c.alice.caseJSON(c.alice.caseRequest(path, "", "", nil), &list, 200) }
+	eventually(t, func() bool { read(); return len(list) == 1 && list[0].Sent })
+	if list[0].Received {
+		t.Fatal("unverified receipt")
+	}
+	var notices struct{ Items []struct{ ID, Kind string } }
+	c.dev.caseJSON(c.dev.caseRequest("/notifications", "", "", nil), &notices, 200)
+	if len(notices.Items) != 1 || notices.Items[0].Kind != "fault_page" {
+		t.Fatal(notices)
+	}
+	c.dev.caseJSON(c.dev.caseRequest("/notifications/"+notices.Items[0].ID+"/read", "receipt", "", map[string]string{}), nil, 200)
+	read()
+	if !list[0].Received {
+		t.Fatal(list)
+	}
+	action := path + "/" + list[0].ID
+	version := fmt.Sprintf(`"%d"`, list[0].Version)
+	c.alice.caseJSON(c.alice.caseRequest(action+"/claim", "wrong", version, map[string]string{}), nil, 403)
+	c.alice.caseJSON(c.alice.caseRequest(action+"/cancel", "correct", version, map[string]string{"reason": "更正"}), nil, 200)
+	c.dev.caseJSON(c.dev.caseRequest(action+"/claim", "cancelled", version, map[string]string{}), nil, 409)
+	confirm(p.Token, "reconfirm", 200)
+	eventually(t, func() bool { read(); return len(list) == 2 && list[0].Sent })
+	version = fmt.Sprintf(`"%d"`, list[0].Version)
+	action = path + "/" + list[0].ID + "/claim"
+	c.dev.caseJSON(c.dev.caseRequest(action, "claim", version, map[string]string{}), nil, 200)
+	c.dev.caseJSON(c.dev.caseRequest(action, "race", version, map[string]string{}), nil, 409)
+	read()
+	if list[0].State != "claimed" || list[0].ClaimedBy == "" || list[1].State != "cancelled" {
+		t.Fatal(list)
+	}
+	var detail caseDetail
+	c.alice.caseJSON(c.alice.caseRequest(c.path, "", "", nil), &detail, 200)
+	if detail.Record.OwnerID != "" {
+		t.Fatal("claim changed case owner")
+	}
+
+	incident := linkIncident(t, c.dev, []string{detail.Record.ID})
+	body := map[string]string{"token": p.Token, "reason": "共用異常", "incidentId": incident.ID}
+	c.alice.caseJSON(c.alice.caseRequest(path, "common", tag, body), nil, 200)
+	c.alice.caseJSON(c.alice.caseRequest(path, "repeat-common", tag, body), nil, 409)
+	eventually(t, func() bool { read(); return len(list) == 3 && list[0].Sent })
+	db := database(t)
+	shared := list[0].ID
+	advance := func(minutes int) {
+		_, err := db.Exec(t.Context(), `WITH due AS (UPDATE fault_pages SET confirmed_at=now()-$3::int*interval '1 minute'
+ WHERE tenant_id=$1 AND id=$2 RETURNING job_id) UPDATE jobs SET run_at=now() WHERE tenant_id=$1 AND id IN(SELECT job_id FROM due)`, t.Name(), shared, minutes)
+		must(t, err)
+	}
+	advance(11)
+	eventually(t, func() bool {
+		var levels []int
+		must(t, db.QueryRow(t.Context(), "SELECT array_agg(level ORDER BY level) FROM fault_dispatches WHERE tenant_id=$1 AND page_id=$2", t.Name(), shared).Scan(&levels))
+		return len(levels) == 2 && levels[0] == 0 && levels[1] == 2
+	})
+	_, err := db.Exec(t.Context(), "UPDATE memberships SET active=false,version=version+1 WHERE tenant_id=$1 AND id='dev'", t.Name())
+	must(t, err)
+	advance(16)
+	eventually(t, func() bool {
+		read()
+		for _, item := range list {
+			if item.ID == shared && item.State == "manual" {
+				return true
+			}
+		}
+		return false
+	})
+}
