@@ -109,6 +109,13 @@ test('偏好讀取失敗不擋住工作，寫入中斷後以同一操作鍵重�
   let down = true
   let lost = false
   const keys: string[] = []
+  // The alert disappears when a retry starts, before its response arrives.
+  async function savedTheme(theme: string) {
+    const response = await page.waitForResponse(r => r.url().endsWith('/api/v1/me/preferences') &&
+      r.request().method() === 'PUT' && r.request().postDataJSON().theme === theme)
+    expect(response.status()).toBe(200)
+    expect((await response.json()).theme).toBe(theme)
+  }
   await page.route('**/api/v1/me/preferences', async route => {
     if (down) return route.fulfill({ status: 503, json: { code: 'unavailable' } })
     if (route.request().method() !== 'PUT') return route.continue()
@@ -126,15 +133,13 @@ test('偏好讀取失敗不擋住工作，寫入中斷後以同一操作鍵重�
   await page.getByRole('button', { name: '重試' }).click()
   await expect.poll(() => keys.length).toBe(1)
   await expect(page.getByRole('alert')).toContainText('偏好未能儲存')
-  await page.getByRole('button', { name: '重試' }).click()
+  await Promise.all([savedTheme('light'), page.getByRole('button', { name: '重試' }).click()])
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByLabel('主題')).toHaveValue('light')
   expect(keys[1]).toBe(keys[0])
-  keys.length = 0
-  const saved = page.waitForResponse(r => r.url().endsWith('/api/v1/me/preferences') && r.request().method() === 'PUT')
-  await page.getByLabel('主題').selectOption('dark')
-  await expect.poll(() => keys.length).toBe(1)
-  expect((await saved).status()).toBe(200)
+  await Promise.all([savedTheme('dark'), page.getByLabel('主題').selectOption('dark')])
+  expect(keys).toHaveLength(3)
+  expect(keys[2]).not.toBe(keys[1])
   await page.reload()
   await expect(page.getByLabel('主題')).toHaveValue('dark')
 })
