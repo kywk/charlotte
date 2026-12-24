@@ -124,6 +124,7 @@ for (const { description, state, next } of [
     await expect(page.locator(':focus')).toHaveText('事件時間線')
 
     await page.getByRole('button', { name: '登出' }).click()
+    await expect(page.getByRole('button', { name: '本機登入' })).toBeVisible()
     await login(page, 'alice')
     await page.setViewportSize({ width: 800, height: 900 })
     await openCase(page, description)

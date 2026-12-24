@@ -139,3 +139,15 @@ test('撤權後清除案件內容', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('登入已失效或帳號已停用，請重新登入')
   await expect(page.getByLabel('租戶代碼')).toBeVisible()
 })
+
+test('按下登出後立刻離開頁面，工作階段仍會失效', async ({ page }) => {
+  await login(page, tenant, 'alice')
+  // The page unloads in the same task that sends the request.
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(item => item.textContent?.trim() === '登出')!
+    button.click()
+    location.href = 'about:blank'
+  })
+  await page.waitForURL('about:blank')
+  await expect.poll(async () => (await page.request.get('/api/v1/me')).status()).toBe(401)
+})

@@ -55,6 +55,7 @@ test('主題、欄位與篩選在重新登入後套用，換人不沿用', async
   await expect(priority(page)).toHaveValue('')
   await expect(page.getByLabel('儲存的篩選')).toContainText('尚無儲存的篩選')
   await page.getByRole('button', { name: '登出' }).click()
+  await expect(page.getByRole('button', { name: '本機登入' })).toBeVisible()
 
   const query = page.waitForRequest(request => request.url().includes('/api/v1/cases?') && request.url().includes('priority=P2'))
   await login(page, tenant, 'alice')
