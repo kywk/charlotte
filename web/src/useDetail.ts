@@ -1,6 +1,7 @@
 import { shallowRef, watch } from 'vue'
 import { HttpError, json } from './api'
 import { useSession } from './session'
+import { keepFocus } from './focus'
 
 export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void,
   messages: Record<string, string> = {}) {
@@ -21,6 +22,7 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
   async function execute(task: (signal: AbortSignal) => Promise<void>) {
     if (busy.value) return
     const { signal } = controller
+    const refocus = keepFocus()
     busy.value = true
     error.value = notice.value = ''
     try {
@@ -39,7 +41,10 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
           : '無法確認最新狀態，請重新載入或以相同內容重試。')
       }
     } finally {
-      if (!signal.aborted) busy.value = false
+      if (!signal.aborted) {
+        busy.value = false
+        void refocus()
+      }
     }
   }
 

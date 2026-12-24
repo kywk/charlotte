@@ -239,6 +239,8 @@ h3, legend { margin: 20px 0 4px; padding: 0; font-size: 15px; font-weight: 700; 
 .desk [aria-invalid=true] { border-color: var(--danger); }
 .actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .actions .el-button { margin: 0; }
+/* The pinned save bar must not cover the field that receives focus. */
+:global(html:has(form .actions)) { scroll-padding-bottom: 10em; }
 .messages { width: 100%; max-height: 30vh; overflow: auto; }
 .messages p { margin: 0; }
 .messages ul { margin: 4px 0; padding-left: 20px; }

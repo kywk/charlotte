@@ -1,0 +1,43 @@
+import { nextTick, watch } from 'vue'
+import { useRoute } from 'vue-router'
+
+function focusHeading(root: ParentNode) {
+  const heading = root.querySelector<HTMLElement>('h1')
+  if (!heading) return false
+  heading.tabIndex = -1
+  heading.focus()
+  return true
+}
+
+/** Moves focus to the new page's heading and names the tab after the route. */
+export function useRouteFocus() {
+  const route = useRoute()
+  let observer: MutationObserver | undefined
+  // Titles stay in browser history, so they come from the route and never from case data.
+  watch(() => route.meta.title, title => {
+    document.title = title ? `${title} · Charlotte` : 'Charlotte'
+  }, { immediate: true })
+  watch(() => route.path, () => {
+    observer?.disconnect()
+    const main = document.querySelector('main')
+    if (!main || focusHeading(main)) return
+    // The heading appears once the record has loaded, unless the person has moved on by then.
+    main.focus()
+    observer = new MutationObserver(() => {
+      if (document.activeElement !== main || focusHeading(main)) observer?.disconnect()
+    })
+    observer.observe(main, { childList: true, subtree: true })
+  }, { flush: 'post' })
+}
+
+/** A control that is disabled or redrawn during a request drops focus. Call first, then await the result. */
+export function keepFocus() {
+  const origin = document.activeElement as HTMLElement | null
+  return async () => {
+    await nextTick()
+    if (!origin || origin === document.body || document.activeElement !== document.body) return
+    if (origin.isConnected) origin.focus()
+    const main = document.querySelector('main')
+    if (document.activeElement === document.body && main) focusHeading(main)
+  }
+}
