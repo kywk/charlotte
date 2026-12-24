@@ -2,6 +2,8 @@
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)
 
+第 8–13 批的[發版取證、故障定位與通報流程](fault-routing.md)為待實作設計。
+
 本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。[第 4 批](../tracking/devlog/phase-4.md)接入 Bloodhound 成品與 Raggle，工程師按事件查證事發版本。[第 5 批](../tracking/devlog/phase-5.md)接入三種分析管道、受限補查、引用重驗與唯讀 MCP。[第 6 批](../tracking/devlog/phase-6.md)加入附件辨識、案例知識、通知外送、統計與保存期限。[第 7 批](../tracking/devlog/phase-7.md)補齊九畫面的鍵盤與窄螢幕操作、個人偏好、[正式部署](../guides/deployment.md)、觀測與復原。
 
 ```mermaid
