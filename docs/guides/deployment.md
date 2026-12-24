@@ -73,8 +73,29 @@ PostgreSQL 就緒後才遷移，遷移與驗證成功後才啟動服務。服務
 
 - 預設只監聽本機。前方放置提供 HTTPS 的反向代理，並由代理設定 HSTS 與壓縮。
 - 工作階段 Cookie 只在 HTTPS 或本機送出，使用其他 HTTP 位址將無法登入。
-- 代理須對外擋下 `/livez` 與 `/readyz`。`/metrics` 同時是指標端點與統計頁網址，服務依 `Accept` 是否含 `text/html` 區分。代理只對外放行含有該值的請求。
+- `/livez`、`/readyz` 與 `/metrics` 不需登入，與工作台共用同一個埠。代理必須對外擋下這三個路徑，由監控系統從維運網路直接連線到服務。Worker 的埠一律不對外。
 - 安全表頭與快取由服務設定，代理不需覆寫。
+
+nginx 範例如下，憑證與名稱請自行替換。使用其他代理時套用相同限制。
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name charlotte.example.test;
+    ssl_certificate     /etc/nginx/tls/charlotte.crt;
+    ssl_certificate_key /etc/nginx/tls/charlotte.key;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 11m;
+
+    # 比對正規化後的路徑，因此編碼或重複斜線也無法繞過。
+    location ~ ^/(livez|readyz|metrics)(/|$) { return 404; }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+    }
+}
+```
 
 ## 停止服務
 

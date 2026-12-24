@@ -59,13 +59,15 @@ try {
   if (await readFile(await (await saved).path(), 'utf8') !== 'synthetic\n') throw new Error('the attachment changed')
 
   if (step === 'file') {
-    for (const path of ['/', '/cases', '/cases/new', '/incidents', '/knowledge', '/notifications', '/metrics',
+    for (const path of ['/', '/cases', '/cases/new', '/incidents', '/knowledge', '/notifications',
       '/settings', '/deliveries', '/audit', '/members', '/analysis-provider', '/log-sources']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('heading').first()).toBeVisible()
       if (new URL(page.url()).pathname !== path) throw new Error(path + ' was redirected')
     }
+    await page.getByRole('link', { name: '統計', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '統計' }).first()).toBeVisible()
   }
   if (problems.length) throw new Error([...new Set(problems)].join('\n'))
   console.log(`${step}: passed`)
