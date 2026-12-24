@@ -20,6 +20,7 @@ import (
 	"charlotte/internal/jobs"
 	"charlotte/internal/mcp"
 	"charlotte/internal/platform"
+	"charlotte/internal/telemetry"
 	"charlotte/web"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,6 +50,16 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	flush, err := telemetry.Start(ctx, version, cfg.Mode)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// Shutdown already took up to 40 of the 60 seconds that systemd allows.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		flush(ctx)
+	}()
 	db, err := pgxpool.NewWithConfig(ctx, cfg.Database)
 	if err != nil {
 		return errors.New("cannot initialize database pool")
@@ -60,16 +71,19 @@ func run() error {
 	health.Register(mux)
 	var handler http.Handler = mux
 	if cfg.Mode != "worker" {
-		if err := identity.Register(mux, db); err != nil {
+		api := http.NewServeMux()
+		if err := identity.Register(api, db); err != nil {
 			return err
 		}
-		cases.Register(mux, db)
-		mcp.Register(mux, db)
+		cases.Register(api, db)
+		mcp.Register(api, db)
+		mux.Handle("/api/", health.Guard(api))
+		mux.Handle("/mcp", health.Guard(api))
 		if handler, err = web.Handler(mux); err != nil {
 			return err
 		}
 	}
-	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Handler: telemetry.HTTP(handler), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err

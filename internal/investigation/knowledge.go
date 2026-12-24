@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"charlotte/internal/telemetry"
 )
 
 // These references are projected on demand, never written to an investigation report.
@@ -102,6 +104,9 @@ var revisionSHA = regexp.MustCompile(`^[a-f0-9]{40}([a-f0-9]{24})?$`)
 var contentSHA = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 
 func (q *Lookup) Resolve(ctx context.Context) ([]Evidence, []string) {
+	ctx, span := telemetry.VersionLookup(ctx)
+	outcome := "unavailable"
+	defer func() { span.End(outcome) }()
 	unavailable := []string{"版本查證暫時無法完成，已保留原始事件。"}
 	if !filepath.IsAbs(q.adapter) || !filepath.IsAbs(q.config) {
 		return nil, unavailable
@@ -148,6 +153,10 @@ func (q *Lookup) Resolve(ctx context.Context) ([]Evidence, []string) {
 	}
 	if q.limited {
 		answer.Gaps = append(answer.Gaps, "本次只查證前 32 筆事件的版本。")
+	}
+	outcome = "complete"
+	if len(answer.Gaps) > 0 {
+		outcome = "gaps"
 	}
 	return added, answer.Gaps
 }

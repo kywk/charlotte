@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"charlotte/internal/telemetry"
 )
 
 type elasticHit struct {
@@ -35,7 +37,11 @@ func Probe(ctx context.Context, tenant string, s Source) bool {
 
 func Search(ctx context.Context, tenant string, s Source, q Query) (result Result) {
 	start := time.Now()
-	defer func() { result.ElapsedMs = time.Since(start).Milliseconds() }()
+	ctx, span := telemetry.SourceSearch(ctx)
+	defer func() {
+		result.ElapsedMs = time.Since(start).Milliseconds()
+		span.End(result.Status)
+	}()
 	result.SourceStatus = SourceStatus{SourceID: s.ID, From: q.From, To: q.To, Status: "unavailable"}
 	if !s.Enabled || s.MaxHits < 1 {
 		return

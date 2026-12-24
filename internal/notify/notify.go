@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"charlotte/internal/sites"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -133,11 +134,11 @@ func post(ctx context.Context, tx pgx.Tx, tenant string, now time.Time, events [
  planned AS (
   SELECT noted.id,s.channel,s.destination,row_number() OVER () AS n
   FROM noted CROSS JOIN unnest($9::text[],$10::text[]) s(channel,destination)),
- queued AS (INSERT INTO jobs(tenant_id,kind) SELECT $1,'delivery' FROM planned RETURNING id),
+ queued AS (INSERT INTO jobs(tenant_id,kind,traceparent) SELECT $1,'delivery',$11 FROM planned RETURNING id),
  numbered AS (SELECT id,row_number() OVER () AS n FROM queued)
  INSERT INTO deliveries(tenant_id,notification_id,channel,destination,job_id,updated_at)
  SELECT $1,p.id,p.channel,p.destination,q.id,$2 FROM planned p JOIN numbered q USING(n)`,
-		tenant, now, columns[0], columns[1], columns[2], columns[3], columns[4], columns[5], channels, destinations)
+		tenant, now, columns[0], columns[1], columns[2], columns[3], columns[4], columns[5], channels, destinations, telemetry.Traceparent(ctx))
 	return err
 }
 
@@ -162,14 +163,17 @@ type Delivery struct {
 	ID string
 	// Prior counts the attempts of this round, Last those of every round.
 	Prior, Last int
+	channel     string
 	site        sites.Site
 }
+
+func (d Delivery) Channel() string { return d.channel }
 
 // Load reads the delivery of a job and decides again whether it may leave. The
 // answer holds only for the transaction that asked, so ask right before sending.
 // It returns pgx.ErrNoRows when nothing is pending.
 func Load(ctx context.Context, tx pgx.Tx, tenant string, job int64) (d Delivery, allowed bool, err error) {
-	var channel, destination string
+	var destination string
 	err = tx.QueryRow(ctx, `SELECT d.id,d.channel,d.destination,n.id,n.kind,n.case_id,'CS-'||lpad(c.number::text,greatest(6,length(c.number::text)),'0'),
   n.recipient_id,n.title,n.created_at,coalesce(a.email,''),x.last,x.last-d.round_from,
   EXISTS(SELECT FROM case_policies p WHERE p.tenant_id=$1 AND p.settings->'destinationRefs' ? d.destination)
@@ -191,12 +195,12 @@ func Load(ctx context.Context, tx pgx.Tx, tenant string, job int64) (d Delivery,
  CROSS JOIN LATERAL (SELECT coalesce(max(ordinal),0) AS last FROM delivery_attempts
    WHERE (tenant_id,delivery_id)=(d.tenant_id,d.id)) x
  WHERE d.tenant_id=$1 AND d.job_id=$2 AND d.state='pending'`, tenant, job).
-		Scan(&d.ID, &channel, &destination, &d.EventID, &d.Kind, &d.CaseID, &d.CaseNumber, &d.RecipientID, &d.Title, &d.At,
+		Scan(&d.ID, &d.channel, &destination, &d.EventID, &d.Kind, &d.CaseID, &d.CaseNumber, &d.RecipientID, &d.Title, &d.At,
 			&d.address, &d.Last, &d.Prior, &allowed)
 	if err != nil || !allowed {
 		return d, false, err
 	}
 	site, err := sites.Find(sites.Notify, tenant, destination)
 	d.site = site
-	return d, err == nil && site.Kind == channel, nil
+	return d, err == nil && site.Kind == d.channel, nil
 }

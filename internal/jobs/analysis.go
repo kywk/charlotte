@@ -9,6 +9,7 @@ import (
 
 	"charlotte/internal/analysis"
 	"charlotte/internal/investigation"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -54,13 +55,13 @@ func (j job) startAnalysis(ctx context.Context, tx pgx.Tx, run string) (string, 
 		progress, status, state, reason = "completed", "completed", analysis.Failed, "not_authorized"
 	}
 	_, err = tx.Exec(ctx, `WITH queued AS (
-   INSERT INTO jobs(tenant_id,kind,status) VALUES($1,'analysis',$3) RETURNING id)
+   INSERT INTO jobs(tenant_id,kind,status,traceparent) VALUES($1,'analysis',$3,$7) RETURNING id)
  INSERT INTO analyses(tenant_id,case_id,run_id,round,job_id,actor_id,actor_version,provider,state,reason,finished_at)
  SELECT i.tenant_id,i.case_id,i.id,
    1+coalesce((SELECT max(a.round) FROM analyses a WHERE a.tenant_id=$1 AND a.run_id=$2),0),
    queued.id,i.actor_id,i.actor_version,$4,$5,nullif($6,''),CASE WHEN $5='failed' THEN clock_timestamp() END
  FROM investigations i, queued WHERE i.tenant_id=$1 AND i.id=$2`,
-		j.tenant, run, status, provider, string(state), reason)
+		j.tenant, run, status, provider, string(state), reason, telemetry.Traceparent(ctx))
 	return progress, err
 }
 
@@ -158,6 +159,7 @@ func (j job) closeRound(ctx context.Context, tx pgx.Tx, r *analysisRound, state 
 	if err != nil {
 		return err
 	}
+	j.committed(func() { telemetry.RoundEnded(string(state)) })
 	return j.finish(ctx, tx, "completed")
 }
 
@@ -230,9 +232,18 @@ func (j job) dispatch(ctx context.Context, db *pgxpool.Pool, r *analysisRound) e
 		return err
 	}
 	r.state = analysis.Unknown
-	sending, cancel := context.WithTimeout(ctx, timeout)
+	traced, span := telemetry.ModelRequest(ctx, r.provider.Mode)
+	sending, cancel := context.WithTimeout(traced, timeout)
 	receipt, err := client.Send(sending, analysis.Request{MessageID: r.message, Packet: *r.packet})
 	cancel()
+	switch {
+	case errors.Is(err, analysis.ErrNotAccepted):
+		span.End("not_accepted")
+	case err != nil:
+		span.End(string(analysis.Unknown))
+	default:
+		span.End(string(receipt.State))
+	}
 	if errors.Is(err, analysis.ErrNotAccepted) {
 		return j.end(ctx, db, r, analysis.Failed, "not_accepted", nil)
 	}
@@ -312,7 +323,9 @@ func (j job) hold(ctx context.Context, db *pgxpool.Pool, r *analysisRound) error
 }
 
 // apply keeps only conclusions whose evidence the actor can still read unchanged.
-func (j job) apply(ctx context.Context, db *pgxpool.Pool, r *analysisRound, a analysis.Analysis) error {
+func (j job) apply(ctx context.Context, db *pgxpool.Pool, r *analysisRound, a analysis.Analysis) (err error) {
+	ctx, span := telemetry.ApplyResult(ctx)
+	defer func() { span.End(result(err)) }()
 	plan, _, ok, err := j.ready(ctx, db, r)
 	if !ok || err != nil {
 		return err

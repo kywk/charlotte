@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"charlotte/internal/telemetry"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -168,10 +170,10 @@ func retryDelivery(q *request) (result, error) {
 	if !retryable {
 		return result{}, fail(409, "not_retryable")
 	}
-	_, err = q.tx.Exec(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind) VALUES($1,'delivery') RETURNING id)
+	_, err = q.tx.Exec(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'delivery',$3) RETURNING id)
  UPDATE deliveries d SET state='pending',job_id=queued.id,updated_at=clock_timestamp(),
   round_from=(SELECT coalesce(max(ordinal),0) FROM delivery_attempts WHERE tenant_id=$1 AND delivery_id=$2)
- FROM queued WHERE d.tenant_id=$1 AND d.id=$2`, tenant, id)
+ FROM queued WHERE d.tenant_id=$1 AND d.id=$2`, tenant, id, telemetry.Traceparent(q.ctx))
 	if err != nil {
 		return result{}, err
 	}

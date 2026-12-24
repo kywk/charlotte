@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -16,9 +19,52 @@ type Health struct {
 	failed        atomic.Uint64
 	JobsProcessed atomic.Uint64
 	JobErrors     atomic.Uint64
+
+	// Held by the one request that checks the schema again.
+	guard sync.Mutex
+	next  time.Time
+	known atomic.Bool
+	unfit atomic.Bool
 }
 
 func (h *Health) Ready(ctx context.Context) bool {
+	ready, err := h.compatible(ctx)
+	return ready && err == nil
+}
+
+// Guard refuses requests while the schema belongs to another version, so a
+// process that a proxy still reaches cannot write to it. An unreachable
+// database is left to the handlers, which already report it.
+func (h *Health) Guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Requests only wait for the very first answer, not for later ones.
+		if h.guard.TryLock() || !h.known.Load() && h.wait() {
+			if time.Now().After(h.next) {
+				if ready, err := h.compatible(r.Context()); err == nil {
+					h.unfit.Store(!ready)
+					h.known.Store(true)
+				}
+				h.next = time.Now().Add(5 * time.Second)
+			}
+			h.guard.Unlock()
+		}
+		if h.unfit.Load() {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			fmt.Fprintln(w, `{"status":503,"title":"Service Unavailable","code":"schema_mismatch"}`)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (h *Health) wait() bool {
+	h.guard.Lock()
+	return true
+}
+
+func (h *Health) compatible(ctx context.Context) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	h.checks.Add(1)
@@ -44,9 +90,8 @@ func (h *Health) Ready(ctx context.Context) bool {
 		FROM flyway_schema_history`).Scan(&ready)
 	if err != nil || !ready {
 		h.failed.Add(1)
-		return false
 	}
-	return true
+	return ready, err
 }
 
 func (h *Health) Register(mux *http.ServeMux) {
@@ -60,16 +105,9 @@ func (h *Health) Register(mux *http.ServeMux) {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		fmt.Fprintf(w, `# TYPE charlotte_schema_checks_total counter
-charlotte_schema_checks_total %d
-# TYPE charlotte_schema_failures_total counter
-charlotte_schema_failures_total %d
-# TYPE charlotte_jobs_processed_total counter
-charlotte_jobs_processed_total %d
-# TYPE charlotte_job_errors_total counter
-charlotte_job_errors_total %d
-`, h.checks.Load(), h.failed.Load(), h.JobsProcessed.Load(), h.JobErrors.Load())
-	})
+	telemetry.Count("schema_checks_total", "Checks of the database schema.", h.checks.Load)
+	telemetry.Count("schema_failures_total", "Schema checks that failed.", h.failed.Load)
+	telemetry.Count("jobs_processed_total", "Job runs that succeeded.", h.JobsProcessed.Load)
+	telemetry.Count("job_errors_total", "Worker iterations that failed.", h.JobErrors.Load)
+	mux.Handle("GET /metrics", telemetry.Metrics())
 }

@@ -12,6 +12,7 @@ import (
 	"charlotte/internal/investigation"
 	"charlotte/internal/knowledge"
 	"charlotte/internal/sites"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -260,7 +261,7 @@ func reviewArticle(q *request) (result, error) {
 	}
 	var job *int64
 	if in.Decision == "approve" {
-		if err = q.tx.QueryRow(q.ctx, "INSERT INTO jobs(tenant_id,kind) VALUES($1,'embed_article') RETURNING id", q.actor.TenantID).Scan(&job); err != nil {
+		if err = q.tx.QueryRow(q.ctx, "INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'embed_article',$2) RETURNING id", q.actor.TenantID, telemetry.Traceparent(q.ctx)).Scan(&job); err != nil {
 			return result{}, err
 		}
 	}
