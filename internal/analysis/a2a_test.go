@@ -11,23 +11,33 @@ import (
 	"testing"
 )
 
-const recoveryCaps = `{"extensions":[{"uri":"https://corgi.internal/ext/recovery/v1","params":{"lookupByMessageId":true,"retention":"taskLifetime"}}]}`
+const cardPath = "/.well-known/agent-card.json"
+
 const workingReply = `{"task":{"id":"job","contextId":"ctx","status":{"state":"TASK_STATE_WORKING"}}}`
 
-func testAgent(t *testing.T, binding, caps string, handler http.HandlerFunc) Client {
+func openSite(t *testing.T, site Site) Client {
+	t.Helper()
+	c, err := site.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func testAgent(t *testing.T, binding string, handler http.HandlerFunc) Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer synthetic" || r.Header.Get("A2A-Version") != "1.0" {
 			t.Error("missing agent headers")
 		}
 		if r.URL.Path == "/agent"+cardPath {
-			fmt.Fprintf(w, `{"supportedInterfaces":[{"url":"http://%s/agent/api","protocolBinding":%q,"protocolVersion":"1.0"}],"capabilities":%s}`, r.Host, binding, caps)
+			fmt.Fprintf(w, `{"supportedInterfaces":[{"url":"http://%s/agent","protocolBinding":%q,"protocolVersion":"1.0"}]}`, r.Host, binding)
 			return
 		}
 		handler(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	return newA2A(Site{Endpoint: srv.URL + "/agent/", Credential: "synthetic"})
+	return openSite(t, Site{Mode: ModeA2A, Endpoint: srv.URL + "/agent/", Credential: "synthetic"})
 }
 
 func checkAgentSend(t *testing.T, dec *json.Decoder) {
@@ -48,45 +58,52 @@ func checkAgentSend(t *testing.T, dec *json.Decoder) {
 func agentRequest() Request { return Request{MessageID: "mm-1", Packet: Packet{Symptoms: "test"}} }
 
 func TestA2ALostReply(t *testing.T) {
-	var sends, lists, gets atomic.Int32
-	c := testAgent(t, "HTTP+JSON", recoveryCaps, func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method + " " + r.URL.RequestURI() {
-		case "POST /agent/api/message:send":
-			sends.Add(1)
-			checkAgentSend(t, json.NewDecoder(r.Body))
-			panic(http.ErrAbortHandler)
-		case "GET /agent/api/tasks?pageSize=1":
-			lists.Add(1)
-			if r.Header.Get("Corgi-Message-Id") != "bW0tMQ" || r.Header.Get("A2A-Extensions") != recoveryURI {
-				t.Error("invalid lookup")
-			}
-			w.Header().Set("Corgi-Lookup", "found")
-			w.Header().Set("A2A-Extensions", "other, "+recoveryURI)
-			fmt.Fprint(w, `{"tasks":[{"id":"job"}]}`)
-		case "GET /agent/api/tasks/job":
-			gets.Add(1)
-			fmt.Fprint(w, `{"id":"job","contextId":"ctx","status":{"state":"TASK_STATE_COMPLETED"},"artifacts":[{"parts":[{"data":{"value":1234567890123456789}}]}]}`)
-		default:
-			t.Error("unexpected request")
-		}
+	var requests atomic.Int32
+	c := testAgent(t, "HTTP+JSON", func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		checkAgentSend(t, json.NewDecoder(r.Body))
+		panic(http.ErrAbortHandler)
 	})
 	if r, err := c.Send(t.Context(), agentRequest()); err != nil || r.State != Unknown {
 		t.Fatal("lost reply must stay unknown")
 	}
-	r, err := c.Resume(t.Context(), "mm-1", "")
-	if err != nil || r.State != Completed || r.TaskID != "job" || r.ContextID != "ctx" || string(r.Raw) != `{"value":1234567890123456789}` || sends.Load() != 1 || lists.Load() != 1 || gets.Load() != 1 {
-		t.Fatal("recovery did not retrieve the original result exactly once")
+	// A direct agent cannot be asked for a message ID.
+	if r, err := c.Resume(t.Context(), "mm-1", ""); err != nil || r.State != Unknown || requests.Load() != 1 {
+		t.Fatal("unsafe lookup or second dispatch")
+	}
+}
+
+func TestA2ACardURL(t *testing.T) {
+	var sends atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case cardPath:
+			fmt.Fprintf(w, `{"supportedInterfaces":[{"url":"http://%s/api/v1","protocolBinding":"HTTP+JSON","protocolVersion":"1.0"}]}`, r.Host)
+		case "/api/v1/message:send":
+			sends.Add(1)
+			fmt.Fprint(w, workingReply)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	c := openSite(t, Site{Mode: ModeA2A, Endpoint: srv.URL + "/api/v1", CardURL: srv.URL + cardPath})
+	if r, err := c.Send(t.Context(), agentRequest()); err != nil || r.State != Running || sends.Load() != 1 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := (Site{Mode: ModeA2A, Endpoint: "https://agent.example.test/api", CardURL: "https://other.example.test" + cardPath}).open(); err == nil {
+		t.Fatal("card on another host accepted")
 	}
 }
 
 func TestA2ARPC(t *testing.T) {
 	var sends, gets atomic.Int32
-	c := testAgent(t, "JSONRPC", "{}", func(w http.ResponseWriter, r *http.Request) {
+	c := testAgent(t, "JSONRPC", func(w http.ResponseWriter, r *http.Request) {
 		var rpc struct {
 			JSONRPC, ID, Method string
 			Params              json.RawMessage
 		}
-		if r.Method != "POST" || r.URL.Path != "/agent/api" || r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&rpc) != nil || rpc.JSONRPC != "2.0" || rpc.ID == "" {
+		if r.Method != "POST" || r.URL.Path != "/agent" || r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&rpc) != nil || rpc.JSONRPC != "2.0" || rpc.ID == "" {
 			t.Error("invalid RPC")
 			return
 		}
@@ -97,7 +114,7 @@ func TestA2ARPC(t *testing.T) {
 			checkAgentSend(t, json.NewDecoder(strings.NewReader(string(rpc.Params))))
 			fmt.Fprint(w, `"result":`+workingReply+`}`)
 		case "GetTask":
-			if string(rpc.Params) != `{"id":"job"}` {
+			if !strings.Contains(string(rpc.Params), `"id":"job"`) {
 				t.Error("invalid task id")
 			}
 			if gets.Add(1) == 1 {
@@ -124,38 +141,6 @@ func TestA2ARPC(t *testing.T) {
 	}
 }
 
-func TestA2ARecoveryRefusesAmbiguousResults(t *testing.T) {
-	for _, tc := range []struct {
-		name, caps, echo, lookup, tasks string
-		lists                           int32
-	}{
-		{"absent", "{}", "", "", "", 0},
-		{"wrong retention", strings.ReplaceAll(recoveryCaps, "taskLifetime", "short"), "", "", "", 0},
-		{"disabled", strings.ReplaceAll(recoveryCaps, "true", "false"), "", "", "", 0},
-		{"missing echo", recoveryCaps, "", "found", `[{"id":"job"}]`, 1},
-		{"unknown", recoveryCaps, recoveryURI, "unknown", `[]`, 1},
-		{"contradiction", recoveryCaps, recoveryURI, "unknown", `[{"id":"job"}]`, 1},
-		{"multiple", recoveryCaps, recoveryURI, "found", `[{"id":"job"},{"id":"other"}]`, 1},
-		{"invalid id", recoveryCaps, recoveryURI, "found", `[{"id":".."}]`, 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var lists atomic.Int32
-			c := testAgent(t, "HTTP+JSON", tc.caps, func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != "GET" || r.URL.Path != "/agent/api/tasks" {
-					t.Error("unexpected send or GetTask")
-				}
-				lists.Add(1)
-				w.Header().Set("A2A-Extensions", tc.echo)
-				w.Header().Set("Corgi-Lookup", tc.lookup)
-				fmt.Fprintf(w, `{"tasks":%s}`, tc.tasks)
-			})
-			if r, err := c.Resume(t.Context(), "mm-1", ""); err != nil || r.State != Unknown || lists.Load() != tc.lists {
-				t.Fatal("unsafe lookup")
-			}
-		})
-	}
-}
-
 func TestA2ASendOutcome(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -170,13 +155,17 @@ func TestA2ASendOutcome(t *testing.T) {
 		{"malformed", 200, "{", Unknown, nil},
 		{"truncated", 200, workingReply, Unknown, nil},
 		{"large", 200, workingReply + strings.Repeat(" ", 1<<20), Unknown, nil},
-		{"message", 200, `{"message":{"parts":[{"text":"{}"}]}}`, Completed, nil},
-		{"ambiguous", 200, `{"message":{"parts":[{"data":{}},{"text":"{}"}]}}`, Failed, nil},
-		{"invalid", 200, `{"message":{"parts":[{"text":"{} {}"}]}}`, Failed, nil},
+		{"message", 200, `{"message":{"role":"ROLE_AGENT","parts":[{"text":"{}"}]}}`, Completed, nil},
+		{"wrong role", 200, `{"message":{"role":"ROLE_USER","parts":[{"text":"{}"}]}}`, Unknown, nil},
+		{"status text only", 200, `{"task":{"id":"job","status":{"state":"TASK_STATE_COMPLETED","message":{"role":"ROLE_AGENT","parts":[{"text":"{}"}]}}}}`, Failed, nil},
+		{"fenced", 200, "{\"message\":{\"role\":\"ROLE_AGENT\",\"parts\":[{\"text\":\"```json\\n{}\\n```\"}]}}", Completed, nil},
+		{"request timeout", 408, "", Unknown, nil},
+		{"ambiguous", 200, `{"message":{"role":"ROLE_AGENT","parts":[{"data":{}},{"text":"{}"}]}}`, Failed, nil},
+		{"invalid", 200, `{"message":{"role":"ROLE_AGENT","parts":[{"text":"{} {}"}]}}`, Failed, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var sends atomic.Int32
-			c := testAgent(t, "HTTP+JSON", "{}", func(w http.ResponseWriter, r *http.Request) {
+			c := testAgent(t, "HTTP+JSON", func(w http.ResponseWriter, r *http.Request) {
 				sends.Add(1)
 				if tc.code == 307 {
 					w.Header().Set("Location", "/elsewhere")
@@ -199,8 +188,8 @@ func TestA2AResumeState(t *testing.T) {
 	for state, want := range map[string]State{"SUBMITTED": Running, "WORKING": Running, "FAILED": Failed, "REJECTED": Failed, "AUTH_REQUIRED": Failed, "INPUT_REQUIRED": Failed, "CANCELED": Cancelled, "404": Failed, "503": Running} {
 		t.Run(state, func(t *testing.T) {
 			var gets atomic.Int32
-			c := testAgent(t, "HTTP+JSON", "{}", func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != "GET" || r.URL.Path != "/agent/api/tasks/job" {
+			c := testAgent(t, "HTTP+JSON", func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != "GET" || r.URL.Path != "/agent/tasks/job" {
 					t.Error("unexpected send or list")
 				}
 				gets.Add(1)
@@ -213,7 +202,7 @@ func TestA2AResumeState(t *testing.T) {
 					fmt.Fprintf(w, `{"id":"job","status":{"state":"TASK_STATE_%s"}}`, state)
 				}
 			})
-			if r, err := c.Resume(t.Context(), "mm-1", "job"); err != nil || r.State != want || r.TaskID != "job" || gets.Load() != 1 {
+			if r, err := c.Resume(t.Context(), "mm-1", "job"); err != nil || r.State != want || r.TaskID != "job" || gets.Load() != 1 && state != "503" {
 				t.Fatalf("expected %s", want)
 			}
 		})
@@ -224,7 +213,7 @@ func TestA2ARejectsUntrustedCard(t *testing.T) {
 	var calls atomic.Int32
 	foreign := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls.Add(1) }))
 	defer foreign.Close()
-	for _, target := range []string{foreign.URL, "/agent2", "/agent/../escape", "/agent/%2e%2e/escape", "redirect", "oversize", "unavailable"} {
+	for _, target := range []string{foreign.URL, "/agent/below", "/agent2", "/agent/../escape", "/agent/%2e%2e/escape", "redirect", "oversize", "unavailable"} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != "GET" || r.URL.Path != "/agent"+cardPath {
 				calls.Add(1)
@@ -242,13 +231,13 @@ func TestA2ARejectsUntrustedCard(t *testing.T) {
 			}
 			u := target
 			if target == "oversize" {
-				u = "http://" + r.Host + "/agent/api"
+				u = "http://" + r.Host + "/agent"
 			} else if target != foreign.URL {
 				u = "http://" + r.Host + target
 			}
 			fmt.Fprintf(w, `{"supportedInterfaces":[{"protocolBinding":"HTTP+JSON","protocolVersion":"1.0","url":%q}]}`, u)
 		}))
-		c := newA2A(Site{Endpoint: srv.URL + "/agent", Credential: "synthetic"})
+		c := openSite(t, Site{Mode: ModeA2A, Endpoint: srv.URL + "/agent", Credential: "synthetic"})
 		_, err := c.Send(t.Context(), agentRequest())
 		srv.Close()
 		if err != ErrNotAccepted || calls.Load() != 0 {
@@ -261,7 +250,7 @@ func TestA2ACancelAfterWrite(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var sends atomic.Int32
-	c := testAgent(t, "HTTP+JSON", "{}", func(w http.ResponseWriter, r *http.Request) {
+	c := testAgent(t, "HTTP+JSON", func(w http.ResponseWriter, r *http.Request) {
 		sends.Add(1)
 		checkAgentSend(t, json.NewDecoder(r.Body))
 		cancel()
@@ -275,9 +264,8 @@ func TestA2ACancelAfterWrite(t *testing.T) {
 func TestA2ARefusedBeforeWrite(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("unexpected request") }))
 	srv.Close()
-	c := &a2aClient{}
-	reply := c.call(t.Context(), agentInterface{URL: srv.URL, ProtocolBinding: "HTTP+JSON"}, "SendMessage", "/message:send", struct{}{})
-	if reply.wrote || reply.status != 0 {
+	c := openSite(t, Site{Mode: ModeA2A, Endpoint: srv.URL})
+	if _, err := c.Send(t.Context(), agentRequest()); err != ErrNotAccepted {
 		t.Fatal("refused connection reported as sent")
 	}
 }

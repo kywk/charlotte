@@ -47,7 +47,8 @@ func TestProviderWorkbench(t *testing.T) {
 		t.Skip("requires CHARLOTTE_BROWSER=1")
 	}
 	provider := analysis.Provider{Mode: analysis.ModeLLM, Endpoint: syntheticModel(t), Model: "synthetic", CredentialRef: "llm-main", TimeoutMs: 5000}
-	corgi := analysis.Site{TenantID: t.Name(), Mode: analysis.ModeCorgi, Endpoint: "https://corgi.example.test", Project: "synthetic", Alias: "triage"}
+	corgi := analysis.Site{TenantID: t.Name(), Mode: analysis.ModeCorgi, Endpoint: "https://corgi.example.test", Project: "synthetic", Alias: "triage",
+		CredentialRef: "corgi-main", Credential: "synthetic-corgi-credential"}
 	sites, err := json.Marshal([]analysis.Site{{TenantID: t.Name(), Mode: provider.Mode, Endpoint: provider.Endpoint, Model: provider.Model,
 		CredentialRef: provider.CredentialRef, Credential: "synthetic-credential"}, corgi})
 	must(t, err)

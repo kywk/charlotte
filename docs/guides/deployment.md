@@ -192,6 +192,10 @@ docker compose up -d --wait
    - Compose：將 `compose/.env` 複製到新版目錄，在該處執行 `docker compose up -d --build --wait`，會自動遷移。
 5. 以 `/readyz` 與一件合成案件確認後，再開放使用。
 
+### 改用 Rudy 的版本
+
+此版沒有新的遷移，但分析端點的檢查較嚴。使用 `a2a` 或 `corgi` 的站點在停機前先讓進行中的輪次結束，再依[分析管道](operations.md)核對端點、`cardUrl`、正式 Project ID 與憑證，同時更新部署端核准清單與後台設定。未修改的舊設定不會改送他處，新輪次會以未受理或 `not_authorized` 結束。
+
 ## 回切
 
 程式只接受與自己相符的資料庫版本。不提供反向遷移，也不得修改 Flyway 紀錄。

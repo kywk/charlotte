@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -91,6 +92,7 @@ type agentDouble struct {
 	recovery  bool
 	timeoutMs int
 	provider  analysis.Provider
+	key       ed25519.PrivateKey // signs the cards and receipts of Corgi
 	server    *httptest.Server
 	down      atomic.Bool
 	requests  atomic.Int32
@@ -106,26 +108,28 @@ const (
 	corgiAgent    = "/gw/v1/projects/p1/agents/triage"
 	agentCardPath = "/.well-known/agent-card.json"
 	recoveryExt   = "https://corgi.internal/ext/recovery/v1"
+	receiptExt    = "https://corgi.internal/ext/receipt/v1"
 )
 
 func (a *agentDouble) serve(t *testing.T) {
 	a.tasks = map[string]agentTaskDouble{}
 	mux := http.NewServeMux()
-	path, root := "", ""
+	path, root, api := "", "", ""
 	switch a.mode {
 	case analysis.ModeLLM:
 		path = "/v1"
 		mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) { a.chat(t, w, r) })
 	case analysis.ModeA2A:
-		path, root = "/agent", "/agent"
+		path, root, api = "/agent", "/agent", "/agent"
 	case analysis.ModeCorgi:
-		path, root = "/gw", corgiAgent
+		path, root, api = "/gw", corgiAgent, corgiAgent+"/http/v1"
 	}
 	if root != "" {
 		pub, priv, err := ed25519.GenerateKey(rand.Reader)
 		must(t, err)
-		mux.HandleFunc("GET /gw/v1/projects/demo/agents/triage", func(w http.ResponseWriter, r *http.Request) {
-			json.NewEncoder(w).Encode(map[string]string{"alias": "triage", "cardUrl": "http://" + r.Host + corgiAgent + agentCardPath})
+		a.key = priv
+		mux.HandleFunc("GET "+corgiAgent, func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(map[string]string{"alias": "triage", "kind": "managed", "status": "available", "cardUrl": "http://" + r.Host + corgiAgent + agentCardPath})
 		})
 		mux.HandleFunc("GET /gw/v1/.well-known/jwks.json", func(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]any{"keys": []any{map[string]string{"kid": "test", "kty": "OKP", "crv": "Ed25519",
@@ -133,12 +137,14 @@ func (a *agentDouble) serve(t *testing.T) {
 		})
 		mux.HandleFunc("GET "+root+agentCardPath, func(w http.ResponseWriter, r *http.Request) {
 			card := map[string]any{"name": "triage", "supportedInterfaces": []any{map[string]string{
-				"url": "http://" + r.Host + root + "/api", "protocolBinding": "HTTP+JSON", "protocolVersion": "1.0"}}}
-			if a.recovery {
-				card["capabilities"] = map[string]any{"extensions": []any{map[string]any{"uri": recoveryExt,
-					"params": map[string]any{"lookupByMessageId": true, "retention": "taskLifetime"}}}}
-			}
+				"url": "http://" + r.Host + api, "protocolBinding": "HTTP+JSON", "protocolVersion": "1.0"}}}
 			if a.mode == analysis.ModeCorgi {
+				extensions := []any{map[string]any{"uri": receiptExt}}
+				if a.recovery {
+					extensions = append(extensions, map[string]any{"uri": recoveryExt,
+						"params": map[string]any{"lookupByMessageId": true, "retention": "taskLifetime"}})
+				}
+				card["capabilities"] = map[string]any{"extensions": extensions}
 				// Sorted ASCII keys without escapes are already canonical JSON.
 				payload, _ := json.Marshal(card)
 				encode := base64.RawURLEncoding.EncodeToString
@@ -148,9 +154,9 @@ func (a *agentDouble) serve(t *testing.T) {
 			}
 			json.NewEncoder(w).Encode(card)
 		})
-		mux.HandleFunc("POST "+root+"/api/message:send", func(w http.ResponseWriter, r *http.Request) { a.message(t, w, r) })
-		mux.HandleFunc("GET "+root+"/api/tasks", a.recover)
-		mux.HandleFunc("GET "+root+"/api/tasks/{id}", a.task)
+		mux.HandleFunc("POST "+api+"/message:send", func(w http.ResponseWriter, r *http.Request) { a.message(t, w, r) })
+		mux.HandleFunc("GET "+api+"/tasks", a.recover)
+		mux.HandleFunc("GET "+api+"/tasks/{id}", a.task)
 	}
 	a.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.requests.Add(1)
@@ -169,7 +175,7 @@ func (a *agentDouble) serve(t *testing.T) {
 	case analysis.ModeLLM:
 		a.provider.Model = "synthetic"
 	case analysis.ModeCorgi:
-		a.provider.Project, a.provider.Alias = "demo", "triage"
+		a.provider.Project, a.provider.Alias = "p1", "triage"
 	}
 }
 
@@ -270,7 +276,7 @@ func (a *agentDouble) message(t *testing.T, w http.ResponseWriter, r *http.Reque
 func (task agentTaskDouble) json(state string) map[string]any {
 	v := map[string]any{"id": task.id, "contextId": "ctx", "status": map[string]string{"state": state}}
 	if state == "TASK_STATE_COMPLETED" {
-		v["artifacts"] = []any{map[string]any{"parts": []any{map[string]any{"data": task.reply}}}}
+		v["artifacts"] = []any{map[string]any{"parts": []any{map[string]any{"data": canonical(task.reply)}}}}
 	}
 	return v
 }
@@ -296,11 +302,35 @@ func (a *agentDouble) task(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	for _, task := range a.tasks {
 		if task.id == r.PathValue("id") {
-			json.NewEncoder(w).Encode(task.json("TASK_STATE_COMPLETED"))
+			reply := task.json("TASK_STATE_COMPLETED")
+			if a.mode == analysis.ModeCorgi {
+				w.Header().Set("A2A-Extensions", receiptExt)
+				reply["metadata"] = map[string]any{receiptExt: a.receipt(task)}
+			}
+			json.NewEncoder(w).Encode(reply)
 			return
 		}
 	}
 	w.WriteHeader(404)
+}
+
+// canonical is the result as Corgi publishes and signs it, with sorted keys.
+func canonical(reply any) json.RawMessage {
+	raw, _ := json.Marshal(reply)
+	var value any
+	_ = json.Unmarshal(raw, &value)
+	raw, _ = json.Marshal(value)
+	return raw
+}
+
+func (a *agentDouble) receipt(task agentTaskDouble) map[string]string {
+	claims := map[string]string{"receiptId": "receipt-" + task.id, "taskId": task.id, "attemptId": "attempt-1", "agentId": "agent-1",
+		"issuedAt": analysisTime, "outputSha256": fmt.Sprintf("%x", sha256.Sum256(canonical(task.reply)))}
+	payload, _ := json.Marshal(claims)
+	encode := base64.RawURLEncoding.EncodeToString
+	signed := encode([]byte(`{"alg":"EdDSA","kid":"test"}`)) + "." + encode(payload)
+	claims["jws"] = signed + "." + encode(ed25519.Sign(a.key, []byte(signed)))
+	return claims
 }
 
 // alias finds this round's name for the first event with an outcome.

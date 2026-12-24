@@ -497,7 +497,7 @@ func TestAnalysisC27(t *testing.T) {
 	t.Parallel()
 	const total = 3
 	portal, gateway := failedSubmit()
-	agent := &agentDouble{mode: analysis.ModeA2A, recovery: true}
+	agent := &agentDouble{mode: analysis.ModeCorgi, recovery: true}
 	lab := newAnalysisLab(t, "api", []*logDouble{portal, gateway}, agent)
 	release := make(chan struct{})
 	agent.answer(func(_ int, p analysis.Packet) turn { return turn{reply: verdict(p), hold: release} })

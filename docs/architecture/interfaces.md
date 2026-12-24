@@ -133,7 +133,7 @@ sequenceDiagram
 |---|---|---|
 | 入站 MCP | `case_summary`、`case_candidates`、`case_timeline`、`source_evidence`、`search_cases_knowledge` | 驗證主體、租戶、目的與有效期限。案件工具帶 caseId，調查工具再帶 runId，取證帶 evidenceId。歷史查詢只取核准分享範圍。工具輸出遵循 REST 相同的資料投影。 |
 | 出站直連 LLM | OpenAI 相容 Chat Completions | 由後端傳送遮罩後的證據包，回覆依 AgentResponse 驗證。 |
-| 出站 A2A | 外部 Agent 或 Corgi 探索後派工 | 後端保存 messageId、目的地，取得任務後保存 task.id 並追蹤終態，從成果讀取結構化回覆。無法判定是否受理時保留待確認。 |
+| 出站 A2A | 外部 Agent 或 Corgi 探索後派工 | 後端保存 messageId、目的地，取得任務後保存 task.id 並追蹤終態，從成果讀取結構化回覆。經 Corgi 的成果須通過執行回條驗證。無法判定是否受理時保留待確認。 |
 
 ### 唯讀 MCP
 

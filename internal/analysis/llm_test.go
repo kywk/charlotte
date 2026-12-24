@@ -20,7 +20,6 @@ func TestLLMChat(t *testing.T) {
 		"model":           "synthetic",
 		"messages":        []any{map[string]any{"role": "system", "content": Instructions}, map[string]any{"role": "user", "content": string(data)}},
 		"response_format": map[string]any{"type": "json_object"},
-		"stream":          false,
 	}
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +34,7 @@ func TestLLMChat(t *testing.T) {
 		io.WriteString(w, `{"choices":[{"finish_reason":"stop","message":{"content":"{\"ok\":true}"}},{"finish_reason":"length"}]}`)
 	}))
 	defer server.Close()
-	client := newLLM(Site{Endpoint: server.URL + "/v1/", Credential: "synthetic", Model: "synthetic"})
+	client := openSite(t, Site{Mode: ModeLLM, Endpoint: server.URL + "/v1/", Credential: "synthetic", Model: "synthetic"})
 	got, err := client.Send(t.Context(), Request{MessageID: "round", Packet: packet})
 	if err != nil || got.State != Completed || string(got.Raw) != `{"ok":true}` {
 		t.Fatal("unexpected completion")
@@ -69,6 +68,8 @@ func TestLLMOutcomes(t *testing.T) {
 		{"no choices", 200, `{"choices":[]}`, Failed, nil},
 		{"truncated", 200, strings.Replace(stop, "stop", "length", 1), Failed, nil},
 		{"non json", 200, strings.Replace(stop, "{}", "bad", 1), Failed, nil},
+		{"no finish reason", 200, `{"choices":[{"message":{"content":"{}"}}]}`, Failed, nil},
+		{"tool call", 200, strings.Replace(stop, "stop", "tool_calls", 1), Failed, nil},
 		{"fenced", 200, strings.Replace(stop, "{}", "```json\\n{}\\n```", 1), Completed, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -99,7 +100,7 @@ func TestLLMOutcomes(t *testing.T) {
 			defer srv.Close()
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
-			got, err := newLLM(Site{Endpoint: srv.URL}).Send(ctx, Request{})
+			got, err := openSite(t, Site{Mode: ModeLLM, Endpoint: srv.URL, Model: "synthetic"}).Send(ctx, Request{})
 			if err != tc.err || got.State != tc.state || calls.Load() != 1 || (got.State != Completed && got.Raw != nil) {
 				t.Errorf("state %q, calls %d, error matches %t", got.State, calls.Load(), err == tc.err)
 			}
@@ -115,7 +116,7 @@ func TestLLMBeforeWrite(t *testing.T) {
 	cancel()
 	check := func(ctx context.Context, url string) {
 		t.Helper()
-		_, err := newLLM(Site{Endpoint: url}).Send(ctx, Request{})
+		_, err := openSite(t, Site{Mode: ModeLLM, Endpoint: url, Model: "synthetic"}).Send(ctx, Request{})
 		if err != ErrNotAccepted || calls.Load() != 0 {
 			t.Error("expected rejection before dispatch")
 		}

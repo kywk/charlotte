@@ -1,14 +1,13 @@
 package analysis
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
+	"errors"
 	"net/http"
-	"net/http/httptrace"
-	"strings"
-	"sync/atomic"
+
+	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/model"
 )
 
 // Instructions is shared by the chat and agent transports.
@@ -23,9 +22,15 @@ questions 只列報案人能回答、可縮小範圍的問題，不得詢問密�
 Followup {"lookups":[{"kind":"允許的補查種類","evidenceId":"證據代號","question":"待驗證的問題"}]}
 lookups 至少一筆，kind 限 trace、correlation、request、transaction、message、service、symbol、call 中本輪允許者。所有字串不可空白。`
 
-type llm struct{ site Site }
+type llm struct{ client *model.Client }
 
-func newLLM(site Site) Client { return &llm{site: site} }
+func newLLM(source rudy.Source) (Client, error) {
+	client, err := model.New(source)
+	if err != nil {
+		return nil, errProvider
+	}
+	return &llm{client}, nil
+}
 
 func (*llm) Resume(context.Context, string, string) (Receipt, error) {
 	return Receipt{State: Unknown}, nil
@@ -36,68 +41,28 @@ func (c *llm) Send(ctx context.Context, r Request) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, ErrNotAccepted
 	}
-	body, err := json.Marshal(map[string]any{
-		"model": c.site.Model,
-		"messages": []map[string]string{
-			{"role": "system", "content": Instructions},
-			{"role": "user", "content": string(packet)},
-		},
-		"response_format": map[string]string{"type": "json_object"},
-		"stream":          false,
-	})
-	if err != nil {
+	reply, err := c.client.Generate(ctx, model.Request{Request: rudy.Request{
+		Instruction: Instructions,
+		Input:       rudy.Input{JSON: packet},
+		// Only asks for an object. ParseResponse checks the content.
+		OutputSchema: json.RawMessage(`{"type":"object"}`),
+	}})
+	switch reply.Status {
+	case rudy.StatusNotSent, rudy.StatusRejected:
 		return Receipt{}, ErrNotAccepted
-	}
-
-	// Headers may reach the peer before the body write finishes.
-	var wrote atomic.Bool
-	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		WroteHeaders: func() { wrote.Store(true) },
-		WroteRequest: func(httptrace.WroteRequestInfo) { wrote.Store(true) },
-	})
-	endpoint := strings.TrimRight(c.site.Endpoint, "/") + "/chat/completions"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return Receipt{}, ErrNotAccepted
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if c.site.Credential != "" {
-		req.Header.Set("Authorization", "Bearer "+c.site.Credential)
-	}
-	res, err := httpClient().Do(req)
-	if err != nil {
-		if !wrote.Load() {
-			return Receipt{}, ErrNotAccepted
+	case rudy.StatusCompleted:
+		// Judge the text itself, because a fenced object fails the schema.
+		if raw := unfence([]byte(reply.Text)); reply.FinishReason == "stop" && json.Valid(raw) {
+			return Receipt{State: Completed, Raw: raw}, nil
 		}
-		return Receipt{State: Unknown}, nil
-	}
-	defer res.Body.Close()
-	if res.StatusCode >= 400 && res.StatusCode < 500 && res.StatusCode != http.StatusRequestTimeout {
-		return Receipt{}, ErrNotAccepted
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return Receipt{State: Unknown}, nil
-	}
-
-	const limit = 1 << 20
-	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if err != nil || len(data) > limit {
-		return Receipt{State: Unknown}, nil
-	}
-	var result struct {
-		Choices []struct {
-			FinishReason string `json:"finish_reason"`
-			Message      struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if json.Unmarshal(data, &result) != nil || len(result.Choices) == 0 || result.Choices[0].FinishReason != "stop" {
+		return Receipt{State: Failed}, nil
+	case rudy.StatusFailed:
 		return Receipt{State: Failed}, nil
 	}
-	raw := unfence([]byte(result.Choices[0].Message.Content))
-	if !json.Valid(raw) {
+	// The whole reply arrived but is unusable, so waiting would not help.
+	var detail *rudy.Error
+	if errors.As(err, &detail) && detail.Kind == rudy.InvalidResponse && detail.HTTPStatus == http.StatusOK {
 		return Receipt{State: Failed}, nil
 	}
-	return Receipt{State: Completed, Raw: raw}, nil
+	return Receipt{State: Unknown}, nil
 }

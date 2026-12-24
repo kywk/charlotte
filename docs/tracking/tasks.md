@@ -37,6 +37,7 @@
 | CH-40 | 後續 | done | 35 | 畫面 | 全域搜尋、案件狀態轉移規則設定，統計日期改採站點時區。 |
 | CH-41 | 後續 | done | 39 | 附件 | 多個辨識服務可供選擇，中斷上傳留下的檔案自動清除，發布包驗收確認 clamd 會封鎖惡意檔案。 |
 | CH-42 | 後續 | done | 36 | 整合 | Agent 讀取候選不等版本查證。改用支援符號層級的 Raggle 重播。 |
+| CH-43 | 後續 | active | 42 | 整合 | AI 通訊改用 Rudy，分四階段。前 3 階段的程式已完成，待完整驗收。 |
 
 ## 領取與交接
 
@@ -67,3 +68,4 @@
 | CH-37 | Claude，2026-12-24 | [原型退場與 Raggle 更名](devlog/ch-37.md) | [部署端試點](handoff/start.md) |
 | CH-38、CH-39、CH-40 | Claude，2026-12-24 | [已知限制補強](devlog/ch-38.md) | [部署端試點](handoff/start.md) |
 | CH-41、CH-42 | Claude，2026-12-24 | [附件與整合的剩餘限制](devlog/ch-41.md) | [部署端試點](handoff/start.md) |
+| CH-43 | Claude（PM），2026-12-24 | [分階段約定與驗證](devlog/ch-43.md) | 第 4 階段：真實 Gateway、發布包與獨立驗收 |

@@ -1,108 +1,132 @@
 package analysis
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"strings"
-	"sync/atomic"
 	"testing"
+
+	"github.com/kywk/rudy/rudytest"
 )
 
-func TestCorgiGateway(t *testing.T) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+func testCorgi(t *testing.T) (*rudytest.Corgi, Site) {
+	t.Helper()
+	gateway := rudytest.NewCorgi(t)
+	s := gateway.Source()
+	credential, err := s.Runtime.Credentials.Resolve(t.Context(), s.CredentialRef)
 	if err != nil {
 		t.Fatal(err)
 	}
-	encode := base64.RawURLEncoding.EncodeToString
-	protected := encode([]byte(`{"alg":"EdDSA","kid":"test","typ":"JOSE"}`))
-	const root = "/gw/v1/projects/p1/agents/analyze"
-	for _, name := range []string{"valid", "tampered", "wrong kid", "unsigned", "foreign card", "wrong alias", "other project interface", "discovery unavailable", "keys unavailable"} {
-		t.Run(name, func(t *testing.T) {
-			var sends, gets, cards atomic.Int32
-			foreign := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("foreign request") }))
-			defer foreign.Close()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Header.Get("Authorization") != "Bearer synthetic" {
-					t.Error("missing bearer")
-				}
-				origin := "http://" + r.Host
-				if r.Method == "POST" {
-					sends.Add(1)
-				}
-				switch r.Method + " " + r.URL.Path {
-				case "GET /gw/v1/projects/slug/agents/analyze":
-					if name == "discovery unavailable" {
-						w.WriteHeader(503)
-						return
-					}
-					u := origin + root + cardPath
-					if name == "foreign card" {
-						u = foreign.URL + root + cardPath
-					}
-					if name == "wrong alias" {
-						u = strings.ReplaceAll(u, "analyze", "other")
-					}
-					fmt.Fprintf(w, `{"alias":"analyze","cardUrl":%q}`, u)
-				case "GET " + root + cardPath:
-					cards.Add(1)
-					api := origin + root + "/http/v1"
-					if name == "other project interface" {
-						api = strings.ReplaceAll(api, "/p1/", "/p2/")
-					}
-					payload := fmt.Sprintf(`{"name":"<合成>&","supportedInterfaces":[{"protocolBinding":"HTTP+JSON","protocolVersion":"1.0","url":%q}]}`, api)
-					signature := encode(ed25519.Sign(priv, []byte(protected+"."+encode([]byte(payload)))))
-					if name == "tampered" {
-						payload = strings.ReplaceAll(payload, "合成", "修改")
-					}
-					if name == "unsigned" {
-						fmt.Fprint(w, payload)
-						return
-					}
-					fmt.Fprintf(w, `{"signatures":[{"protected":%q,"signature":%q}], %s`, protected, signature, strings.ReplaceAll(payload[1:], "<", `\u003c`))
-				case "GET /gw/v1/.well-known/jwks.json":
-					if name == "keys unavailable" {
-						w.WriteHeader(503)
-						return
-					}
-					kid := "test"
-					if name == "wrong kid" {
-						kid = "other"
-					}
-					fmt.Fprintf(w, `{"keys":[{"alg":"EdDSA","use":"sig","kid":%q,"kty":"OKP","crv":"Ed25519","x":%q}]}`, kid, encode(pub))
-				case "POST " + root + "/http/v1/message:send":
-					checkAgentSend(t, json.NewDecoder(r.Body))
-					fmt.Fprint(w, workingReply)
-				case "GET " + root + "/http/v1/tasks/job":
-					gets.Add(1)
-					fmt.Fprint(w, `{"id":"job","status":{"state":"TASK_STATE_CANCELED"}}`)
-				default:
-					t.Error("unexpected gateway operation")
-				}
-			}))
-			defer srv.Close()
-			c := newCorgi(Site{Endpoint: srv.URL + "/gw", Project: "slug", Alias: "analyze", Credential: "synthetic"})
+	return gateway, Site{Mode: ModeCorgi, Endpoint: s.Endpoint, Project: s.Corgi.ProjectID, Alias: s.Corgi.Alias, Credential: credential}
+}
+
+func working(data string, receipt rudytest.ReceiptState) rudytest.CorgiReply {
+	return rudytest.CorgiReply{TaskReply: rudytest.TaskReply{Working: 1, Data: json.RawMessage(data)}, Receipt: receipt}
+}
+
+func TestCorgiReceipt(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		receipt rudytest.ReceiptState
+		data    string
+		state   State
+	}{
+		{"valid", rudytest.ReceiptValid, `{"value":1234567890123456789}`, Completed},
+		{"missing", rudytest.ReceiptMissing, `{}`, Failed},
+		{"tampered", rudytest.ReceiptTampered, `{}`, Failed},
+		{"not an object", rudytest.ReceiptValid, `[]`, Failed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway, site := testCorgi(t)
+			gateway.Reply(working(tc.data, tc.receipt))
+			c := openSite(t, site)
 			r, err := c.Send(t.Context(), agentRequest())
-			if name != "valid" {
-				if err != ErrNotAccepted || sends.Load() != 0 {
-					t.Fatal("unsafe dispatch")
-				}
-				if (name == "foreign card" || name == "wrong alias") && cards.Load() != 0 {
-					t.Fatal("unexpected card read")
-				}
-				return
+			if err != nil || r.State != Running || r.TaskID == "" {
+				t.Fatalf("send: %+v %v", r, err)
 			}
-			if err != nil || r.State != Running || r.TaskID != "job" {
-				t.Fatal("signed card was not accepted")
+			task := r.TaskID
+			for range 3 {
+				if r.State == Running {
+					r, err = c.Resume(t.Context(), "mm-1", task)
+				}
 			}
-			r, err = c.Resume(t.Context(), "mm-1", r.TaskID)
-			if err != nil || r.State != Cancelled || sends.Load() != 1 || gets.Load() != 1 || cards.Load() != 2 {
-				t.Fatal("unexpected gateway resume")
+			if err != nil || r.State != tc.state || r.TaskID != task || tc.state == Completed && string(r.Raw) != tc.data || tc.state != Completed && r.Raw != nil {
+				t.Fatalf("result: %s %s %v", r.State, r.Raw, err)
+			}
+			if gateway.Count(rudytest.Send) != 1 {
+				t.Fatal("sent more than once")
 			}
 		})
+	}
+}
+
+func TestCorgiKeysUnavailable(t *testing.T) {
+	gateway, site := testCorgi(t)
+	c := openSite(t, site)
+	gateway.Reply(rudytest.CorgiReply{TaskReply: rudytest.TaskReply{Working: 1, Data: json.RawMessage(`{}`)}})
+	r, _ := c.Send(t.Context(), agentRequest())
+	r, _ = c.Resume(t.Context(), "mm-1", r.TaskID)
+	gateway.Fail(rudytest.Keys, rudytest.Forbidden())
+	if r, _ = c.Resume(t.Context(), "mm-1", r.TaskID); r.State != Running {
+		t.Fatalf("unverified result: %s", r.State)
+	}
+	if r, _ = c.Resume(t.Context(), "mm-1", r.TaskID); r.State != Completed || gateway.Count(rudytest.Send) != 1 {
+		t.Fatalf("later lookup: %s", r.State)
+	}
+}
+
+func TestCorgiLostReply(t *testing.T) {
+	gateway, site := testCorgi(t)
+	c := openSite(t, site)
+	if r, err := c.Resume(t.Context(), "mm-1", ""); err != nil || r.State != Unknown {
+		t.Fatalf("message never received: %+v %v", r, err)
+	}
+	gateway.Reply(rudytest.CorgiReply{TaskReply: rudytest.TaskReply{Data: json.RawMessage(`{}`)}})
+	gateway.Fail(rudytest.Send, rudytest.LoseResponse())
+	if r, err := c.Send(t.Context(), agentRequest()); err != nil || r.State != Unknown {
+		t.Fatalf("lost reply: %+v %v", r, err)
+	}
+	// Existing work stays readable while the alias takes no new work.
+	gateway.Pause()
+	r, err := c.Resume(t.Context(), "mm-1", "")
+	if err != nil || r.State != Completed || r.TaskID != gateway.TaskIDs()[0] || gateway.Count(rudytest.Send) != 1 {
+		t.Fatalf("recovery: %+v %v", r, err)
+	}
+	if r, err = c.Resume(t.Context(), "mm-1", "missing"); err != nil || r.State != Failed {
+		t.Fatalf("unknown task: %+v %v", r, err)
+	}
+}
+
+func TestCorgiRefusesBeforeSending(t *testing.T) {
+	for name, change := range map[string]func(*rudytest.Corgi, *Site){
+		"slug":          func(_ *rudytest.Corgi, s *Site) { s.Project = "demo" },
+		"alias":         func(_ *rudytest.Corgi, s *Site) { s.Alias = "other" },
+		"credential":    func(g *rudytest.Corgi, _ *Site) { g.Revoke() },
+		"paused":        func(g *rudytest.Corgi, _ *Site) { g.Pause() },
+		"unsigned card": func(g *rudytest.Corgi, _ *Site) { g.SetCard(rudytest.CardUnsigned) },
+		"tampered card": func(g *rudytest.Corgi, _ *Site) { g.SetCard(rudytest.CardTampered) },
+		"contract":      func(g *rudytest.Corgi, _ *Site) { g.SetInputContract(json.RawMessage(`{"required":["other"]}`)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			gateway, site := testCorgi(t)
+			change(gateway, &site)
+			if _, err := openSite(t, site).Send(t.Context(), agentRequest()); err != ErrNotAccepted || gateway.Count(rudytest.Send) != 0 {
+				t.Fatalf("%v after %d sends", err, gateway.Count(rudytest.Send))
+			}
+		})
+	}
+	_, site := testCorgi(t)
+	site.Credential = ""
+	if _, err := site.open(); err == nil {
+		t.Fatal("Corgi without a credential accepted")
+	}
+}
+
+func TestAuthorizeRefusesUnusableGrant(t *testing.T) {
+	for endpoint, ok := range map[string]bool{"https://agent.example.test/a2a": true, "https://agent_one.example.test": false, "https://100.64.0.1": false} {
+		p := Provider{Mode: ModeA2A, Endpoint: endpoint, TimeoutMs: 1000}
+		grant, _ := json.Marshal([]Site{{TenantID: "a", Mode: p.Mode, Endpoint: p.Endpoint}})
+		t.Setenv("CHARLOTTE_ANALYSIS_SITES", string(grant))
+		if _, err := Authorize("a", p); (err == nil) != ok {
+			t.Errorf("%s: %v", endpoint, err)
+		}
 	}
 }

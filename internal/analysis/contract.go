@@ -26,7 +26,8 @@ type Provider struct {
 }
 
 // Site is a deployment grant from CHARLOTTE_ANALYSIS_SITES. It must match the
-// provider exactly, apart from TimeoutMs. Never persist or log it.
+// provider exactly, apart from TimeoutMs. CardURL locates the card of a direct
+// agent when it is not below the endpoint. Never persist or log it.
 type Site struct {
 	TenantID      string `json:"tenantId"`
 	Mode          string `json:"mode"`
@@ -36,6 +37,7 @@ type Site struct {
 	Alias         string `json:"alias"`
 	CredentialRef string `json:"credentialRef"`
 	Credential    string `json:"credential"`
+	CardURL       string `json:"cardUrl,omitempty"`
 }
 
 // Packet is everything the destination may see. All IDs are aliases that are

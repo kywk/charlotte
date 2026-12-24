@@ -102,11 +102,11 @@ function disable() {
           <label>端點<input v-model.trim="draft.endpoint" type="url" required placeholder="https://analysis.example.org" /></label>
           <label v-if="draft.mode === 'llm'">模型<input v-model.trim="draft.model" required /></label>
           <template v-if="draft.mode === 'corgi'">
-            <label>專案<input v-model.trim="draft.project" :pattern="identifier" required /></label>
+            <label>專案<input v-model.trim="draft.project" :pattern="identifier" required placeholder="Corgi 的 Project ID，勿填 slug" /></label>
             <label>Agent 別名<input v-model.trim="draft.alias" :pattern="identifier" required /></label>
           </template>
-          <label>憑證參照（選填）<input v-model.trim="draft.credentialRef" :pattern="identifier"
-            placeholder="僅填部署端參照名稱，勿輸入密鑰" /></label>
+          <label>憑證參照{{ draft.mode === 'corgi' ? '' : '（選填）' }}<input v-model.trim="draft.credentialRef" :pattern="identifier"
+            :required="draft.mode === 'corgi'" placeholder="僅填部署端參照名稱，勿輸入密鑰" /></label>
           <label>逾時（毫秒）<input v-model.number="draft.timeoutMs" type="number" min="1" max="600000" required /></label>
         </div>
         <div class="actions">

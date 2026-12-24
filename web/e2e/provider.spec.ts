@@ -49,7 +49,7 @@ test('管理員停用、改設管道，並在衝突與未核准時保留輸入',
   await other.getByLabel('端點').fill('https://corgi.example.test')
   await other.getByLabel('專案').fill('synthetic')
   await other.getByLabel('Agent 別名').fill('unapproved')
-  await other.getByLabel('憑證參照').fill('')
+  await other.getByLabel('憑證參照').fill('corgi-main')
   await other.getByLabel('逾時').fill('4000')
   const save = other.getByRole('button', { name: '儲存並啟用' })
   await save.click()

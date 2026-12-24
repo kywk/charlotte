@@ -77,7 +77,9 @@ npm ci --prefix web
    export CHARLOTTE_ANALYSIS_SITES='[{"tenantId":"demo","mode":"llm","endpoint":"http://127.0.0.1:18080/v1","model":"synthetic"}]'
    ```
 
-2. `mode` 為 `llm` 時填 `model`，`corgi` 時填 `project` 與 `alias`，`a2a` 不加其他欄位。需要認證時同筆加入 `credentialRef` 與 `credential`，後者只留在部署環境。正式端點使用 HTTPS，HTTP 限本機回送，不跟隨轉址。
+2. `mode` 為 `llm` 時填 `model`，`corgi` 時填 `project` 與 `alias`，`a2a` 不加其他欄位。需要認證時同筆加入 `credentialRef` 與 `credential`，後者只留在部署環境。正式端點使用 HTTPS，HTTP 限本機回送，不跟隨轉址。端點的主機名稱不可含底線，也不可位於 100.64.0.0/10 等特殊網段。設有 `HTTPS_PROXY` 時，本機須能解析端點主機，代理須允許以 IP 建立 CONNECT。
+   - `a2a`：`endpoint` 填 Agent 名片中 `supportedInterfaces` 的 `url`，不是服務根目錄。名片預設位於 `<endpoint>/.well-known/agent-card.json`，在其他位置時同筆加入同一主機的 `cardUrl`。`cardUrl` 只在部署端設定，不必填入「分析管道」。
+   - `corgi`：`project` 填正式 Project ID，不可填 slug。必須設定憑證。Gateway 須提供 `available` 狀態、簽章名片與執行回條，成果沒有有效回條時不採用。
 3. 管理員在「分析管道」輸入相同內容並儲存。除逾時外須與核准值完全一致，否則回 422。逾時為 1–600000 毫秒。
 4. 移除核准或停用管道後，未送出的輪次會取消，已送出的結果不再採用。變更環境設定後同步重啟 API 與 Worker。已完成的結果仍依讀者權限顯示。
 5. `analyses` 的 `unknown` 代表無法確認對方是否受理。系統不會重送，處理人員可補充線索另起修訂。
@@ -112,7 +114,7 @@ API 與 all 程序固定提供 `POST /mcp`，Worker 不提供。未配置具 `mc
    export CHARLOTTE_RECOGNITION_SITES='[{"tenantId":"demo","id":"local-ocr","kind":"ocr","endpoint":"http://127.0.0.1:18081/ocr"}]'
    ```
 
-5. `kind` 為 `ocr` 或 `multimodal`，後者另填 `model`。部署外的服務加上 `"external":true`，每次送出還須由上傳者同意。未標示時視為內部服務，不會詢問。同一種方式核准多個服務時，由使用者以 `id` 選擇，請取容易辨認的名稱。
+5. `kind` 為 `ocr` 或 `multimodal`，後者另填 `model`。部署外的服務加上 `"external":true`，每次送出還須由上傳者同意。未標示時視為內部服務，不會詢問。同一種方式核准多個服務時，由使用者以 `id` 選擇，請取容易辨認的名稱。`multimodal` 端點的主機與代理限制同[分析管道](#啟用分析管道)的 `llm`。
 
 單檔上限 10 MiB，每份草稿或案件最多 20 個，接受 PNG、JPEG、PDF 與 UTF-8 文字。文字檔只在本機解析。掃描完成前不可下載或辨識。檔案遺失或 Worker 的儲存設定有誤時，附件停在掃描中，每 30 秒重試。辨識送出後若中斷，標示為無法確認且不重送。
 
