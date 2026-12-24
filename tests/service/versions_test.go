@@ -14,6 +14,9 @@ import (
 func TestVersionEvidence(t *testing.T) {
 	adapter, err := filepath.Abs("../../adapters/knowledge.py")
 	must(t, err)
+	if container := os.Getenv("CHARLOTTE_TEST_ADAPTER"); container != "" {
+		adapter = container
+	}
 	config := os.Getenv("CHARLOTTE_TEST_BINDING")
 	if !filepath.IsAbs(config) {
 		t.Fatal("run with fixtures.dogstack.versions")

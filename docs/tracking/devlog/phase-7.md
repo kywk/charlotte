@@ -39,3 +39,12 @@ OpenAPI 3.1 經 openapi-spec-validator 0.7.2 驗證，46 條路徑、82 個結�
 使用實際服務、資料庫、背景工作、容器與瀏覽器。模型、辨識、向量、郵件、Webhook、clamd 測試端、S3 與追蹤收件端使用協定替身，安裝驗收另以真實 clamd 檢查一個乾淨檔案。未連接正式站點或付費模型。
 
 本批測試在實體 workspace 的隔離工作樹執行，結束後回收專用容器、網路、資料庫、建置及測試產物、臨時工作樹、分支與 Herdr 子代理。
+
+## 後續修正
+
+2026-12-24，CH-36 讓 Compose 部署也能使用[事發版本查證](../../guides/deployment.md#以-compose-安裝)。
+
+- 發布包由指定的 commit 收錄 Dogstack client，並附鎖定摘要的相依清單。疊加 `versions.yaml` 後使用內含 Python 3.13 的映像，預設映像不變。
+- 發布包內的 `knowledge.py` 原本沒有執行權限，systemd 安裝後也無法查證。已修正，並加入安裝驗收。
+- `compose-versions`、`compose-split`、`systemd-single` 安裝驗收通過。版本查證案例以映像內的轉接器與原始碼各跑一次，含 Chrome 畫面，均通過。改用不含 Python 的映像時會失敗。
+- amd64 映像以模擬方式確認可建置並載入轉接器。systemd 只確認執行權限，未實際查證。產品的 Go 與前端程式未變動，未重跑全套 C1–C40。

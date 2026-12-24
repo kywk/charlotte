@@ -30,6 +30,7 @@
 | CH-33 | 7 | done | 31、32 | UI 與 QA | 九畫面、鍵盤、主題、窄螢幕、角色差異與錯誤恢復，C36。 |
 | CH-34 | 7 | done | 31、32 | 維運 | Linux、前端內嵌、systemd、Compose、OTel、Prometheus、備份還原與版本回切，C38。 |
 | CH-35 | 7 | done | 33、34 | 驗收 | 空環境重播 C1–C40 零略過，完成安裝、操作、復原指南及交付證據。站點私有驗收另記。 |
+| CH-36 | 後續 | done | 35 | 部署 | Compose 可選用內含 Python 與 Dogstack client 的映像，在唯讀容器內完成事發版本查證。發布包內的轉接器可直接執行。 |
 
 ## 領取與交接
 
@@ -56,3 +57,4 @@
 | CH-33 | Claude（PM）與 Claude 子代理，2026-12-24 | [九畫面、個人偏好、錯誤恢復與角色](devlog/phase-7.md) | CH-35 |
 | CH-34 | Claude（PM）與 Claude 子代理，2026-12-24 | [發布包、觀測、備份還原與回切](devlog/phase-7.md) | CH-35 |
 | CH-35 | Claude（PM），2026-12-24 | [C1–C40 空庫重播](devlog/phase-7.md) | [部署端試點](handoff/start.md) |
+| CH-36 | Claude，2026-12-24 | [Compose 事發版本查證](devlog/phase-7.md#後續修正) | [部署端試點](handoff/start.md) |

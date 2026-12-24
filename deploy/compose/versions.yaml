@@ -1,0 +1,25 @@
+# Adds the lookup of deployed versions. Set COMPOSE_FILE=compose.yaml:versions.yaml
+# and CHARLOTTE_BUNDLES in .env.
+x-versions: &versions
+  image: charlotte:${CHARLOTTE_VERSION:-local}-versions
+  build:
+    target: versions
+  environment:
+    CHARLOTTE_KNOWLEDGE_ADAPTER: /opt/charlotte/adapters/knowledge.py
+    CHARLOTTE_KNOWLEDGE_CONFIG: /etc/charlotte/knowledge.json
+  volumes:
+    - type: bind
+      source: ${CHARLOTTE_CONFIG:?}/knowledge.json
+      target: /etc/charlotte/knowledge.json
+      read_only: true
+      bind: { create_host_path: false }
+    - type: bind
+      source: ${CHARLOTTE_BUNDLES:?}
+      target: /var/lib/charlotte/bundles
+      read_only: true
+      bind: { create_host_path: false }
+
+services:
+  charlotte: *versions
+  api: *versions
+  worker: *versions

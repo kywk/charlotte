@@ -60,7 +60,7 @@ npm ci --prefix web
 
 預設關閉。API 與 Worker 須使用相同設定。Worker 送出分析前與採用結果時也會查證，漏設時送件內容不含程式位置。未啟用時仍可查詢日誌。請先閱讀[索引契約](../architecture/index-contract.md)，確認各服務已產製事發索引、完成正式發布及登記部署區間。
 
-1. 使用安裝了相容 Dogstack Python client 與 psycopg 的 Python 3.12 以上環境。將其 bin 放在服務 PATH 前端。設定 `CHARLOTTE_KNOWLEDGE_ADAPTER` 為 [knowledge.py](../../adapters/knowledge.py) 的絕對路徑，與 [ci_bundle.py](../../adapters/ci_bundle.py) 一同部署，服務帳號須可執行前者。
+1. Compose 依[部署指南](deployment.md#以-compose-安裝)疊加 `versions.yaml` 即可，略過本步驟。systemd 使用 Python 3.13 虛擬環境，以 `pip install --require-hashes -r /opt/charlotte/current/adapters/requirements.txt` 安裝相依套件，並將其 bin 放在服務 PATH 前端。發布包已內含 Dogstack client。從原始碼執行時，另須安裝相容的 client。設定 `CHARLOTTE_KNOWLEDGE_ADAPTER` 為 [knowledge.py](../../adapters/knowledge.py) 的絕對路徑，與 [ci_bundle.py](../../adapters/ci_bundle.py) 一同部署，服務帳號須可執行前者。
 2. 設定 `CHARLOTTE_KNOWLEDGE_CONFIG` 指向服務帳號可讀的私有 JSON 陣列檔，建議權限 0600。每個物件填入 `tenant`、`team`、`system`、`environment` 及服務名稱陣列 `services`。案件和事件須命中唯一一筆。環境取自日誌來源。實例與產物可用 `instance`、`artifact` 區分並存部署，堆疊符號與操作識別可映射到 `symbol`、`operation`。
 3. 同一物件填入 Dogstack 的 `consumer`、`project`、`workspace`、受限讀者 `dsn` 和私有 `bundleRoot` 的實體絕對路徑。每個 reader 僅給對應資料集的 `incident-analysis` 授權，不能使用 CI 或管理員身分。選配 `roles` 只填該組所有獲准工程人員共同具備的角色，預設空陣列。目錄結構為 `<bundleRoot>/<service>/<commit>/published.json` 及同層的 run 目錄。僅開放讀取。
 4. 選配 `embedding` 物件提供 `model`、`dimensions` 與 `base_url`，須與索引一致，僅接獲准處理錯誤碼或符號的內部相容端點。目前子程序不繼承外部 API 金鑰。未配置時使用字面搜尋。

@@ -37,9 +37,12 @@ unset GOROOT
 [[ "$(go env GOVERSION)" == "go$(awk '$1 == "go" { print $2 }' .tool-versions)" ]] || fail "Use the Go version in .tool-versions"
 [[ "$(node --version)" == "v$(awk '$1 == "node" { print $2 }' .tool-versions)" ]] || fail "Use the Node version in .tool-versions"
 source deploy/versions.sh
-for image in "$POSTGRES_IMAGE" "$FLYWAY_IMAGE" "$RUNTIME_IMAGE" "$CLAMAV_IMAGE"; do
+for image in "$POSTGRES_IMAGE" "$FLYWAY_IMAGE" "$RUNTIME_IMAGE" "$PYTHON_IMAGE" "$CLAMAV_IMAGE"; do
     grep -qrF -- "$image" deploy/compose || fail "deploy/compose does not use $image"
 done
+
+[[ -n "${DOGSTACK_CHECKOUT:-}" ]] || fail "Set DOGSTACK_CHECKOUT to a Raggle (formerly Dogstack) repository"
+git -C "$DOGSTACK_CHECKOUT" archive "$DOGSTACK_COMMIT" dogstack | tar -x -C adapters
 
 npm ci --no-audit --no-fund --silent --prefix web
 npm run build --silent --prefix web >&2
@@ -54,11 +57,13 @@ for arch in amd64 arm64; do
         -ldflags "-s -w -buildid= -X main.version=$version" -o "$package/charlotte" ./cmd/charlotte &
     builds+=($!)
     cp -R db/migration "$package/db/"
-    cp adapters/knowledge.py adapters/ci_bundle.py "$package/adapters/"
+    cp -R adapters/knowledge.py adapters/ci_bundle.py adapters/requirements.txt adapters/dogstack "$package/adapters/"
     printf '%s\n' "$version" >"$package/VERSION"
     cp deploy/backup.sh deploy/restore.sh deploy/restore.sql "$package/recovery/"
     cp -R deploy/systemd deploy/compose deploy/charlotte.env.example "$package/"
-    sed "s/CHARLOTTE_VERSION:-local/CHARLOTTE_VERSION:-$version/" deploy/compose/compose.yaml >"$package/compose/compose.yaml"
+    for file in compose.yaml versions.yaml; do
+        sed "s/CHARLOTTE_VERSION:-local/CHARLOTTE_VERSION:-$version/" "deploy/compose/$file" >"$package/compose/$file"
+    done
     packages+=("$name")
 done
 for pid in "${builds[@]}"; do wait "$pid"; done
@@ -73,7 +78,7 @@ def fixed(entry):
     entry.uid = entry.gid = 0
     entry.uname = entry.gname = "root"
     entry.mtime = epoch
-    entry.mode = 0o755 if entry.isdir() or entry.name.endswith(("/charlotte", ".sh")) else 0o644
+    entry.mode = 0o755 if entry.isdir() or entry.name.endswith(("/charlotte", "/knowledge.py", ".sh")) else 0o644
     return entry
 
 sums = []

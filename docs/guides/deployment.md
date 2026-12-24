@@ -11,9 +11,10 @@
 
 ## 製作與核對發布包
 
-在 `~/workspace` 內的工作樹執行，PATH 須有[版本檔](../../.tool-versions)指定的 Go 與 Node。
+在 `~/workspace` 內的工作樹執行，PATH 須有[版本檔](../../.tool-versions)指定的 Go 與 Node。`DOGSTACK_CHECKOUT` 指向 Raggle（原名 Dogstack，套件名仍為 `dogstack`）的 Git 目錄。發布包固定收錄 [versions.sh](../../deploy/versions.sh) 指定的 commit，不受該目錄目前的分支影響。
 
 ```bash
+export DOGSTACK_CHECKOUT=<Raggle 目錄>
 bash deploy/release.sh            # 預設使用目前的 commit，產出於 .local/release
 (cd .local/release && shasum -a 256 -c SHA256SUMS)
 ```
@@ -67,7 +68,17 @@ PostgreSQL 就緒後才遷移，遷移與驗證成功後才啟動服務。服務
 
 **附件掃描**　`COMPOSE_PROFILES` 加上 `clamd`，並在 `CHARLOTTE_ATTACHMENTS` 使用 `"scanner":{"clamd":"clamd:3310"}`。clamd 只接在沒有出口的網路，病毒碼由另一個容器下載。首次下載約 110 MB，完成前附件停在掃描中，之後自動重試。
 
-**事發版本查證**　映像不含 Python 與 Dogstack client。需要此功能時使用 systemd 安裝，或自行製作映像。
+**事發版本查證**　預設映像不含 Python。需要此功能時疊加 [versions.yaml](../../deploy/compose/versions.yaml)，改用內含 Python 3.13 與 Dogstack client 的映像（約 143 MB，預設約 44 MB）。
+
+1. 在 `CHARLOTTE_CONFIG` 目錄建立 `knowledge.json`，由容器帳號擁有、權限 0600。內容依[啟用事發版本查證](operations.md#啟用事發版本查證)填寫，其中 `bundleRoot` 固定為 `/var/lib/charlotte/bundles`。`dsn` 與 `base_url` 須從容器內可連線，`127.0.0.1` 會指向容器自己。
+2. 在 `compose/.env` 設定索引目錄並疊加檔案。容器以唯讀方式掛載索引，容器帳號須能讀取。
+
+   ```bash
+   COMPOSE_FILE=compose.yaml:versions.yaml
+   CHARLOTTE_BUNDLES=/srv/charlotte-bundles
+   ```
+
+3. 重新執行 `docker compose up -d --build --wait`。建置時會從 PyPI 下載鎖定摘要的相依套件，並確認轉接器可以載入。轉接器的路徑已設定，`charlotte.env` 不需填寫。
 
 ## 對外提供服務
 
@@ -200,6 +211,7 @@ docker compose up -d --wait
 npm ci --prefix web
 bash deploy/smoke.sh .local/release/charlotte-<版本>-linux-<架構>.tar.gz
 bash deploy/smoke.sh <發布包> compose-clamd      # 選用，會下載病毒碼
+bash deploy/smoke.sh <發布包> compose-versions   # 選用，確認轉接器可在受限容器內執行
 ```
 
 需要 Chrome 時設定 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`。Docker 位址池用盡時，以 `CHARLOTTE_SMOKE_SUBNET` 指定前兩段空閒網段，例如 `10.214`。systemd 部分在具特權的一次性 Linux 容器內執行。結束後只保留 `~/workspace/tests/charlotte/smoke-*/` 內的日誌。

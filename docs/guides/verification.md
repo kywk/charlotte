@@ -14,6 +14,8 @@ python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
 
 [合成發布](../../fixtures/dogstack/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Dogstack 容器、資料目錄及工作樹。
 
+要驗證 Compose 映像內的轉接器時，設定 `CHARLOTTE_TEST_IMAGE=charlotte:<版本>-versions`，同一套案例會改在唯讀、無特權的容器內查證。
+
 C38 的還原案例會在本機 Docker 的測試資料庫內執行 `pg_dump` 與 `pg_restore`。瀏覽器案例一律連到內嵌前端的執行檔，單獨執行時須先 `npm run build`，再以 `-tags embedweb` 建置。安裝方式另依[部署指南](deployment.md#驗收發布包)驗收。
 
 第 5、6 批的模型、Agent、辨識、向量、郵件與 Webhook 使用協定替身，不需外部帳號。Dogstack 套件以可編輯模式安裝（`uv pip install -e "$DOGSTACK_CHECKOUT"`），否則找不到擷取器。

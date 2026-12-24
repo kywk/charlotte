@@ -9,7 +9,7 @@ fail() {
     exit 1
 }
 
-[[ $# -ge 1 && -f "$1" ]] || fail "Usage: bash deploy/smoke.sh PACKAGE.tar.gz [compose-single|compose-split|compose-clamd|systemd-single|systemd-split ...]"
+[[ $# -ge 1 && -f "$1" ]] || fail "Usage: bash deploy/smoke.sh PACKAGE.tar.gz [compose-single|compose-split|compose-clamd|compose-versions|systemd-single|systemd-split ...]"
 package=$(cd -- "$(dirname -- "$1")" && pwd -P)/${1##*/}
 shift
 [[ $# -gt 0 ]] || set -- compose-single compose-split systemd-single systemd-split
@@ -41,7 +41,7 @@ cleanup() {
 
 compose() {
     docker compose --project-directory "$release/compose" -p "charlotte-$task-$scenario" \
-        -f "$release/compose/compose.yaml" -f "$dir/override.yaml" "$@"
+        -f "$release/compose/compose.yaml" ${extra:+-f "$extra"} -f "$dir/override.yaml" "$@"
 }
 
 ready() {
@@ -98,10 +98,16 @@ run() {
     export BASE_URL="http://127.0.0.1:$port"
 
     scanner='"format-only"'
+    extra=
     case "$scenario" in
         compose-single) profiles=single services=(charlotte) ;;
         compose-split) profiles=split services=(api worker) ;;
         compose-clamd) profiles=single,clamd services=(charlotte) scanner='{"clamd":"clamd:3310"}' ;;
+        compose-versions)
+            profiles=single services=(charlotte) extra="$release/compose/versions.yaml"
+            mkdir "$dir/data/bundles"
+            echo '[]' >"$dir/config/knowledge.json"
+            ;;
         systemd-single) profiles=systemd services=(charlotte) ;;
         systemd-split) profiles=systemd services=(charlotte-api charlotte-worker@8081 charlotte-worker@8082) ;;
         *) fail "Unknown scenario: $scenario" ;;
@@ -120,6 +126,7 @@ CHARLOTTE_CONFIG=$dir/config
 CHARLOTTE_DATA=$dir/data
 CHARLOTTE_LISTEN=127.0.0.1:$port
 CHARLOTTE_WORKERS=2
+CHARLOTTE_BUNDLES=$dir/data/bundles
 ENV
     cat >"$dir/override.yaml" <<YAML
 services:
@@ -156,6 +163,7 @@ YAML
         done
         compose wait migrate || [[ "$(compose ps -a --format '{{.ExitCode}}' migrate)" == 0 ]]
         on_host /package/systemd/install.sh
+        on_host runuser -u charlotte -- test -x /opt/charlotte/current/adapters/knowledge.py
         on_host systemd-analyze verify "${services[@]/%/.service}"
         on_host cp /config/charlotte.env /etc/charlotte/charlotte.env
         on_host bash -c 'chown root:root /etc/charlotte/charlotte.env && [[ $(stat -c %a /etc/charlotte/charlotte.env) == 600 ]]'
@@ -171,6 +179,12 @@ YAML
             compose exec -T "$service" sh -c '[ "$(id -u)" != 0 ] && grep -Eq "^[^ ]+ / [^ ]+ ro[, ]" /proc/mounts' ||
                 fail "$service runs as root or on a writable root"
         done
+        if [[ "$scenario" == compose-versions ]]; then
+            # Without a binding, a working adapter answers that nothing is allowed.
+            answer=$(compose exec -T charlotte sh -c '"$CHARLOTTE_KNOWLEDGE_ADAPTER" "$CHARLOTTE_KNOWLEDGE_CONFIG"' \
+                <<<'{"tenant":"smoke","team":"t","system":"s","events":[{"service":"portal","environment":"test"}]}')
+            [[ "$answer" == *'"references": []'*portal* ]] || fail "Unexpected version lookup: $answer"
+        fi
         if [[ "$scenario" == compose-split ]]; then
             [[ "$(compose ps -q worker | wc -l)" -eq 2 ]] || fail "Expected two workers"
             if compose exec -T worker wget -qO- http://127.0.0.1:8080/; then fail "A worker serves the workbench"; fi

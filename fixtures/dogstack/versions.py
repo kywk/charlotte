@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -48,6 +49,17 @@ def publish(storage, writers):
             record_deployment(db, environment="test", service=service, instance="pod-" + version,
                               artifact="image-" + version, commit=version * 40, release="demo-" + version,
                               started_at=at(start), ended_at=at(end))
+
+
+def containerized(storage, image):
+    """Look versions up inside the image, restricted like deploy/compose does it."""
+    adapter = storage / "adapter.sh"
+    command = ["docker", "run", "-i", "--rm", "--network=host", "--read-only", "--cap-drop=ALL",
+               f"--user={os.getuid()}:{os.getgid()}", f"--volume={storage}:{storage}:ro",
+               "--entrypoint=/opt/charlotte/adapters/knowledge.py", image]
+    adapter.write_text(f'#!/bin/sh\nexec {shlex.join(command)} "$@"\n')
+    adapter.chmod(0o700)
+    return adapter
 
 
 def verify(binding, admin, writer):
@@ -116,9 +128,11 @@ def main():
                        dsn=readers["reader"], bundleRoot=str(storage))
         config = storage / "config.json"
         config.write_text(json.dumps([binding]))
+        extra = {"CHARLOTTE_VERSION_REPLAY": "1", "CHARLOTTE_TEST_BINDING": str(config)}
+        if image := os.environ.get("CHARLOTTE_TEST_IMAGE"):
+            extra["CHARLOTTE_TEST_ADAPTER"] = str(containerized(storage, image))
         if len(sys.argv) > 1:
-            subprocess.run(sys.argv[1:], check=True, env={**os.environ, "CHARLOTTE_VERSION_REPLAY": "1",
-                                                         "CHARLOTTE_TEST_BINDING": str(config)})
+            subprocess.run(sys.argv[1:], check=True, env={**os.environ, **extra})
         verify(binding, admin, writers["portal"])
 
 
