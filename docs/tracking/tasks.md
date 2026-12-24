@@ -2,7 +2,7 @@
 
 追蹤入口為本表。[完整規格](../requirements/spec.md) · [合成驗收](../requirements/acceptance.md) · [批次計畫](implementation-plan.md) · [接手前先讀](handoff/start.md)
 
-**目前交付**　[第 6 批知識與營運](devlog/phase-6.md)已驗收。第 7 批 **CH-33** 與 **CH-34** 可平行領取。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
+**目前交付**　[第 6 批知識與營運](devlog/phase-6.md)已驗收。第 7 批 **CH-33** 與 **CH-34** 進行中，整合分支為 `feat/batch-7`。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，已退出新任務佇列。
 
 - `ready-for-agent` 可領取，`planned` 待依賴，`active` 已領，`blocked` 有具體阻塞，`done` 已有驗收紀錄。領取後寫執行人、日期與證據連結。
 - 依賴欄使用 CH 編號。依賴完成後才轉可領取。主責表示工作角色，可由同一 Agent 依序完成。提交與驗收按[專案細則](../../.agent-rules/tracking.md)執行。
@@ -27,8 +27,8 @@
 | CH-30 | 5 | done | 18 | 整合與 QA | 唯讀 MCP、A2A 與資料投影、模型設定及雙角色查證。跨租戶與停用演練 C9、C19、C28。 |
 | CH-31 | 6 | done | 30 | 檔案與知識 | 附件授權、掃描、辨識、人工修正、案例審核、向量與字面搜尋、撤回及到期清除。C20、C32、C35。 |
 | CH-32 | 6 | done | 30 | 營運 | 三種通知、重試與稽核、統計、SLA、站點設定與管理 UI。C33、C37。 |
-| CH-33 | 7 | ready-for-agent | 31、32 | UI 與 QA | 九畫面、鍵盤、主題、窄螢幕、角色差異與錯誤恢復，C36。 |
-| CH-34 | 7 | ready-for-agent | 31、32 | 維運 | Linux、前端內嵌、systemd、Compose、OTel、Prometheus、備份還原與版本回切，C38。 |
+| CH-33 | 7 | active | 31、32 | UI 與 QA | 九畫面、鍵盤、主題、窄螢幕、角色差異與錯誤恢復，C36。 |
+| CH-34 | 7 | active | 31、32 | 維運 | Linux、前端內嵌、systemd、Compose、OTel、Prometheus、備份還原與版本回切，C38。 |
 | CH-35 | 7 | planned | 33、34 | 驗收 | 空環境重播 C1–C40 零略過，完成安裝、操作、復原指南及交付證據。站點私有驗收另記。 |
 
 ## 領取與交接
@@ -53,3 +53,5 @@
 | CH-30 | Claude（PM）與 Claude 子代理，2026-12-23 | [唯讀 MCP、管道設定與雙角色檢視](devlog/phase-5.md) | CH-31、CH-32 |
 | CH-31 | Claude（PM）與 Claude 子代理，2026-12-24 | [附件辨識、案例審核與撤回](devlog/phase-6.md) | CH-33、CH-34 |
 | CH-32 | Claude（PM）與 Claude 子代理，2026-12-24 | [通知投遞、統計、保存期限與站點設定](devlog/phase-6.md) | CH-33、CH-34 |
+| CH-33 | Claude（PM）與 Claude 子代理，2026-12-24 | 進行中，`feat/batch-7` | CH-35 |
+| CH-34 | Claude（PM）與 Claude 子代理，2026-12-24 | 進行中，`feat/batch-7` | CH-35 |

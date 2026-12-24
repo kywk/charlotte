@@ -26,7 +26,7 @@ func (h *Health) Ready(ctx context.Context) bool {
 	err := h.DB.QueryRow(ctx, `
 		SELECT bool_and(success)
 		   AND array_agg(version::text ORDER BY installed_rank)
-		       FILTER (WHERE version IS NOT NULL) = ARRAY['1', '2', '3', '4', '5', '6', '7']
+		       FILTER (WHERE version IS NOT NULL) = ARRAY['1', '2', '3', '4', '5', '6', '7', '8']
 		   AND NOT EXISTS (
 		       SELECT FROM unnest(ARRAY[
 		           'tenants', 'principals', 'directory', 'memberships', 'roles',
@@ -37,7 +37,7 @@ func (h *Health) Ready(ctx context.Context) bool {
 		           'incident_teams', 'incident_cases', 'incident_events',
 		           'log_sources', 'investigation_queries', 'analyses',
 		           'attachments', 'recognitions', 'articles', 'article_events',
-		           'notifications', 'deliveries', 'delivery_attempts'
+		           'notifications', 'deliveries', 'delivery_attempts', 'preferences'
 		       ]) AS required(name)
 		       LEFT JOIN pg_catalog.pg_class c ON c.oid = to_regclass(required.name)
 		       WHERE c.oid IS NULL OR c.relkind NOT IN ('r', 'p'))
