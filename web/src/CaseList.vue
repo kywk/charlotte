@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, shallowRef } from 'vue'
+import { computed, nextTick, shallowRef, watch } from 'vue'
 import { ElButton } from 'element-plus'
 import { json, type Choice } from './api'
+import { countdown, moment, soon, useNow } from './clock'
 import { emptyFilters, priorities, progress, statuses, useDesk, useOperation, write,
   type BatchResult, type Page, type Summary } from './desk'
 import { useSession } from './session'
@@ -15,13 +16,13 @@ const prefs = usePreferences()
 const shown = (column: Column) => prefs.data?.columns.includes(column) ?? true
 const { busy, error, run } = useOperation({ reason_required: '站點規定認領須填理由，請開啟案件後操作。' })
 const rows = shallowRef<Summary[]>([])
+// False until the first answer, so an empty list is never announced too early.
+const loaded = shallowRef(false)
 const checked = shallowRef<string[]>([])
 const owner = shallowRef('')
 const results = shallowRef<string[]>([])
 const cursor = shallowRef('')
-const now = shallowRef(Date.now())
-const timer = window.setInterval(() => { now.value = Date.now() }, 60000)
-onScopeDispose(() => clearInterval(timer))
+const now = useNow()
 const mayAssign = computed(() => session.canWrite && session.user?.roles.some(role =>
   role === 'support_lead' || role === 'engineering_lead'))
 const selected = computed(() => visible.value.filter(row => checked.value.includes(row.id)))
@@ -49,18 +50,14 @@ const shortcuts = computed(() => {
 })
 const visible = computed(() => shortcuts.value.find(s => s.name === desk.quick)?.items ?? rows.value)
 
-function deadline(value: string) {
-  const delta = Date.parse(value) - now.value
-  return new Date(value).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' }) +
-    (delta < 0 ? ' ⚠ 逾期' : '')
-}
+const deadlines = (row: Summary) => [['首次回應', row.firstReplyDue], ['處理', row.resolutionDue]]
+  .flatMap(([name, due]) => due ? [{ name, due, left: countdown(due, now.value), at: moment(due, now.value),
+    tone: Date.parse(due) < now.value ? 'warn' : soon(due, now.value) ? 'soon' : '' }] : [])
 
 let applied = new URLSearchParams()
 async function load(signal: AbortSignal, more = false) {
   if (!more) {
     checked.value = []
-    rows.value = []
-    cursor.value = ''
     applied = new URLSearchParams()
     for (const [key, value] of Object.entries(desk.filters)) {
       if (value) applied.set(key, key === 'from' || key === 'to' ? new Date(value).toISOString() : value)
@@ -68,9 +65,20 @@ async function load(signal: AbortSignal, more = false) {
   }
   const params = new URLSearchParams(applied)
   if (more && cursor.value) params.set('cursor', cursor.value)
-  const page = await json<Page<Summary>>('/cases?' + params, { signal })
-  rows.value = [...rows.value, ...page.items]
-  cursor.value = page.nextCursor ?? ''
+  try {
+    // The rows on screen stay until the next ones arrive.
+    const page = await json<Page<Summary>>('/cases?' + params, { signal })
+    rows.value = more ? [...rows.value, ...page.items] : page.items
+    cursor.value = page.nextCursor ?? ''
+    loaded.value = true
+  } catch (cause) {
+    // Rows of an earlier search must not pass for the answer to this one.
+    if (!more) {
+      rows.value = []
+      cursor.value = ''
+    }
+    throw cause
+  }
 }
 
 function search(clear = false) {
@@ -93,10 +101,14 @@ function remember(row: Summary) {
 
 function claim(row: Summary) {
   results.value = []
+  // The button goes away once the case is claimed, so its focus moves to the case.
+  document.getElementById('case-' + row.id)?.focus({ preventScroll: true })
   void run(async signal => {
-    await write('/cases/' + encodeURIComponent(row.id) + '/actions', { action: 'claim' }, signal, { version: row.version })
+    const { record } = await write<{ record: Summary }>('/cases/' + encodeURIComponent(row.id) + '/actions',
+      { action: 'claim' }, signal, { version: row.version })
+    // Only this row changed. Reading the list again would drop the loaded pages and the place in them.
+    rows.value = rows.value.map(old => old.id === record.id ? record : old)
     results.value = [row.number + ' 已認領']
-    await load(signal)
   })
 }
 
@@ -117,6 +129,11 @@ function assign() {
     await load(signal)
   })
 }
+
+// The system above the list applies at once. One chosen during a request follows when that ends.
+watch(() => [desk.filters.systemId, busy.value], () => {
+  if (loaded.value && !busy.value && (applied.get('systemId') ?? '') !== desk.filters.systemId) search()
+})
 
 // The default view applies once per sign-in. A slow or failed read must not hold the list back.
 async function applyDefault() {
@@ -146,6 +163,7 @@ void run(async signal => {
       <ElButton v-for="s in shortcuts" :key="s.name" :disabled="busy"
         :aria-pressed="(desk.quick || '全部') === s.name" :title="s.name === '即將逾期' ? '一小時內到期' : undefined"
         @click="desk.quick = s.name; checked = []">{{ s.name }} <b>{{ s.items.length }}</b></ElButton>
+      <small v-if="cursor" class="partial">篩選與數量僅含已載入案件</small>
     </div>
     <form autocomplete="off" @submit.prevent="search()">
       <fieldset :disabled="busy">
@@ -183,7 +201,6 @@ void run(async signal => {
       </fieldset>
     </form>
     <ViewsPanel @apply="search()" />
-    <p v-if="cursor">快速篩選與數量僅含已載入案件。可在表格下方載入更多。</p>
     <div v-if="checked.length" class="tools">
       <span>分派至 {{ props.teams.find(t => t.id === desk.team)?.name || '請先選擇上方可分派團隊' }}</span>
       <label>指定承辦人<input v-model.trim="owner" :disabled="busy" placeholder="選填使用者 ID"></label>
@@ -191,14 +208,17 @@ void run(async signal => {
     </div>
     <div role="status"><div v-for="result in results" :key="result">{{ result }}</div></div>
     <p v-if="error" role="alert">{{ error }} <ElButton @click="search()">重新載入</ElButton></p>
-    <div class="scroll" tabindex="0" role="region" aria-label="案件清單">
+    <div class="scroll" :class="{ stale: busy && loaded }" tabindex="0" role="region" aria-label="案件清單" :aria-busy="busy">
       <table>
-        <thead><tr><th class="c-select">選取</th><th class="c-title">案號／摘要</th><th v-if="shown('priority')">優先級</th>
+        <thead><tr><th v-if="mayAssign" class="c-select">選取</th><th class="c-title">案號／摘要</th><th v-if="shown('priority')">優先級</th>
           <th v-if="shown('owner')">承辦</th><th v-if="shown('status')">案件處理</th><th v-if="shown('progress')">自動調查</th>
           <th v-if="shown('due')" class="c-due">期限</th></tr></thead>
-        <tbody>
+        <tbody v-if="busy && !loaded" aria-hidden="true">
+          <tr v-for="n in 6" :key="n" class="ghost"><td colspan="7"><i></i><i></i></td></tr>
+        </tbody>
+        <tbody v-else>
           <tr v-for="row in visible" :key="row.id">
-            <td class="c-select"><input v-model="checked" type="checkbox" v-if="mayAssign" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
+            <td v-if="mayAssign" class="c-select"><input v-model="checked" type="checkbox" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
             <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
               <div>{{ row.summary }}</div>
               <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
@@ -208,8 +228,8 @@ void run(async signal => {
             <td v-if="shown('status')" class="c-status"><span :data-state="row.status">{{ statuses[row.status] }}</span></td>
             <td v-if="shown('progress')" class="c-progress">{{ progress[row.progress] }}</td>
             <td v-if="shown('due')" class="c-due">
-              <div v-if="row.firstReplyDue" :class="{ warn: Date.parse(row.firstReplyDue) < now }">首次回應 {{ deadline(row.firstReplyDue) }}</div>
-              <div v-if="row.resolutionDue" :class="{ warn: Date.parse(row.resolutionDue) < now }">處理 {{ deadline(row.resolutionDue) }}</div>
+              <div v-for="item in deadlines(row)" :key="item.name"><span :class="item.tone">{{ item.name }} {{ item.left }}</span>
+                <time :datetime="item.due">{{ item.at }}</time></div>
               <span v-if="!row.firstReplyDue && !row.resolutionDue">—</span>
             </td>
           </tr>
@@ -217,7 +237,8 @@ void run(async signal => {
       </table>
     </div>
     <p v-if="busy" role="status">處理中…</p>
-    <p class="empty" v-else-if="!visible.length && !error">{{ desk.quick === '我的待辦' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
+    <p class="empty" v-else-if="loaded && !visible.length && !error">{{ cursor && rows.length ? '已載入的案件中沒有符合的項目，請載入更多。'
+      : desk.quick === '我的待辦' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
     <ElButton v-if="cursor" :disabled="busy" @click="moreCases">載入更多</ElButton>
   </section>
 </template>
@@ -234,6 +255,12 @@ th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 td.c-select, th.c-select { min-width: 3.5em; }
 td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
 .warn { color: var(--danger); font-weight: bold; }
+.soon { color: var(--warn); font-weight: bold; }
+.c-due time { margin-left: 6px; color: var(--muted); white-space: nowrap; }
+.stale table { opacity: .55; }
+.ghost i { display: block; width: 34%; height: 12px; margin: 5px 0; border-radius: 4px; background: var(--line); animation: wait 1.2s ease-in-out infinite alternate; }
+.ghost i + i { width: 58%; opacity: .7; }
+@keyframes wait { to { opacity: .35; } }
 @media (max-width: 760px) {
   table, tbody { display: block; }
   thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
@@ -255,6 +282,7 @@ summary { cursor:pointer; color:var(--accent); margin-top:14px; }
 .query .el-button { margin:0; height:40px; }
 .query :is(input,select) {height:40px}
 .desk :deep(.views) { margin:10px 0; }
+.partial { margin-left:auto; color:var(--muted); font-weight:400; }
 .empty { color:var(--muted); text-align:center; margin:36px 0; }
 th { background:var(--soft); color:var(--muted); }
 td { padding-block:14px; }

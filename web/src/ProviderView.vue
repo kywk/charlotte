@@ -67,7 +67,7 @@ function disable() {
 
 <template>
   <h1>分析管道</h1>
-  <p v-if="notice" role="status">{{ notice }}</p>
+  <p v-if="notice" class="flash" role="status">{{ notice }}</p>
   <p v-if="validation || error" role="alert">{{ validation || error }}</p>
   <section aria-labelledby="provider-current">
     <div class="bar">

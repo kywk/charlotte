@@ -16,14 +16,14 @@ const path = computed(() => props.path + '/pages')
 const staff = computed(() => session.user?.roles.some(r => ['support','support_lead'].includes(r)))
 const lead = computed(() => session.user?.roles.some(r => ['support_lead','engineering_lead'].includes(r)))
 const engineering = computed(() => session.user?.roles.some(r => ['engineer','engineering_lead'].includes(r)))
-const { data, busy, error, notice, save, reload } = useDetail(() => path.value + props.run + props.revision, async signal => {
+const { data, busy, error, notice, save, reload, refresh } = useDetail(() => path.value + props.run + props.revision, async signal => {
   const [route, pages] = await Promise.all([json<Preview>(props.path + '/routing',{signal}),json<PageRecord[]>(path.value,{signal})])
   return { route, pages }
 }, () => { reason.value = ''; incident.value = '' }, {409:'通報或班表已變更，請更新狀態後再核對。'})
 const active = computed(() => data.value?.pages.find(p => ['pending','manual','waiting'].includes(p.state)))
 const preview = computed(() => data.value?.route)
 const timer = setInterval(() => {
-  if (active.value && !document.hidden) void reload()
+  if (active.value && !document.hidden) void refresh()
 }, 5000)
 onUnmounted(() => clearInterval(timer))
 function review(p: PageRecord, correct: boolean) {

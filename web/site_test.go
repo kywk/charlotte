@@ -79,3 +79,61 @@ func TestSite(t *testing.T) {
 		t.Error("a build without index.html must not start")
 	}
 }
+
+func TestPackedFiles(t *testing.T) {
+	site, err := handler(http.NewServeMux(), fstest.MapFS{
+		"index.html":            {Data: []byte("<!doctype html>home")},
+		"index.html.gz":         {Data: []byte("home-gz")},
+		"assets/app-1.js":       {Data: []byte("plain")},
+		"assets/app-1.js.br":    {Data: []byte("small-br")},
+		"assets/app-1.js.gz":    {Data: []byte("small-gz")},
+		"assets/tiny-1.js":      {Data: []byte("tiny")},
+		"assets/style-1.css":    {Data: []byte("plain")},
+		"assets/style-1.css.br": {Data: []byte("css-br")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string, headers ...string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		for i := 0; i < len(headers); i += 2 {
+			r.Header.Set(headers[i], headers[i+1])
+		}
+		w := httptest.NewRecorder()
+		site.ServeHTTP(w, r)
+		return w
+	}
+	for _, tc := range []struct{ path, accept, coding, body, kind string }{
+		{"/assets/app-1.js", "gzip, deflate, br, zstd", "br", "small-br", "javascript"},
+		{"/assets/app-1.js", "gzip", "gzip", "small-gz", "javascript"},
+		{"/assets/app-1.js", "br;q=0, gzip;q=0.5", "gzip", "small-gz", "javascript"},
+		{"/assets/app-1.js", "br; q=0", "", "plain", "javascript"},
+		{"/assets/app-1.js", "", "", "plain", "javascript"},
+		{"/assets/app-1.js", "brotli", "", "plain", "javascript"},
+		{"/assets/style-1.css", "br", "br", "css-br", "text/css"},
+		{"/cases/some-id", "gzip", "gzip", "home-gz", "text/html"},
+	} {
+		w := get(tc.path, "Accept-Encoding", tc.accept)
+		h := w.Header()
+		if w.Code != 200 || w.Body.String() != tc.body || h.Get("Content-Encoding") != tc.coding ||
+			!strings.Contains(h.Get("Content-Type"), tc.kind) || h.Get("Vary") != "Accept-Encoding" {
+			t.Errorf("%s with %q: got %d %q %v", tc.path, tc.accept, w.Code, w.Body, h)
+		}
+	}
+	if w := get("/assets/tiny-1.js", "Accept-Encoding", "br"); w.Header().Get("Content-Encoding") != "" || w.Body.String() != "tiny" {
+		t.Error("a file without a packed sibling must be served as it is")
+	}
+	for _, path := range []string{"/assets/app-1.js.br", "/assets/app-1.js.gz", "/index.html.gz"} {
+		if w := get(path); w.Code != 404 {
+			t.Errorf("%s must not have its own address, got %d", path, w.Code)
+		}
+	}
+	// Each coding revalidates against its own tag.
+	packed := get("/cases", "Accept-Encoding", "gzip").Header().Get("ETag")
+	if packed == get("/cases").Header().Get("ETag") {
+		t.Error("codings must not share a tag")
+	}
+	if w := get("/cases", "Accept-Encoding", "gzip", "If-None-Match", packed); w.Code != 304 {
+		t.Errorf("an unchanged packed page must revalidate, got %d", w.Code)
+	}
+}

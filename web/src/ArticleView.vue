@@ -47,7 +47,7 @@ function decide(decision: 'approve' | 'reject' | 'withdraw') {
 
 <template>
   <section aria-label="案例內容">
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="notice" class="flash" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
     <p v-if="busy && !data" role="status">正在讀取案例…</p>
     <template v-if="data">

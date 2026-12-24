@@ -92,7 +92,7 @@ func listIncidents(q *request) (result, error) {
 			return result{}, fail(400, "invalid_filter")
 		}
 		query += ` AND ($5='' OR strpos(lower(i.title || ' ' || i.description),lower($5))>0)
- AND ($6='' OR i.status=$6)`
+ AND ($6='' OR i.status=$6 OR $6='active' AND i.status<>'fixed')`
 		args = append(args, search, status)
 	}
 	rows, err := q.tx.Query(q.ctx, query+" ORDER BY i.id LIMIT $4", args...)

@@ -222,7 +222,7 @@ const limits = [
 
       <div class="actions">
         <div v-if="notice || error || conflicts.length" class="messages">
-          <p v-if="notice" role="status">{{ notice }}</p>
+          <p v-if="notice" class="flash" role="status">{{ notice }}</p>
           <p v-if="error" role="alert">{{ error }}</p>
           <div v-if="conflicts.length" role="alert">
             <p>下列欄位已被其他人修改。你的輸入仍保留，儲存後會取代目前的值：</p>

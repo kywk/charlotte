@@ -1,0 +1,62 @@
+import { shallowRef } from 'vue'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useSession } from './session'
+
+const workbench = () => import('./WorkbenchView.vue')
+const routes: RouteRecordRaw[] = [
+  { path: '/', component: workbench, meta: { title: '工作台' } },
+  { path: '/cases', component: workbench, meta: { title: '案件中心', cases: true } },
+  { path: '/cases/new', component: () => import('./IntakeView.vue'), meta: { title: '新增報案', cases: true, write: true } },
+  { path: '/cases/:id', component: () => import('./CaseView.vue'), meta: { title: '案件詳情', cases: true } },
+  { path: '/incidents', component: () => import('./IncidentsView.vue'), meta: { title: '系統異常', cases: true } },
+  { path: '/knowledge', component: () => import('./KnowledgeView.vue'), meta: { title: '知識庫', page: 'knowledge' } },
+  { path: '/notifications', component: () => import('./NotificationsView.vue'), meta: { title: '通知', cases: true } },
+  { path: '/search', component: () => import('./SearchView.vue'), meta: { title: '搜尋', cases: true } },
+  { path: '/statistics', component: () => import('./MetricsView.vue'), meta: { title: '統計', page: 'metrics' } },
+  { path: '/settings', component: () => import('./SettingsView.vue'), meta: { title: '站點設定', page: 'settings' } },
+  { path: '/deliveries', component: () => import('./DeliveriesView.vue'), meta: { title: '投遞紀錄', page: 'deliveries' } },
+  { path: '/audit', component: () => import('./AuditView.vue'), meta: { title: '稽核紀錄', page: 'audit' } },
+  { path: '/login', component: () => import('./LoginView.vue'), meta: { title: '登入' } },
+  { path: '/members', component: () => import('./MembersView.vue'), meta: { title: '成員管理' } },
+  { path: '/analysis-provider', component: () => import('./ProviderView.vue'), meta: { title: '分析管道', provider: true } },
+  { path: '/log-sources', component: () => import('./SourcesView.vue'), meta: { title: '日誌來源管理', sources: true } },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+/** The page being opened is still loading. */
+export const opening = shallowRef(false)
+/** The address of a page whose files could not be read, for example after a release replaced them. */
+export const unopened = shallowRef('')
+
+type Loader = () => Promise<unknown>
+const quietly = (load: unknown) => (load as Loader)().catch(() => {})
+
+export function createPages() {
+  const session = useSession()
+  const router = createRouter({ history: createWebHistory(), routes })
+  router.beforeEach(to => {
+    if (!session.user && to.path !== '/login') return '/login'
+    if (session.user && to.path === '/login') return '/'
+    opening.value = true
+  })
+  router.afterEach(() => { opening.value = false; unopened.value = '' })
+  router.onError((_, to) => { opening.value = false; unopened.value = to.fullPath })
+  return router
+}
+
+/** Starts reading a page's files while the session is still being checked. */
+export function preload(router: ReturnType<typeof createPages>, path: string) {
+  for (const { components } of router.resolve(path).matched) if (components?.default) void quietly(components.default)
+}
+
+/** Reads the other pages one by one while the browser is idle, so opening them needs no download. */
+export function warm() {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200))
+  const left = routes.flatMap(route => route.component ? [route.component] : [])
+  const next = () => {
+    const load = left.shift()
+    if (load) void quietly(load).then(() => idle(next))
+  }
+  idle(next)
+}

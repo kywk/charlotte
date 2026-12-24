@@ -97,6 +97,9 @@ export const emptyFilters = () => ({
 // Keep only navigation state in memory. The app resets it on any identity or scope change.
 export const useDesk = defineStore('desk', {
   state: () => ({
+    // What was typed but not sent when a page was left, held for the way back.
+    intake: undefined as { form: Intake & { clues: Clues }; draftId?: string } | undefined,
+    replies: {} as Record<string, string>,
     filters: emptyFilters(), team: '', quick: '', lastCase: '', lastNumber: '', defaulted: false,
     // Submitting the same words again counts up, so the page searches again.
     search: '', searches: 0,

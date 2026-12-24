@@ -1089,6 +1089,7 @@ paths:
       - name: status
         in: query
         required: false
+        description: open、investigating、mitigated、fixed，或以 active 查詢所有尚未修復的異常
         schema:
           type: string
           minLength: 1
@@ -1428,6 +1429,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationPage'
+        default:
+          $ref: '#/components/responses/Error'
+  /notifications/summary:
+    get:
+      operationId: summarizeNotifications
+      summary: 未讀通知數，不含通知內容
+      tags:
+      - notifications
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSummary'
         default:
           $ref: '#/components/responses/Error'
   /notifications/{id}/read:
@@ -4402,6 +4418,25 @@ components:
           items:
             $ref: '#/components/schemas/Notification'
         nextCursor:
+          type: string
+          minLength: 1
+    NotificationSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - unread
+      - older
+      properties:
+        unread:
+          description: 最近 200 則中的未讀數
+          type: integer
+          minimum: 0
+          maximum: 200
+        older:
+          description: 是否還有未計入的更早通知
+          type: boolean
+        newest:
+          description: 最新一則的識別碼，沒有通知時省略
           type: string
           minLength: 1
     DeliveryPage:

@@ -5,13 +5,16 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { api, roleNames } from './api'
 import { useDesk } from './desk'
+import { useDirectory } from './directory'
 import { useRouteFocus } from './focus'
 import NoticeLink from './NoticeLink.vue'
 import { themes, usePreferences, type Theme } from './preferences'
+import { opening, unopened } from './router'
 import { useSession } from './session'
 
 const session = useSession()
 const desk = useDesk()
+const directory = useDirectory()
 const route = useRoute()
 const router = useRouter()
 const prefs = usePreferences()
@@ -33,6 +36,16 @@ function search() {
   desk.search = words.value
   desk.searches++
   if (route.path !== '/search') void router.push('/search')
+}
+const searchBox = useTemplateRef('searchBox')
+const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent)
+function shortcut(event: KeyboardEvent) {
+  if (event.key.toLowerCase() !== 'k' || !(mac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey || !searchBox.value) return
+  event.preventDefault()
+  searchBox.value.select()
+}
+function reopen() {
+  location.assign(unopened.value)
 }
 const menuButton = useTemplateRef('menuButton')
 // The case pages sit under the case list without being that link's own page.
@@ -61,6 +74,7 @@ const subject = computed(() => page.value ? pageNames[page.value] : route.meta.c
   : route.meta.provider ? '分析管道' : '成員清單')
 watch(identity, () => {
   desk.$reset()
+  directory.reset()
   words.value = ''
   prefs.reset()
   if (session.user) void prefs.load()
@@ -88,6 +102,7 @@ function refresh() {
 let timer: number
 onMounted(() => {
   window.addEventListener('focus', refresh)
+  window.addEventListener('keydown', shortcut)
   window.addEventListener('online', connectivity)
   window.addEventListener('offline', connectivity)
   document.addEventListener('visibilitychange', refresh)
@@ -95,6 +110,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('focus', refresh)
+  window.removeEventListener('keydown', shortcut)
   window.removeEventListener('online', connectivity)
   window.removeEventListener('offline', connectivity)
   document.removeEventListener('visibilitychange', refresh)
@@ -104,13 +120,16 @@ onUnmounted(() => {
 
 <template>
   <a class="skip" href="#main" @click.prevent="skip">跳到主要內容</a>
+  <div v-if="opening" class="opening" aria-hidden="true"></div>
   <header>
     <strong class="brand"><span aria-hidden="true"></span>Charlotte</strong>
     <div v-if="session.user" class="account">
       <b>{{ session.user.userId }}</b><span>租戶 {{ session.user.tenantId }} · {{ roleNames(session.user.roles) }}</span>
     </div>
     <form v-if="session.canRead" class="search" role="search" aria-label="全域" autocomplete="off" @submit.prevent="search">
-      <input v-model.trim="words" type="search" maxlength="200" enterkeyhint="search" aria-label="全域搜尋" placeholder="案號、追蹤碼、系統或摘要">
+      <input ref="searchBox" v-model.trim="words" type="search" maxlength="200" enterkeyhint="search" aria-label="全域搜尋" placeholder="案號、追蹤碼、系統或摘要"
+        :aria-keyshortcuts="mac ? 'Meta+K' : 'Control+K'">
+      <kbd v-if="!words" aria-hidden="true">{{ mac ? '⌘K' : 'Ctrl K' }}</kbd>
       <ElButton native-type="submit" aria-label="開始全域搜尋"><UiIcon name="search" /></ElButton>
     </form>
     <NoticeLink v-if="session.canRead" :key="identity" />
@@ -121,6 +140,8 @@ onUnmounted(() => {
     </label>
     <ElButton v-if="session.user" plain @click="logout">登出</ElButton>
   </header>
+  <p v-if="unopened" class="unopened" role="alert">無法開啟頁面，可能是連線中斷或版本剛更新。
+    <ElButton @click="reopen">重新開啟</ElButton></p>
   <div v-if="session.user" class="workspace">
     <nav aria-label="主要導覽" @keydown.esc="closeMenu">
       <button ref="menuButton" type="button" class="menu" :aria-expanded="menu" aria-controls="nav-links"

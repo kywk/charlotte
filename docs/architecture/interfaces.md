@@ -23,7 +23,7 @@
 | `POST /attachments`、`GET /attachments/{id}`、`/attachments/{id}/content` | 以 multipart 上傳到自己的草稿或可寫的案件，draftId 與 caseId 擇一。下載前重驗授權、掃描狀態與內容摘要。 |
 | `POST /attachments/{id}/recognitions`、`GET /jobs/{id}` | 送出辨識並查詢結果。外部服務須帶 `allowExternal: true`。回傳的線索不會自動寫入案件。 |
 | `/knowledge`、`/knowledge/{id}`、`/knowledge/{id}/reviews` | 由已解決或結案的案件提案，經具 `knowledge:review` 的其他人核准、駁回或撤回。帶 q 且未指定 status 時只搜尋已核准案例。 |
-| `/notifications`、`/notifications/{id}/read` | 讀取自己的站內通知並標為已讀。失去案件讀權後不再顯示。 |
+| `/notifications`、`/notifications/summary`、`/notifications/{id}/read` | 讀取自己的站內通知並標為已讀。summary 只回傳最近 200 則的未讀數與最新一則的識別碼，供定期更新。失去案件讀權後不再顯示。 |
 | `/deliveries`、`/deliveries/{id}/retry` | 具 `members:manage` 者查看各管道的投遞與每次嘗試，重試失敗的外送。 |
 | `/metrics`、`/metrics/cases` | 具 `metrics:read` 者依受理時間讀取統計與明細。兩者使用同一份計算，只列出有案件的區間。 |
 | `GET /audit` | 具 `audit:read` 者依時間與資源查閱操作紀錄。 |

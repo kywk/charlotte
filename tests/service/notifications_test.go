@@ -611,6 +611,20 @@ func TestNotificationAccess(t *testing.T) {
 	if page.Items[0].ID != notices[0].ID || len(next.Items) != 1 || next.Items[0].ID != notices[1].ID || next.NextCursor != "" {
 		t.Fatalf("pages: %+v %+v", page, next)
 	}
+	summary := func(unread int, newest string) {
+		t.Helper()
+		var got struct {
+			Unread int
+			Older  bool
+			Newest string
+		}
+		lab.bob.caseJSON(lab.bob.caseRequest("/notifications/summary", "", "", nil), &got, 200)
+		if got.Unread != unread || got.Older || got.Newest != newest {
+			t.Fatalf("summary: %+v, want %d unread and newest %q", got, unread, newest)
+		}
+	}
+	summary(2, notices[0].ID)
+	lab.admin.request("GET", "/notifications/summary", 403, nil)
 	path := "/notifications/" + notices[0].ID + "/read"
 	for _, c := range []client{lab.alice, lab.eve} {
 		c.caseJSON(c.caseRequest(path, rand.Text(), "", map[string]any{}), nil, 404)
@@ -627,7 +641,9 @@ func TestNotificationAccess(t *testing.T) {
 		}
 		readAt = at
 	}
+	summary(1, notices[0].ID)
 	lab.exec("UPDATE case_files SET team_id='other' WHERE id=$1", second.Record.ID)
+	summary(1, notices[1].ID)
 	if left := lab.inbox(lab.bob); len(left) != 1 || left[0].CaseID != first.Record.ID {
 		t.Fatalf("hidden case still listed: %+v", left)
 	}

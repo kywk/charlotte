@@ -33,11 +33,20 @@ export function useRouteFocus() {
 /** A control that is disabled or redrawn during a request drops focus. Call first, then await the result. */
 export function keepFocus() {
   const origin = document.activeElement as HTMLElement | null
+  const region = origin?.closest('section')
   return async () => {
     await nextTick()
     if (!origin || origin === document.body || document.activeElement !== document.body) return
     if (origin.isConnected) origin.focus()
+    if (document.activeElement !== document.body) return
+    // The nearest heading that is left keeps the reading position.
+    const near = region?.isConnected && region.querySelector<HTMLElement>('h2')
+    if (near) {
+      near.tabIndex = -1
+      near.focus({ preventScroll: true })
+      return
+    }
     const main = document.querySelector('main')
-    if (document.activeElement === document.body && main) focusHeading(main)
+    if (main) focusHeading(main)
   }
 }

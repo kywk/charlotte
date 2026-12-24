@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { ElButton } from 'element-plus'
-import { api, HttpError, json } from './api'
-import { clueLabels, priorities, progress, statuses, useOperation, write,
+import { HttpError, json } from './api'
+import { moment, stamp } from './clock'
+import { useDirectory } from './directory'
+import { clueLabels, priorities, progress, statuses, useDesk, useOperation, write,
   type Clues, type Draft, type Intake, type Page, type Receipt } from './desk'
 import { useResource } from './useResource'
 import { useAttachments } from './useAttachments'
 import AttachmentPanel from './AttachmentPanel.vue'
 import RecognitionPanel from './RecognitionPanel.vue'
+import { useUnsaved } from './useUnsaved'
 
-const { data: systems, error: systemError, run: reloadSystems } = useResource(api.systems)
+const desk = useDesk()
+const directory = useDirectory()
+void directory.refresh()
 const { data: drafts, error: draftError, run: reloadDrafts } = useResource(async signal => {
   const items: Draft[] = []
   let cursor: string = ''
@@ -55,8 +61,40 @@ function load(draft?: Draft) {
   pending.clear()
 }
 
+const dirty = computed(() => !receipt.value && serialize(form.value) !== baseline.value)
+useUnsaved(() => dirty.value || uploading.value)
+// Opening another page keeps the text in memory until this person comes back or signs out.
+onBeforeRouteLeave(() => {
+  desk.intake = dirty.value ? { form: form.value, draftId: current.value?.id } : undefined
+})
+
+function restore() {
+  const kept = desk.intake
+  if (!kept) return
+  desk.intake = undefined
+  form.value = kept.form
+  notice.value = '已還原上次未送出的內容。'
+  if (kept.draftId) void run(async signal => {
+    let draft: Draft
+    try {
+      draft = await json<Draft>('/drafts/' + encodeURIComponent(kept.draftId!), { signal })
+    } catch (cause) {
+      // Sent or discarded elsewhere. The text can still become a new case.
+      if (cause instanceof HttpError && cause.status === 404) return
+      throw cause
+    }
+    current.value = draft
+    baseline.value = serialize({ ...draft.input, clues: { ...draft.input.clues } })
+    files.reset(draft.attachments)
+  })
+}
+
+function clear() {
+  if (window.confirm('清空目前輸入？已儲存的草稿不受影響。')) load()
+}
+
 function resume(id: string) {
-  if (serialize(form.value) !== baseline.value && !receipt.value && !window.confirm('以已儲存的草稿取代目前輸入？')) return
+  if (dirty.value && !window.confirm('以已儲存的草稿取代目前輸入？')) return
   void run(async signal => load(await json<Draft>('/drafts/' + encodeURIComponent(id), { signal })))
 }
 
@@ -91,6 +129,21 @@ const prefixError = computed(() => {
   if (!tracePrefix) return ''
   if (!/^(?:\S{6}|\S{8})$/u.test(tracePrefix)) return '請輸入六或八碼，不含空白。'
   return traceId && !traceId.startsWith(tracePrefix) ? '前綴與完整追蹤碼不符。' : ''
+})
+const occurred = computed(() => {
+  const value = form.value.clues.occurredAt
+  if (!value) return ''
+  const at = Date.parse(value)
+  if (Number.isNaN(at)) return '看不懂這個時間，請用下方按鈕選擇，或輸入如 2026-12-23T14:03:00+08:00。'
+  return at > Date.now() + 60000 ? '這個時間在未來，請確認日期。' : ''
+})
+function pick(event: Event) {
+  const at = new Date((event.target as HTMLInputElement).value)
+  if (!Number.isNaN(at.getTime())) form.value.clues.occurredAt = stamp(at)
+}
+const picked = computed(() => {
+  const at = new Date(form.value.clues.occurredAt ?? '')
+  return Number.isNaN(at.getTime()) ? '' : stamp(at).slice(0, 16)
 })
 const canSubmit = computed(() => form.value.description || Object.values(form.value.clues).some(Boolean))
 
@@ -153,6 +206,13 @@ function adopt(key: keyof Clues, value: string) {
   form.value.clues[key] = value
 }
 
+function quickSubmit(event: KeyboardEvent) {
+  // Enter also ends the composition of Chinese text.
+  if (event.isComposing) return
+  event.preventDefault()
+  if (canSubmit.value && !prefixError.value && !busy.value) submit()
+}
+
 function submit() {
   if (uploading.value) return
   notice.value = ''
@@ -173,6 +233,7 @@ function submit() {
     await reloadDrafts()
   })
 }
+restore()
 </script>
 
 <template>
@@ -184,7 +245,7 @@ function submit() {
     <ElButton type="primary" @click="load()">受理下一件</ElButton>
   </section>
   <section v-else class="desk intake-form">
-    <form autocomplete="off" @submit.prevent="submit">
+    <form autocomplete="off" @submit.prevent="submit" @keydown.ctrl.enter="quickSubmit" @keydown.meta.enter="quickSubmit">
       <fieldset :disabled="busy">
         <div class="columns">
           <div>
@@ -194,7 +255,7 @@ function submit() {
             <label>發生系統
               <select v-model="form.systemId">
                 <option :value="undefined">尚未確認</option>
-                <option v-for="s in systems" :key="s.id" :value="s.id">{{ s.name }}</option>
+                <option v-for="s in directory.systems" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
             </label>
             <label>優先級<select v-model="form.priority">
@@ -202,7 +263,7 @@ function submit() {
               <option v-for="p in priorities" :key="p">{{ p }}</option>
             </select></label>
             </div>
-            <p v-if="systemError" role="alert">{{ systemError }} <ElButton @click="reloadSystems()">重新載入</ElButton></p>
+            <p v-if="directory.error" role="alert">{{ directory.error }} <ElButton @click="directory.refresh()">重新載入</ElButton></p>
             <label>操作描述<textarea v-model.trim="form.description" rows="3" placeholder="使用者做了什麼？發生什麼事？" /></label>
             <label>錯誤訊息<textarea v-model.trim="form.clues.message" maxlength="8192" rows="3" @input="suggestions = {}" /></label>
             <ElButton :disabled="!form.clues.message" @click="parse">辨識訊息</ElButton>
@@ -215,11 +276,21 @@ function submit() {
           <div>
             <h2>調查線索</h2>
             <p class="hint">有追蹤碼前綴時，請一併填寫事發時間。</p>
-            <label v-for="key in primaryClues" :key="key">{{ clueLabels[key] }}
+            <div v-for="key in primaryClues" :key="key">
+            <label>{{ clueLabels[key] }}
               <input v-model.trim="form.clues[key]" :placeholder="key === 'occurredAt' ? '2026-12-23T14:03:00+08:00' : key === 'tracePrefix' ? '六碼或八碼' : ''">
               <span v-if="key === 'tracePrefix' && prefixError" role="alert">{{ prefixError }}</span>
               <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">辨識值　{{ suggestions[key] }}</span>
             </label>
+            <template v-if="key === 'occurredAt'">
+              <div class="when">
+                <ElButton @click="form.clues.occurredAt = stamp()">剛剛發生</ElButton>
+                <input type="datetime-local" aria-label="以日曆選擇時間" :value="picked" @change="pick">
+                <span v-if="picked && !occurred">{{ moment(form.clues.occurredAt!) }}</span>
+              </div>
+              <p v-if="occurred" class="check">{{ occurred }}</p>
+            </template>
+            </div>
             <details :open="otherClues.some(key => !!form.clues[key] || !!suggestions[key])">
               <summary>其他線索與原始時間</summary>
               <label v-for="key in otherClues" :key="key">{{ clueLabels[key] }}
@@ -244,6 +315,7 @@ function submit() {
         <p v-if="uploading" role="status">附件上傳中，完成後即可受理。</p>
         <p v-if="error" role="alert">{{ error }}</p>
         <div class="actions submit-row">
+          <ElButton v-if="dirty" text @click="clear">清空內容</ElButton>
           <ElButton :disabled="!!prefixError" @click="save">儲存草稿</ElButton>
           <ElButton native-type="submit" type="primary" :disabled="!canSubmit || !!prefixError || uploading">
             {{ form.clues.traceId || form.clues.occurredAt ? '受理並調查' : '受理' }}
@@ -278,6 +350,10 @@ summary { cursor: pointer; margin-top: 18px; }
 .columns label { margin-top:12px; font-size:14px; }
 .columns h2 { margin-bottom:4px; }
 summary { color:var(--accent); }
+.when { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; color:var(--muted); font-size:14px; }
+.when input { width:auto; margin:0; height:40px; }
+.when .el-button { height:40px; }
+.check { margin:6px 0 0; color:var(--warn); font-size:14px; }
 .submit-row { justify-content:flex-end; margin-top:8px; }
 @media(min-width:1000px){.columns>div+div { border-left:1px solid var(--line); padding-left:28px; }}
 </style>

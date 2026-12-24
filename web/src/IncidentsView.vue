@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { json } from './api'
-import { incidentList, repairs, resource, type Incident } from './detail'
+import { repairs, resource, type Incident } from './detail'
 import { useDetail } from './useDetail'
+import { useFeed } from './useFeed'
 import { useSession } from './session'
 
 const route = useRoute()
@@ -18,13 +19,19 @@ const link = reactive({ ids: '', reason: '' })
 const update = reactive({ dirty: false, status: '', cause: '', progress: '', suggestedReply: '' })
 const caseIds = computed(() => [...new Set(link.ids.split(/[\s,，、]+/).filter(Boolean))])
 
+// The list stays while one incident after another is opened.
+const { rows, cursor, busy: listing, error: listError, search, more } = useFeed<Incident>('/incidents')
+const scope = shallowRef('active')
+const words = shallowRef('')
+const scopes = { active: '未修復', fixed: '已修復', '': '全部' }
+function find() {
+  void search({ status: scope.value, q: words.value, limit: '50' })
+}
+find()
+
 async function load(signal: AbortSignal) {
   const id = selected.value
-  const [items, item] = await Promise.all([
-    incidentList('/incidents', signal),
-    id ? json<Incident>(resource('/incidents', id), { signal }) : undefined,
-  ])
-  return { items, item }
+  return { item: id ? await json<Incident>(resource('/incidents', id), { signal }) : undefined }
 }
 
 function resetUpdate() {
@@ -39,6 +46,8 @@ const { data, busy, error, notice, reload, save } = useDetail(() => route.fullPa
 const item = computed(() => data.value?.item)
 watch(item, value => {
   if (!value) return
+  // A saved change shows in the list without reading it again.
+  if (rows.value?.some(row => row.id === value.id)) rows.value = rows.value.map(row => row.id === value.id ? value : row)
   if (!update.dirty) {
     update.status = value.status === 'open' ? 'investigating' : value.status
     update.progress = value.progress ?? ''
@@ -53,6 +62,7 @@ function register() {
   if (!create.title) return
   void save('/incidents', { title: create.title, description: create.description || undefined }, undefined, result => {
     Object.assign(create, { title: '', description: '' })
+    find()
     void router.push({ path: '/incidents', query: { id: (result as Incident).id, caseId: candidateId.value } })
   })
 }
@@ -87,27 +97,37 @@ function unlink(caseId: string) {
   <div class="detail">
     <div class="bar">
       <h1>系統異常</h1>
-      <ElButton :disabled="busy" @click="reload()">重新載入</ElButton>
+      <ElButton :disabled="busy" @click="find(); reload()">重新載入</ElButton>
     </div>
     <p v-if="candidateId && engineer && data">待確認案件　<RouterLink :to="'/cases/' + encodeURIComponent(candidateId)">{{ candidateId }}</RouterLink></p>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="error" role="alert">{{ error }} <RouterLink v-if="selected" to="/incidents">返回清單</RouterLink></p>
+    <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+    <p v-if="error" class="flash" role="alert">{{ error }} <RouterLink v-if="selected" to="/incidents">返回清單</RouterLink></p>
     <p v-if="busy && !data" role="status">正在讀取系統異常…</p>
-    <div v-if="data" class="columns">
+    <div class="columns">
       <div>
         <section>
           <div class="bar">
-            <h2>異常清單 · {{ data.items.length }}</h2>
+            <h2>異常清單<template v-if="rows"> · {{ rows.length }}{{ cursor ? '+' : '' }}</template></h2>
             <RouterLink v-if="engineer && selected" :to="{ path: '/incidents', query: { caseId: candidateId } }">新增異常</RouterLink>
           </div>
-          <p v-if="!data.items.length">尚無系統異常。</p>
-          <div class="list">
-            <RouterLink v-for="entry in data.items" :key="entry.id" :to="{ path: '/incidents', query: { id: entry.id, caseId: candidateId } }"
+          <form class="find" role="search" aria-label="異常" autocomplete="off" @submit.prevent="find">
+            <select v-model="scope" aria-label="修復進度篩選" @change="find">
+              <option v-for="(name, key) in scopes" :key="key" :value="key">{{ name }}</option>
+            </select>
+            <input v-model.trim="words" type="search" maxlength="200" aria-label="搜尋標題或說明" placeholder="標題或說明">
+            <ElButton native-type="submit">搜尋</ElButton>
+          </form>
+          <p v-if="listError && !error" role="alert">{{ listError }}</p>
+          <p v-if="listing && !rows" role="status">正在讀取清單…</p>
+          <p v-else-if="rows && !rows.length">{{ words ? '沒有符合的系統異常。' : scope === 'active' ? '目前沒有未修復的系統異常。' : '尚無系統異常。' }}</p>
+          <div class="list" :class="{ stale: listing && rows }">
+            <RouterLink v-for="entry in rows" :key="entry.id" :to="{ path: '/incidents', query: { id: entry.id, caseId: candidateId } }"
               :aria-current="entry.id === selected ? 'true' : undefined">
               <b>{{ entry.title }}</b>
               <div>{{ repairs[entry.status] }} · {{ entry.caseIds.length }} 件關聯</div>
             </RouterLink>
           </div>
+          <ElButton v-if="cursor" class="more" :disabled="listing" @click="more">載入更多</ElButton>
         </section>
       </div>
       <div v-if="item">
@@ -152,7 +172,7 @@ function unlink(caseId: string) {
           </form>
         </section>
       </div>
-      <div v-else-if="engineer">
+      <div v-else-if="engineer && data && !selected">
         <section>
           <h2>登記系統異常</h2>
           <form @submit.prevent="register">
@@ -170,7 +190,12 @@ function unlink(caseId: string) {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
-.list { max-height: 50vh; overflow: auto; }
+.list { max-height: 60vh; overflow: auto; }
+.stale { opacity: .55; }
+.more { margin-top: 12px; }
+.find { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.find select { width: auto; margin: 0; }
+.find input { flex: 1 1 140px; width: auto; margin: 0; }
 .list > a, .list > div { padding: 10px; border-top: 1px solid var(--line); }
 .list > a { display: block; text-decoration: none; }
 .list > a div { color: var(--muted); }

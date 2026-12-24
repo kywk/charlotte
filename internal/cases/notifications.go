@@ -43,6 +43,7 @@ type delivery struct {
 
 func (s *server) registerNotifications() {
 	s.handle("GET /api/v1/notifications", listNotifications)
+	s.handle("GET /api/v1/notifications/summary", summarizeNotifications)
 	s.handle("POST /api/v1/notifications/{id}/read", markRead)
 	s.handle("GET /api/v1/deliveries", listDeliveries)
 	s.handle("POST /api/v1/deliveries/{id}/retry", retryDelivery)
@@ -96,6 +97,27 @@ func listNotifications(q *request) (result, error) {
 		last = shown[len(shown)-1]
 	}
 	return q.newestPage(shown, len(items) > limit, last.At, last.ID), nil
+}
+
+type noticeSummary struct {
+	Unread int    `json:"unread"`
+	Older  bool   `json:"older"`
+	Newest string `json:"newest,omitempty"`
+}
+
+// summarizeNotifications answers the header's poll without sending the notices.
+// Like the list it counts only what the reader may still see. Notices beyond
+// the newest 200 are not counted, only reported as older.
+func summarizeNotifications(q *request) (result, error) {
+	const counted = 200
+	var s noticeSummary
+	err := q.tx.QueryRow(q.ctx, `SELECT count(*) FILTER (WHERE position<=$4 AND read_at IS NULL),
+ count(*)>$4,coalesce(max(id) FILTER (WHERE position=1),'')
+ FROM (SELECT n.id,n.read_at,row_number() OVER (ORDER BY n.created_at DESC,n.id) AS position FROM notifications n
+ JOIN case_files c ON (c.tenant_id,c.id)=(n.tenant_id,n.case_id)
+ WHERE `+caseScope+` AND n.recipient_id=$3 ORDER BY n.created_at DESC,n.id LIMIT $4+1) recent`,
+		q.actor.TenantID, q.actor.TeamIDs, q.actor.UserID, counted).Scan(&s.Unread, &s.Older, &s.Newest)
+	return result{status: 200, data: s}, err
 }
 
 func (q *request) emptyBody() error {

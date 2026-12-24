@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,6 +20,32 @@ const policy = "default-src 'self'; object-src 'none'; base-uri 'none'; form-act
 type file struct {
 	body []byte
 	etag string
+	// Written by the build next to the original, keyed by content coding.
+	packed map[string]file
+}
+
+// Best first. The build writes one sibling file for each of them.
+var codings = []struct{ name, suffix string }{{"br", ".br"}, {"gzip", ".gz"}}
+
+func load(body []byte) file {
+	return file{body: body, etag: fmt.Sprintf(`"%x"`, sha256.Sum256(body))}
+}
+
+// accepts reads one Accept-Encoding header. A weight of zero is a refusal.
+func accepts(header, coding string) bool {
+	for item := range strings.SplitSeq(header, ",") {
+		name, params, _ := strings.Cut(item, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
+			continue
+		}
+		weight, found := strings.CutPrefix(strings.ToLower(strings.TrimSpace(params)), "q=")
+		if !found {
+			return true
+		}
+		q, err := strconv.ParseFloat(weight, 64)
+		return err == nil && q > 0
+	}
+	return false
 }
 
 func handler(api http.Handler, dist fs.FS) (http.Handler, error) {
@@ -27,11 +55,26 @@ func handler(api http.Handler, dist fs.FS) (http.Handler, error) {
 			return err
 		}
 		body, err := fs.ReadFile(dist, name)
-		files["/"+name] = file{body, fmt.Sprintf(`"%x"`, sha256.Sum256(body))}
+		files["/"+name] = load(body)
 		return err
 	})
 	if err != nil {
 		return nil, err
+	}
+	for name, f := range files {
+		for _, c := range codings {
+			packed, ok := files[name+c.suffix]
+			if !ok {
+				continue
+			}
+			if f.packed == nil {
+				f.packed = map[string]file{}
+			}
+			f.packed[c.name] = packed
+			files[name] = f
+			// Only served as the coding of its original, never by its own address.
+			delete(files, name+c.suffix)
+		}
 	}
 	index, ok := files["/index.html"]
 	if !ok {
@@ -80,6 +123,18 @@ func handler(api http.Handler, dist fs.FS) (http.Handler, error) {
 			h.Set("Cache-Control", "no-store")
 		default:
 			h.Set("Cache-Control", "no-cache")
+		}
+		if f.packed != nil {
+			h.Add("Vary", "Accept-Encoding")
+			for _, c := range codings {
+				if packed, ok := f.packed[c.name]; ok && accepts(r.Header.Get("Accept-Encoding"), c.name) {
+					h.Set("Content-Encoding", c.name)
+					// Without this the type would be sniffed from compressed bytes.
+					h.Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+					f = packed
+					break
+				}
+			}
 		}
 		h.Set("ETag", f.etag)
 		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(f.body))

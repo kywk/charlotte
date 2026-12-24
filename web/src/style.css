@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   font: 15px/1.6 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
   color: #19253b;
   background: #f5f7fb;
@@ -34,6 +35,23 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
+.boot { display: grid; place-content: center; min-height: 100dvh; margin: 0; color: var(--muted); }
+@media (prefers-color-scheme: dark) {
+  /* The saved theme is not known yet, so the first screen follows the system. */
+  :root:has(.boot) { color-scheme: dark; background: #101c28; }
+  .boot { color: #acc0d1; }
+}
+/* Appears only when a page takes long enough to notice. */
+.opening { position: fixed; inset: 0 0 auto; z-index: 20; height: 3px; background: var(--accent); transform-origin: left; animation: opening 8s cubic-bezier(.1, .7, .2, 1) .2s both; }
+@keyframes opening { from { transform: scaleX(0); } to { transform: scaleX(.95); } }
+.unopened { margin: 0; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+/* Follows the reader, because the button that was pressed may be far below the top. */
+.flash { position: sticky; top: 8px; z-index: 5; width: fit-content; max-width: 100%; margin: 0 0 12px; padding: 9px 14px; border: 1px solid currentColor; border-radius: 8px; background: var(--panel); }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0s !important; }
+  .opening { animation-duration: .01s; animation-delay: .2s; }
+  .ghost i { animation: none !important; }
+}
 #app {
   --el-color-primary: #2954c8;
   --el-color-primary-light-3: #2147b3;
@@ -49,6 +67,7 @@ body { margin: 0; }
   --el-button-hover-text-color: var(--panel);
 }
 #app .el-button { border-radius: 7px; font-weight: 550; }
+#app .el-button--primary.is-disabled:not(.is-loading) { color: var(--muted); background: var(--soft); border-color: var(--line); }
 .ui-icon { vertical-align: middle; flex: none; }
 button, select, summary { cursor: pointer; }
 input, select, textarea { accent-color: var(--accent); }
@@ -63,11 +82,16 @@ header {
 header .search { display: flex; flex: 1 1 190px; max-width: 380px; position: relative; }
 header .search input, .theme select { min-width: 0; padding: 7px 10px; border: 1px solid var(--field); border-radius: 7px; background: var(--panel); color: inherit; font: inherit; }
 header .search input { flex: 1; padding-right: 44px; font-size: 14px; }
+header .search kbd { position: absolute; right: 44px; top: 50%; transform: translateY(-50%); padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font: inherit; font-size: 12px; pointer-events: none; }
 #app header .search button { position: absolute; inset: 1px 1px 1px auto; padding: 0 10px; height: auto; color: var(--accent); background: transparent; border: none; }
 .account { display: grid; color: var(--muted); overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
 .account b { color: var(--el-text-color-primary); font-size: 14px; }
 .workspace { display: grid; grid-template-columns: 192px minmax(0, 1fr); min-height: calc(100dvh - 65px); }
 nav { display: flex; flex-direction: column; gap: 18px; background: var(--panel); border-right: 1px solid var(--line); padding: 22px 14px; }
+@media (min-width: 761px) {
+  /* The menu stays in reach on long cases. */
+  nav { position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto; }
+}
 nav .links { display: flex; flex-direction: column; gap: 4px; }
 nav .menu { display: none; font: inherit; color: inherit; background: none; border: 1px solid var(--field); border-radius: 7px; padding: 7px 14px; }
 nav .links .el-button { justify-content: flex-start; margin: 12px 0 0; }
@@ -93,9 +117,10 @@ main:focus { outline-offset: -3px; }
 /* Sticky column headers must not cover the row that receives focus. */
 .scroll, .records { scroll-padding-top: 4em; }
 @media (max-width: 760px) {
-  header { padding: 10px 12px; gap: 8px; }
-  .theme { margin-left:auto; }
-  .account { display:flex; gap: 8px; align-items:center; flex-wrap:wrap; }
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding: 8px 12px; gap: 6px 8px; }
+  header:not(:has(.search)) .theme { grid-column: 1 / -1; justify-self: end; }
+  .theme { grid-column: 2 / -1; font-size: 0; gap: 0; }
+  .theme select { width: 100%; font-size: 14px; }
   .workspace { display: block; }
   nav { flex-direction: row; align-items: center; padding: 8px; flex-wrap: wrap; }
   nav .menu { display: block; }
@@ -108,8 +133,10 @@ main:focus { outline-offset: -3px; }
   #app :is(button) { min-height: 40px; }
   #app input:is([type=checkbox], [type=radio]) { width: 24px; height: 24px; }
   #app label:has(> input:is([type=checkbox], [type=radio])) { min-height: 32px; }
-  .account { order: 1; width: 100%; margin: 8px 0 0; }
-  header .search { order: 1; flex: 1 0 100%; max-width: none; margin: 8px 0 0; }
+  .account { order: 1; grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  header .search { order: 2; max-width: none; margin: 0; }
+  header .search kbd { display: none; }
+  .theme { order: 3; }
   .brand { font-size: 17px; gap: 6px; }
 }
 

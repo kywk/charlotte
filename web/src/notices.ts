@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { json } from './api'
-import { write, type Page } from './desk'
+import { write } from './desk'
 import type { Notice } from './ops'
 
 export const useNotices = defineStore('notices', () => {
@@ -16,11 +16,11 @@ export const useNotices = defineStore('notices', () => {
     reading?.abort()
     const { signal } = reading = new AbortController()
     try {
-      const page = await json<Page<Notice>>('/notifications?limit=200', { signal })
+      const next = await json<{ unread: number; older: boolean; newest?: string }>('/notifications/summary', { signal })
       if (signal.aborted) return
-      unread.value = page.items.filter(item => !item.read).length
-      older.value = !!page.nextCursor
-      newest.value = page.items[0]?.id ?? ''
+      unread.value = next.unread
+      older.value = next.older
+      newest.value = next.newest ?? ''
     } catch {
       // Keep the last count. The session check reports a lost connection or sign-in.
     }

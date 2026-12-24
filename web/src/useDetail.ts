@@ -3,7 +3,7 @@ import { HttpError, json, outage } from './api'
 import { useSession } from './session'
 import { keepFocus } from './focus'
 
-export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: () => void,
+export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => Promise<T>, reset: (refused?: boolean) => void,
   messages: Record<string, string> = {}) {
   const session = useSession()
   const data = shallowRef<T>()
@@ -11,16 +11,19 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
   const error = shallowRef('')
   const notice = shallowRef('')
   let controller: AbortController
+  let quiet: AbortController | undefined
   const keys = new Map<string, string>()
 
-  function clear() {
+  function clear(refused?: boolean) {
     data.value = undefined
     keys.clear()
-    reset()
+    reset(refused)
   }
 
   async function execute(task: (signal: AbortSignal) => Promise<void>) {
     if (busy.value) return
+    // What this reads is newer than a background read that has not finished.
+    quiet?.abort()
     const { signal } = controller
     const refocus = keepFocus()
     busy.value = true
@@ -32,7 +35,7 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
       const { status, code } = cause instanceof HttpError ? cause : { status: 0, code: '' }
       // A refusal with its own message leaves the resource readable.
       if ([401, 403, 404].includes(status) && !messages[code]) {
-        clear()
+        clear(true)
         error.value = '資料不存在或已無權存取。'
         if (status !== 404) await session.verify()
       } else {
@@ -55,6 +58,19 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
 
   function reload() { return execute(read) }
 
+  /** A background read. Controls stay usable, and only a failure is shown. */
+  async function refresh() {
+    if (busy.value || !data.value) return
+    quiet?.abort()
+    quiet = new AbortController()
+    const signal = AbortSignal.any([controller.signal, quiet.signal])
+    try {
+      await read(signal)
+    } catch {
+      if (!signal.aborted) await reload()
+    }
+  }
+
   function save(path: string, payload: unknown, version: number | undefined, done: (result: unknown) => void, method = 'POST') {
     return execute(async signal => {
       const body = JSON.stringify(payload)
@@ -69,14 +85,20 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
         if (signal.aborted) return
         keys.delete(signature)
         done(result)
-        notice.value = '已儲存。'
+        const saved = notice.value = '已儲存。'
+        window.setTimeout(() => { if (notice.value === saved) notice.value = '' }, 8000)
       } catch (cause) {
         if (signal.aborted || !(cause instanceof HttpError) || cause.status !== 412) throw cause
         keys.delete(signature)
         notice.value = '版本已變更，未送出內容已保留。請核對最新資料後再送出。'
       }
-      data.value = undefined
-      await read(signal)
+      try {
+        // The page stays in place until the saved version arrives.
+        await read(signal)
+      } catch (cause) {
+        data.value = undefined
+        throw cause
+      }
     })
   }
 
@@ -88,5 +110,5 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
     void reload()
   }, { immediate: true })
 
-  return { data, busy, error, notice, reload, save }
+  return { data, busy, error, notice, reload, refresh, save }
 }

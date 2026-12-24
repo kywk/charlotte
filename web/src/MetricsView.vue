@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
 import { ElButton } from 'element-plus'
-import { api, json } from './api'
+import { json } from './api'
+import { useDirectory } from './directory'
 import MetricCases from './MetricCases.vue'
 import TrendChart from './TrendChart.vue'
 import { after, average, axis, buckets, byBucket, duration, label, none, percent, shownPercent, total, type Bucket, type Metric, type MetricPage, type Span } from './metrics'
@@ -33,10 +34,8 @@ async function load(signal: AbortSignal) {
   return { paging: page.paging, query, timeZone, spans, keys, labels: keys.map(key => label(key, bucket)), all: total(spans.values()) }
 }
 const { data, busy, error, run } = useResource(load)
-const { data: scope, error: scopeError } = useResource(async signal => {
-  const [systems, teams] = await Promise.all([api.systems(signal), api.teams(signal)])
-  return { systems, teams }
-})
+const scope = useDirectory()
+void scope.refresh()
 
 function submit() {
   const days = filters.days ? 1 : (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000 + 1
@@ -91,15 +90,15 @@ async function show(key: string) {
         </template>
         <label>區間<select v-model="filters.bucket"><option v-for="(name, key) in buckets" :key="key" :value="key">{{ name }}</option></select></label>
         <label>系統<select v-model="filters.systemId">
-          <option value="">全部</option><option v-for="item in scope?.systems" :key="item.id" :value="item.id">{{ item.name }}</option>
+          <option value="">全部</option><option v-for="item in scope.systems" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select></label>
         <label>團隊<select v-model="filters.teamId">
-          <option value="">全部</option><option v-for="item in scope?.teams" :key="item.id" :value="item.id">{{ item.name }}</option>
+          <option value="">全部</option><option v-for="item in scope.teams" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select></label>
         <ElButton type="primary" native-type="submit">查詢</ElButton>
       </fieldset>
     </form>
-    <p v-if="wrong || error || scopeError" role="alert">{{ wrong || error || '無法讀取系統與團隊，請重新整理頁面。' }}</p>
+    <p v-if="wrong || error || scope.error" role="alert">{{ wrong || error || scope.error }}</p>
     <p class="sub">依受理時間計入，只含你可查看的系統與團隊。日期與區間都以站點時區<template v-if="data">（{{ data.timeZone }}）</template>劃分。</p>
     <p v-if="busy" role="status">正在計算…</p>
   </section>
@@ -154,7 +153,7 @@ async function show(key: string) {
           <ElButton v-if="chosen" size="small" @click="show('')">顯示整個期間</ElButton>
         </div>
         <MetricCases :query="data.query" :time-zone="data.timeZone" :bucket="chosen" :count="chosen ? data.spans.get(chosen)!.cases : data.all.cases"
-          :systems="scope?.systems ?? []" :teams="scope?.teams ?? []" />
+          :systems="scope.systems ?? []" :teams="scope.teams ?? []" />
       </section>
     </template>
   </div>

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { HttpError, json } from './api'
+import { countdown, moment, useNow } from './clock'
+import { useDesk } from './desk'
+import { useDirectory } from './directory'
 import { useSession } from './session'
 import { actions, fields, incidentList, progress, providerStates, repairs, resource, statuses,
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
@@ -17,9 +20,14 @@ import ProposalForm from './ProposalForm.vue'
 import { audiences, emptyProposal, type Article } from './knowledge'
 import { useAttachments } from './useAttachments'
 import { useDetail } from './useDetail'
+import { useUnsaved } from './useUnsaved'
 
 const route = useRoute()
 const session = useSession()
+const desk = useDesk()
+const directory = useDirectory()
+const now = useNow()
+void directory.refresh()
 const id = computed(() => String(route.params.id))
 const path = computed(() => resource('/cases', id.value))
 const tab = shallowRef('case')
@@ -74,7 +82,8 @@ async function load(signal: AbortSignal) {
     linked: linked.filter((item): item is Incident => !!item) }
 }
 
-const { data, busy, error, notice, reload, save } = useDetail(() => id.value, load, () => {
+const { data, busy, error, notice, reload, refresh, save } = useDetail(() => id.value, load, refused => {
+  if (refused) delete desk.replies[id.value]
   resetAction()
   resetClues()
   resetReply()
@@ -114,11 +123,15 @@ const hasDraft = computed(() => !!(operation.action || operation.reason || reply
 watch(data, value => {
   if (value) files.merge(value.detail.attachments)
 })
-watch(data, value => {
-  if (!value) {
-    editing.value = false
-    reply.confirmed = false
-    return
+watch(data, (value, old) => {
+  // What was confirmed must be the version on screen.
+  if (value?.detail.record.version !== old?.detail.record.version) editing.value = reply.confirmed = false
+  if (!value) return
+  const kept = desk.replies[id.value]
+  if (kept && canReply.value && active.value && !reply.body) {
+    reply.body = kept
+    delete desk.replies[id.value]
+    notice.value = '已還原上次未送出的回覆，請確認後再記錄。'
   }
   if (retry.runId && (retry.runId !== value.detail.record.runId || !gaps.value.includes(retry.sourceId))) {
     resetRetry()
@@ -132,9 +145,21 @@ watch(data, value => {
   }
 })
 
-watch([data, busy, hasDraft, editing], (_, __, cleanup) => {
-  if (!editing.value && !busy.value && !hasDraft.value && !error.value && running.value) {
-    const timer = window.setTimeout(reload, 5000)
+// A reply takes the longest to write. It is kept in memory when another page is opened.
+function keepReply() {
+  if (reply.body.trim()) desk.replies[id.value] = reply.body
+}
+onBeforeRouteLeave(keepReply)
+onBeforeRouteUpdate(keepReply)
+useUnsaved(() => hasDraft.value)
+
+const hidden = shallowRef(document.hidden)
+const visibility = () => { hidden.value = document.hidden }
+document.addEventListener('visibilitychange', visibility)
+onScopeDispose(() => document.removeEventListener('visibilitychange', visibility))
+watch([data, busy, hasDraft, editing, hidden], (_, __, cleanup) => {
+  if (!hidden.value && !editing.value && !busy.value && !hasDraft.value && !error.value && running.value) {
+    const timer = window.setTimeout(refresh, 5000)
     cleanup(() => window.clearTimeout(timer))
   }
 }, { immediate: true })
@@ -222,8 +247,8 @@ function logReply() {
       <RouterLink to="/"><UiIcon name="back" /> 返回工作台</RouterLink>
       <ElButton :aria-disabled="busy" @click="reload()">重新載入</ElButton>
     </div>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+    <p v-if="error" class="flash" role="alert">{{ error }}</p>
     <p v-if="busy && !data" role="status">正在讀取案件…</p>
     <template v-if="data && detail && record && current">
       <div class="case-meta">
@@ -237,10 +262,12 @@ function logReply() {
       <h1>{{ record.summary }}</h1>
       <dl class="facts">
         <div><dt>承辦</dt><dd>{{ record.ownerId || '待認領' }}</dd></div>
-        <div><dt>團隊</dt><dd>{{ record.teamId || '未分派' }}</dd></div>
-        <div><dt>系統</dt><dd>{{ record.systemId || '未指定' }}</dd></div>
-        <div><dt>首次回應期限</dt><dd>{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}</dd></div>
-        <div><dt>處理期限</dt><dd>{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</dd></div>
+        <div><dt>團隊</dt><dd>{{ directory.team(record.teamId) || '未分派' }}</dd></div>
+        <div><dt>系統</dt><dd>{{ directory.system(record.systemId) || '未指定' }}</dd></div>
+        <div><dt>首次回應期限</dt><dd v-if="record.firstReplyDue" :class="{ late: Date.parse(record.firstReplyDue) < now }">
+          {{ moment(record.firstReplyDue, now) }}（{{ countdown(record.firstReplyDue, now) }}）</dd><dd v-else>已回覆</dd></div>
+        <div><dt>處理期限</dt><dd v-if="record.resolutionDue" :class="{ late: Date.parse(record.resolutionDue) < now }">
+          {{ moment(record.resolutionDue, now) }}（{{ countdown(record.resolutionDue, now) }}）</dd><dd v-else>已解決</dd></div>
       </dl>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
       <div v-if="data.graph" class="investigation" :class="{ routed:data.graph.revision }">
@@ -434,6 +461,7 @@ function logReply() {
 .facts { gap:12px 32px; margin:0 0 20px; }
 .facts div { display:flex; flex-wrap:wrap; gap:8px; }
 dd { margin:0; }
+.late { color:var(--danger); font-weight:600; }
 h1 { margin:10px 0 12px; }
 .investigation { display:grid; gap:16px; margin-bottom:16px; align-items:start; grid-template-columns:minmax(0,1fr); }
 @media(min-width:1140px){.routed { grid-template-columns:minmax(0,1fr) minmax(312px,29%); }}

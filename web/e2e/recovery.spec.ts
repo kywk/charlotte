@@ -45,6 +45,8 @@ test('通知與草稿中斷後可重新讀取', async ({ page }) => {
   await page.getByRole('link', { name: /^通知/ }).click()
   await expect(page.getByRole('alert')).toContainText('服務暫時無法使用')
   await navigate(page, '新增報案')
+  // The notices stay on screen until the next page has loaded.
+  await expect(page.getByRole('heading', { name: '新增報案', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('服務暫時無法使用')
   await page.unroute(/\/api\/v1\/(notifications|drafts)/)
   await page.getByRole('button', { name: '重新載入' }).click()

@@ -1,6 +1,6 @@
 # Charlotte 接手入口
 
-第 8–13 批 CH-44–54 的程式與合成驗收見[第 13 批紀錄](../devlog/ch-52.md)。第 14 批 [CH-55 工作台改版](../devlog/ch-55.md)沿用相同介面與權限。接續 CH-43 第 4 階段與部署端試點。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。
+第 8–13 批 CH-44–54 的程式與合成驗收見[第 13 批紀錄](../devlog/ch-52.md)。第 14 批 [CH-55 工作台改版](../devlog/ch-55.md)沿用相同介面與權限，[CH-56](../devlog/ch-56.md) 改善載入與操作連續性，並列出待選的重構項目。接續 CH-43 第 4 階段與部署端試點。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。
 
 ## 故障定位與通報試點
 

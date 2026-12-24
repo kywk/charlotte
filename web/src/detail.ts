@@ -136,7 +136,7 @@ export async function incidentList(path: string, signal: AbortSignal) {
   const items: Incident[] = []
   let cursor: string | undefined
   do {
-    const query = cursor ? '?' + new URLSearchParams({ cursor }) : ''
+    const query = '?' + new URLSearchParams({ limit: '200', ...(cursor && { cursor }) })
     const page: { items: Incident[]; nextCursor?: string } = await json(path + query, { signal })
     items.push(...page.items)
     cursor = page.nextCursor
