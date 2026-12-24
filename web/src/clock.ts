@@ -44,3 +44,6 @@ export function stamp(at = new Date()) {
   const two = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0')
   return new Date(at.getTime() + offset * 60000).toISOString().slice(0, 19) + (offset < 0 ? '-' : '+') + two(offset / 60) + ':' + two(offset % 60)
 }
+
+/** Date and time to the second, for records. */
+export const exact = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
