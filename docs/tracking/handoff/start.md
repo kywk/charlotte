@@ -1,6 +1,6 @@
 # Charlotte 接手入口
 
-第 8 批 [CH-44](../devlog/ch-44.md) 已交付。接續第 9 批 CH-45、CH-46，另可領 CH-53。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。四服務依[發版指南](../../guides/evidence.md)用 Raggle cb15913。第 8–13 批整合分支為 feature/fault-routing，每批快轉合併並做必要整合，最後完整驗收再合回 main。Raggle feature/service-deployer 最後合回 feat/multimodal-retrieval。
+已交付[第 9 批調查圖與傳播](../devlog/ch-45.md)。接續第 10 批 CH-47、CH-48。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。四服務依[發版指南](../../guides/evidence.md)用 Raggle cb15913。第 8–13 批整合分支為 feature/fault-routing，每批快轉合併並做必要整合，最後完整驗收再合回 main。Raggle feature/service-deployer 最後合回 feat/multimodal-retrieval。
 
 ## 正式升級前仍須完成 CH-43
 

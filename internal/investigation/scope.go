@@ -81,6 +81,7 @@ func (s Scope) Same(other Scope) bool {
 }
 
 type Report struct {
+	Faults              []FaultGraph `json:",omitempty"`
 	Entries, Downstream map[string]Result
 	Candidates          []Candidate
 	Coverage            []Coverage

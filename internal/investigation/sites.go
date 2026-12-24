@@ -120,7 +120,7 @@ func validSource(s SourceInput) bool {
 			return false
 		}
 		switch key {
-		case "message", "outcome", "timestamp", "traceId", "errorCode", "service", "eventId", "reference", "spanId", "parentSpanId", "requestId", "messageId", "transactionId", "correlationId", "instance", "artifact", "symbol", "operation":
+		case "message", "outcome", "timestamp", "traceId", "errorCode", "service", "eventId", "reference", "spanId", "parentSpanId", "requestId", "messageId", "transactionId", "correlationId", "instance", "artifact", "symbol", "operation", "failureKind", "impact", "causeSpanId", "attempt", "statusCode", "messageRole":
 		default:
 			return false
 		}

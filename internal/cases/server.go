@@ -40,6 +40,7 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 	s.registerPreferences()
 	s.registerSettings()
 	s.registerSources()
+	s.handle("GET /api/v1/cases/{id}/fault-graph", faultGraph)
 	s.handle(probeRoute, nil)
 	s.handle("POST /api/v1/cases/{id}/investigations/{runId}/retry", retryInvestigation)
 	s.registerIncidents()

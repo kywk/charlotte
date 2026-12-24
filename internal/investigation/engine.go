@@ -85,6 +85,9 @@ func (p SearchPlan) Run(ctx context.Context, previous Report) (Report, []Attempt
 	if s.Coverage[0].Coverage == "partial" {
 		s.Gaps = append(s.Gaps, "入口日誌尚未查完，無法確認所有候選。")
 	}
+	if FaultEnabled(p.Tenant) && s.Report.SelectedID != "" {
+		s.Faults = append(s.Faults, s.Report.BuildFault(s.Sources))
+	}
 	s.ElapsedMs += time.Since(start).Milliseconds()
 	return s.Report, s.attempts, progress
 }

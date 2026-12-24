@@ -212,6 +212,9 @@ func (p SearchPlan) RunFollowup(ctx context.Context, report Report, queries []Pl
 		s.Gaps = append(s.Gaps, "入口日誌尚未查完，無法確認所有候選。")
 	}
 	s.ElapsedMs += time.Since(start).Milliseconds()
+	if FaultEnabled(s.Tenant) {
+		s.Faults = append(s.Faults, s.Report.BuildFault(s.Sources))
+	}
 	return s.Report, s.attempts
 }
 

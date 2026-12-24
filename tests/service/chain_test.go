@@ -104,7 +104,7 @@ func setupLogAPI(t *testing.T, mode string, sites ...*chainSite) (string, string
 		input := investigation.SourceInput{Name: s.name, Endpoint: a.Endpoint, Environment: a.Environment, Indices: a.Indices, AuthMode: a.AuthMode,
 			Enabled: true, SystemIDs: []string{"portal"}, Entry: s.scope == "edge", TraceScope: s.scope, TimeZone: "UTC", TimeoutMs: 300, MaxHits: 50,
 			CorrelationFields: []string{"requestId", "messageId"}, Fields: map[string]string{}}
-		for _, field := range []string{"timestamp", "service", "eventId", "traceId", "requestId", "messageId", "transactionId", "reference", "errorCode"} {
+		for _, field := range []string{"timestamp", "service", "eventId", "traceId", "requestId", "messageId", "transactionId", "reference", "errorCode", "spanId", "parentSpanId", "outcome", "operation", "failureKind", "causeSpanId"} {
 			input.Fields[field] = field
 		}
 		var source investigation.Source
@@ -413,5 +413,30 @@ func TestChainC2Reference(t *testing.T) {
 	c.dev.caseJSON(c.dev.caseRequest(runs+"/"+c.runID, "", "", nil), &after, 200)
 	if len(after.Candidates)+len(after.Coverage)+len(after.Evidence) > 0 || after.SelectedID != "" {
 		t.Fatal("disabled source still visible")
+	}
+}
+
+func TestFaultGraphC44(t *testing.T) {
+	t.Setenv("CHARLOTTE_FAULT_TENANTS", t.Name())
+	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"TestFaultGraphC44":{"c":"驗證"}}`)
+	var sites []*chainSite
+	for i, name := range []string{"a", "b", "c", "d"} {
+		site := chainEntry(name)
+		for k, v := range map[string]string{"service": name, "eventId": name, "spanId": name, "parentSpanId": []string{"", "a", "b", "a"}[i], "failureKind": []string{"report", "wrapper", "exception", ""}[i], "causeSpanId": []string{"b", "c", "", ""}[i], "operation": name + ":POST /apply", "outcome": []string{"error", "error", "error", "ok"}[i]} {
+			site.event[k] = v
+		}
+		sites = append(sites, site)
+	}
+	c := chainStart(t, sites...)
+	c.wait(t, "candidate_search", "complete")
+	var graph investigation.FaultGraph
+	c.dev.caseJSON(c.dev.caseRequest(c.path+"/fault-graph", "", "", nil), &graph, 200)
+	if len(graph.Nodes) != 4 || len(graph.Candidates) != 1 || graph.Candidates[0].Confidence != "high" {
+		t.Fatalf("%+v", graph)
+	}
+	var safe investigation.FaultGraph
+	c.alice.caseJSON(c.alice.caseRequest(c.path+"/fault-graph", "", "", nil), &safe, 200)
+	if len(safe.Nodes) != 1 || safe.Nodes[0].Service != "驗證" || safe.Nodes[0].Operation != "" || len(safe.Edges) > 0 {
+		t.Fatal(safe)
 	}
 }

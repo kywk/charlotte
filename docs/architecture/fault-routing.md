@@ -139,3 +139,9 @@ stateDiagram-v2
 客服首屏顯示回報端、疑似來源、信心、缺口、當班角色與確認按鈕。工程師預設 2D 聚焦失敗分支，可依請求、服務、API、方法展開，點選側欄查看事件、重試、部署、位置、反證與引用。紅色疑似來源、橘色傳播、綠色成功、黃色待查、灰色未知，搭配文字與線型。提供鍵盤、清單、窄螢幕與低動態替代。3D 選用相同授權投影，不能擴大可見範圍。隱藏節點不得由連線、計數、快取或 MCP 反推。
 
 以固定標籤記錄發布缺口、查證延遲、候選信心、送達及認領耗時，禁止服務路由、案號或姓名作指標標籤。停用時先停止新確認與派送，盤點未認領者人工接手，再關閉補查、圖與外掛。保留既有案件和已發布索引，復啟時先對帳認領與期限。
+
+## 第 9 批可用設定
+
+API 和 Worker 的 CHARLOTTE_FAULT_TENANTS 以逗號列出啟用的租戶。CHARLOTTE_FAULT_LABELS 由部署端提供核准業務名稱，例如 `{"demo":{"a":"受理","b":"申請","c":"驗證"}}`。未配置的服務不對客服顯示。停用後圖入口回 404，既有調查仍可讀。
+
+在來源欄位對照填入 operation（服務:大寫方法 路由模板）、spanId、parentSpanId、attempt、statusCode、outcome。failureKind 可用 report、wrapper、exception、parse、invalid_input、rejection。上游 causeSpanId 必須指向直接下游的失敗嘗試。impact 的 recovered、optional 排除已恢復與旁支，messageRole 的 send、receive 配對必須另有允許的 messageId。缺少欄位時維持未知。單靠組參數錯誤紀錄至多中信心。上限為 128 次呼叫、512 條原始關聯、16 層。調查 report.Faults 隨重試與補查附加修訂，撤權或清除時沿用證據政策。GET fault-graph 僅取最新完成的修訂，引用至同輪調查 evidence。

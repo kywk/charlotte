@@ -673,6 +673,20 @@ paths:
                 $ref: '#/components/schemas/RunRef'
         default:
           $ref: '#/components/responses/Error'
+  /cases/{id}/fault-graph:
+    get:
+      operationId: faultGraph
+      summary: 依目前授權查最新調查的呼叫嘗試與故障候選
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 技術欄位僅供有證據讀權者。舊案及資料不足時回空集合
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FaultGraph'}
+        '404': {description: 功能停用、無權或來源已變更}
+        default: {$ref: '#/components/responses/Error'}
   /cases/{id}/investigations/{runId}:
     get:
       operationId: getRun
@@ -1956,6 +1970,17 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    FaultGraph:
+      type: object
+      required: [runId, revision, nodes, edges, candidates, gaps, coverage]
+      properties:
+        runId: {type: string}
+        revision: {type: integer}
+        nodes: {type: array, items: {type: object, required: [id, outcome, role]}}
+        edges: {type: array, items: {type: object, required: [from, to, kind, basis, evidenceIds]}}
+        candidates: {type: array, items: {type: object, required: [targetAttemptId, confidence, role, ruleVersion]}}
+        gaps: {type: array, items: {type: string}}
+        coverage: {type: array, items: {$ref: '#/components/schemas/Coverage'}}
     Preferences:
       type: object
       additionalProperties: false
