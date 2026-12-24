@@ -3046,12 +3046,33 @@ components:
       additionalProperties: false
       required:
       - items
+      - providers
       properties:
         items:
           type: array
           maxItems: 20
           items:
             $ref: '#/components/schemas/Ticket'
+        providers:
+          type: array
+          description: 已核准的辨識服務。文字檔在本機讀取，回空清單。
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - method
+            - external
+            properties:
+              id:
+                type: string
+              method:
+                type: string
+                enum:
+                - ocr
+                - multimodal
+              external:
+                type: boolean
     Attachment:
       type: object
       additionalProperties: false

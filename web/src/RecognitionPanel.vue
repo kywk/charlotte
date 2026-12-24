@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, reactive, shallowRef, useId } from 'vue'
 import { ElButton } from 'element-plus'
 import { HttpError, json } from './api'
-import { methods, outcome, poll, problem, type Attachment, type Ticket } from './attachments'
+import { methods, outcome, poll, problem, type Attachment, type Provider, type Ticket } from './attachments'
 import { time } from './ops'
 import { clueLabels, write, type Clues } from './desk'
 import { useSession } from './session'
@@ -16,6 +16,9 @@ const labels: Record<Key, string> = { ...clueLabels, message: '錯誤訊息' }
 const id = useId()
 const method = shallowRef<keyof typeof methods>('ocr')
 const consent = shallowRef(false)
+const providers = shallowRef<Provider[]>([])
+const provider = shallowRef('')
+const choices = computed(() => providers.value.filter(item => item.method === method.value))
 const ticket = shallowRef<Ticket>()
 const earlier = shallowRef<Ticket[]>([])
 const waiting = shallowRef(false)
@@ -54,8 +57,10 @@ function show(next?: Ticket) {
 const label = (item: Ticket) => time(item.createdAt!) + '　' + (plain.value ? '本機讀取' : methods[item.method!]) +
   (item.state === 'completed' ? '' : '（未完成）')
 async function list(signal: AbortSignal) {
-  const { items } = await json<{ items: Ticket[] }>('/attachments/' + encodeURIComponent(attachment.id) + '/recognitions', { signal })
-  if (!signal.aborted) earlier.value = items
+  const page = await json<{ items: Ticket[]; providers: Provider[] }>('/attachments/' + encodeURIComponent(attachment.id) + '/recognitions', { signal })
+  if (signal.aborted) return
+  earlier.value = page.items
+  providers.value = page.providers
 }
 
 // Results outlive the page, so nobody has to send the file again.
@@ -85,7 +90,10 @@ function follow(signal: AbortSignal) {
 
 function start() {
   void track(async signal => {
-    const input = { method: method.value, allowExternal: !plain.value && consent.value }
+    const input = {
+      method: method.value, allowExternal: !plain.value && consent.value,
+      ...choices.value.length > 1 && provider.value ? { providerId: provider.value } : {},
+    }
     const body = JSON.stringify(input)
     // Keep the key while the answer is unknown, so a retry cannot send the file twice.
     if (attempt.body !== body) attempt = { body, key: crypto.randomUUID() }
@@ -110,8 +118,14 @@ function stop() {
     <div v-if="!unfinished" class="line">
       <template v-if="!plain">
         <label>辨識方式
-          <select v-model="method" :disabled="waiting" @change="consent = false">
+          <select v-model="method" :disabled="waiting" @change="consent = false; provider = ''">
             <option v-for="(name, key) in methods" :key="key" :value="key">{{ name }}</option>
+          </select>
+        </label>
+        <label v-if="choices.length > 1">辨識服務
+          <select v-model="provider" :disabled="waiting" @change="consent = false">
+            <option value="">請選擇</option>
+            <option v-for="item in choices" :key="item.id" :value="item.id">{{ item.id }}{{ item.external ? '（外部）' : '' }}</option>
           </select>
         </label>
         <label class="consent"><input v-model="consent" type="checkbox" :disabled="waiting"> 同意送往外部辨識服務</label>

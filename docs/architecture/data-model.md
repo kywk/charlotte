@@ -49,6 +49,8 @@ erDiagram
 
 [V9](../../db/migration/V9__upkeep.sql) 為 `operation_keys` 加入收據內識別碼的索引。清除到期資料時據此找出提及該筆資料的收據，不必逐筆掃描全文。
 
+[V10](../../db/migration/V10__pending_uploads.sql) 加入 `pending_uploads`。寫入附件檔案前先提交一筆，附件入庫或檔案移除後刪除。中途終止時保留，供清除工作找出孤兒檔。
+
 ## 工作流程
 
 ```mermaid

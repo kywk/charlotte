@@ -4,7 +4,7 @@
 
 ## 第 1–7 批完整重播
 
-沿用下節的空庫、工具與隔離條件。使用 Bloodhound `986dcd9`、[versions.sh](../../deploy/versions.sh) 指定的 Raggle commit 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `RAGGLE_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Raggle CLI 與套件、CodeGraph、JDK 21，並依 Raggle 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `RAGGLE_TEST_DSN`。禁止連向共用環境。
+沿用下節的空庫、工具與隔離條件。使用 Bloodhound `81598e5`、[versions.sh](../../deploy/versions.sh) 指定的 Raggle commit 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `RAGGLE_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Raggle CLI 與套件、CodeGraph、JDK 21，並依 Raggle 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `RAGGLE_TEST_DSN`。禁止連向共用環境。
 
 所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–7 批。
 

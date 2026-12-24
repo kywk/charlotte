@@ -284,6 +284,9 @@ func (s *server) prepareUpload(w http.ResponseWriter, q *request) (handler, erro
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(q.ctx), uploadTimeout)
 	q.ctx, q.after = ctx, cancel
 
+	identified, _ := json.Marshal([]string{q.actor.TenantID, q.actor.UserID, key, u.Digest})
+	sum := sha256.Sum256(identified)
+	storeKey := hex.EncodeToString(sum[:])
 	var known bool
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM operation_keys WHERE tenant_id=$1 AND principal_id=$2 AND operation=$3 AND key=$4)`,
@@ -293,7 +296,13 @@ func (s *server) prepareUpload(w http.ResponseWriter, q *request) (handler, erro
 		}
 		check := *q
 		check.tx, check.now = tx, time.Now().UTC()
-		return check.uploadTarget(u)
+		if err = check.uploadTarget(u); err != nil {
+			return err
+		}
+		// This waits for a purge of the same key, so it cannot delete the new file.
+		_, err = tx.Exec(ctx, `INSERT INTO pending_uploads(tenant_id,store_key) VALUES($1,$2)
+ ON CONFLICT (tenant_id,store_key) DO UPDATE SET started_at=clock_timestamp()`, q.actor.TenantID, storeKey)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -302,9 +311,6 @@ func (s *server) prepareUpload(w http.ResponseWriter, q *request) (handler, erro
 		// The shared writer replays the receipt. This only runs if it was just purged.
 		return func(*request) (result, error) { return result{}, fail(409, "key_conflict") }, nil
 	}
-	identified, _ := json.Marshal([]string{q.actor.TenantID, q.actor.UserID, key, u.Digest})
-	sum := sha256.Sum256(identified)
-	storeKey := hex.EncodeToString(sum[:])
 	q.after = func() {
 		defer cancel()
 		s.dropUnreferenced(context.WithoutCancel(ctx), store, q.actor.TenantID, storeKey)
@@ -322,7 +328,11 @@ func (s *server) dropUnreferenced(ctx context.Context, store files.Store, tenant
 	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM attachments WHERE tenant_id=$1 AND store_key=$2 AND purged_at IS NULL)`,
 		tenant, key).Scan(&used)
 	if err == nil && !used {
-		_ = store.Delete(ctx, key)
+		err = store.Delete(ctx, key)
+	}
+	if err == nil {
+		// Otherwise the purge tries again.
+		_, _ = s.db.Exec(ctx, "DELETE FROM pending_uploads WHERE tenant_id=$1 AND store_key=$2", tenant, key)
 	}
 }
 
@@ -576,7 +586,24 @@ func listRecognitions(q *request) (result, error) {
 		return result{}, err
 	}
 	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ticket])
-	return result{status: 200, data: map[string]any{"items": items}}, err
+	if err != nil {
+		return result{}, err
+	}
+	// Whoever asks has to name one of several services. Endpoints stay private.
+	type provider struct {
+		ID       string `json:"id"`
+		Method   string `json:"method"`
+		External bool   `json:"external"`
+	}
+	providers := []provider{}
+	if a.MediaType != PlainText {
+		// An invalid configuration approves nothing, as when recognizing.
+		granted, _ := sites.List(sites.Recognition, q.actor.TenantID)
+		for _, s := range granted {
+			providers = append(providers, provider{s.ID, s.Kind, s.External})
+		}
+	}
+	return result{status: 200, data: map[string]any{"items": items, "providers": providers}}, nil
 }
 
 func getTicket(q *request) (result, error) {

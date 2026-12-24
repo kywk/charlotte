@@ -142,7 +142,12 @@ func TestC38Restore(t *testing.T) {
 	}
 
 	backups, target, files := realDir(t), ownDatabase(t), realDir(t)
-	if out, err := recovery(t, source, lab.dir, "backup.sh", backups); err == nil || !strings.Contains(out, "in use") {
+	// Idle connections close within a second, which may be before the script looks.
+	held, err := db.Acquire(t.Context())
+	must(t, err)
+	out, err := recovery(t, source, lab.dir, "backup.sh", backups)
+	held.Release()
+	if err == nil || !strings.Contains(out, "in use") {
 		t.Fatalf("backed up a database in use: %s", out)
 	}
 	var schema string
@@ -157,7 +162,7 @@ func TestC38Restore(t *testing.T) {
 		must(t, main.QueryRow(t.Context(), "SELECT count(*) FROM pg_stat_activity WHERE datname=$1", db.Config().ConnConfig.Database).Scan(&open))
 		return open == 0
 	})
-	out, err := recovery(t, source, lab.dir, "backup.sh", backups)
+	out, err = recovery(t, source, lab.dir, "backup.sh", backups)
 	if err != nil {
 		t.Fatalf("backup: %s", out)
 	}

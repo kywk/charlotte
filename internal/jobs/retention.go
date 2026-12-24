@@ -74,6 +74,13 @@ func (j job) purgeExpired(ctx context.Context, db *pgxpool.Pool) error {
 		telemetry.PurgeFailed("file")
 	}
 	failed, more = errors.Join(failed, err), more || full
+	if full, err = purgeUploads(ctx, db, j.tenant, j.generation); ctx.Err() != nil {
+		return errors.Join(err, ctx.Err())
+	}
+	if err != nil {
+		telemetry.PurgeFailed("file")
+	}
+	failed, more = errors.Join(failed, err), more || full
 	err = apply(purgeStep{"case", purgeCases}, purgeStep{"contact", purgeContacts}, purgeStep{"evidence", purgeEvidence},
 		purgeStep{"analysis", purgeAnalyses}, purgeStep{"knowledge", purgeReviewed}, purgeStep{"proposal", purgeProposed}, purgeStep{"audit", purgeAudit})
 	if err = errors.Join(failed, err); err != nil {
@@ -193,6 +200,58 @@ func expireCaseAttachments(ctx context.Context, tx pgx.Tx, tenant string, cutoff
   WHERE a.tenant_id=$1 AND c.status='closed' AND c.updated_at<$2 AND a.purged_at IS NULL AND a.state<>'expired'
   ORDER BY a.id LIMIT $3 FOR UPDATE OF a SKIP LOCKED)`, tenant, cutoff, purgeBatch)
 	return nil, tag.RowsAffected() == purgeBatch, err
+}
+
+// purgeUploads removes files whose upload was cut off before it was recorded.
+// An upload ends within minutes, so one this old is no longer running.
+func purgeUploads(ctx context.Context, db *pgxpool.Pool, tenant string, generation int64) (bool, error) {
+	rows, err := db.Query(ctx, `SELECT store_key FROM pending_uploads WHERE tenant_id=$1 AND started_at<now()-interval '1 hour'
+ ORDER BY md5(store_key||$2::bigint) LIMIT $3`, tenant, generation, purgeBatch)
+	if err != nil {
+		return false, err
+	}
+	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return false, err
+	}
+	store, err := files.Open()
+	if err != nil {
+		if len(keys) == 0 {
+			err = nil // Attachments may be switched off.
+		}
+		return false, err
+	}
+	var failed error
+	if t, ok := store.(files.Tidier); ok {
+		failed = t.Tidy(ctx, time.Now().Add(-time.Hour))
+	}
+	streak := 0
+	for _, key := range keys {
+		// A retry of the same upload waits for this row, and stores its file afterwards.
+		err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+			var used bool
+			err := tx.QueryRow(ctx, `WITH gone AS (DELETE FROM pending_uploads
+  WHERE tenant_id=$1 AND store_key=$2 AND started_at<now()-interval '1 hour' RETURNING store_key)
+ SELECT EXISTS(SELECT FROM attachments a WHERE a.tenant_id=$1 AND a.store_key=gone.store_key AND a.purged_at IS NULL) FROM gone`,
+				tenant, key).Scan(&used)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil || used {
+				return err
+			}
+			return store.Delete(ctx, key)
+		})
+		if err == nil {
+			streak = 0
+			continue
+		}
+		failed = errors.Join(failed, err)
+		if streak++; streak == maxStoreFailures || ctx.Err() != nil {
+			break
+		}
+	}
+	return len(keys) == purgeBatch, failed
 }
 
 // purgeFiles needs no period: an attachment is only expired once its content has

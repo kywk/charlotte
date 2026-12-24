@@ -26,6 +26,11 @@ type Store interface {
 	Delete(ctx context.Context, key string) error
 }
 
+// Tidier is implemented by stores that can hold leftovers without a key.
+type Tidier interface {
+	Tidy(ctx context.Context, before time.Time) error
+}
+
 var ErrNotConfigured = errors.New("files: attachment storage not configured")
 
 // Errors never repeat paths, endpoints or keys.

@@ -216,6 +216,10 @@ YAML
     jobs
 
     if [[ "$scenario" == compose-split ]]; then recover; fi
+    if [[ "$scenario" == compose-clamd ]]; then
+        compose up -d --wait clamd
+        node "$root/deploy/smoke.mjs" blocked "$dir/browser"
+    fi
 
     compose logs --no-color >"$dir/containers.log"
     if [[ "$scenario" == systemd-* ]]; then on_host journalctl --no-pager >"$dir/journal.log"; fi

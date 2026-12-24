@@ -19,6 +19,12 @@ export interface Ticket {
   createdAt?: string
 }
 
+export interface Provider {
+  id: string
+  method: keyof typeof methods
+  external: boolean
+}
+
 export const maxBytes = 10 << 20
 export const accepted = '.png,.jpg,.jpeg,.pdf,.txt,.log,image/png,image/jpeg,application/pdf,text/plain'
 export const attachmentStates = {
@@ -40,7 +46,7 @@ const problems: Record<string, string> = {
   blocked: '檔案未通過掃描，已封鎖。',
   expired: '檔案已過保存期限，無法使用。',
   recognition_disabled: '尚未啟用附件辨識。請改用人工輸入。',
-  provider_required: '這種辨識方式沒有唯一可用的服務。請換一種方式，或改用人工輸入。',
+  provider_required: '請先選擇辨識服務。沒有服務可選時，請換一種方式，或改用人工輸入。',
   provider_not_authorized: '這種辨識方式尚未核准。請換一種方式，或改用人工輸入。',
   external_not_allowed: '這項服務在外部。勾選同意後才能送出，或改用人工輸入。',
 }

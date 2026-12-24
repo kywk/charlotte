@@ -179,6 +179,14 @@ func permitted(a identity.Actor, path string, write bool) bool {
 	return has("cases:read") && (!write || has("cases:write"))
 }
 
+type storedOnly struct{}
+
+// StoredOnly marks a read whose caller drops version evidence anyway, so the
+// answer does not wait for the external lookup.
+func StoredOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, storedOnly{}, true)
+}
+
 func (s *server) handle(pattern string, run handler) {
 	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		a, ok := identity.Authenticate(s.db, w, r)
@@ -244,7 +252,7 @@ func (s *server) handle(pattern string, run handler) {
 		var extra []investigation.Evidence
 		var gaps []string
 		err := pgx.BeginFunc(q.ctx, s.db, process)
-		if err == nil && !write && q.lookup != nil {
+		if err == nil && !write && q.lookup != nil && r.Context().Value(storedOnly{}) == nil {
 			// Do not retain the case lock or a DB connection during the external read.
 			request := q.lookup
 			extra, gaps = request.Resolve(q.ctx)

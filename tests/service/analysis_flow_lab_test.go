@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -67,11 +68,14 @@ func isolatedSchema(t *testing.T) (*pgxpool.Pool, string) {
 		_, err := root.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
 		must(t, err)
 	})
-	files, err := filepath.Glob("../../db/migration/V*.sql")
-	must(t, err)
-	slices.Sort(files)
-	for _, file := range files {
-		sql, err := os.ReadFile(file)
+	// By number, because V10 sorts before V2 as text.
+	for n := 1; ; n++ {
+		files, err := filepath.Glob(fmt.Sprintf("../../db/migration/V%d__*.sql", n))
+		must(t, err)
+		if len(files) == 0 {
+			break
+		}
+		sql, err := os.ReadFile(files[0])
 		must(t, err)
 		_, err = db.Exec(t.Context(), string(sql))
 		must(t, err)

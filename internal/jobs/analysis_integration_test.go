@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -90,11 +91,14 @@ func setMode(t *testing.T, mode string) analysis.Provider {
 // newBench stops before the log search, with one entry and one downstream source.
 func newBench(t *testing.T, mode string) *bench {
 	t.Helper()
-	files, _ := filepath.Glob("../../db/migration/V*.sql")
-	slices.Sort(files)
 	var setup strings.Builder
-	for _, name := range files {
-		data, err := os.ReadFile(name)
+	// By number, because V10 sorts before V2 as text.
+	for n := 1; ; n++ {
+		files, _ := filepath.Glob(fmt.Sprintf("../../db/migration/V%d__*.sql", n))
+		if len(files) == 0 {
+			break
+		}
+		data, err := os.ReadFile(files[0])
 		if err != nil {
 			t.Fatal(err)
 		}

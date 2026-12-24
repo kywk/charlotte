@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"charlotte/internal/cases"
 	"charlotte/internal/identity"
 )
 
@@ -160,6 +161,9 @@ func (s *server) run(r *http.Request, t tool, raw json.RawMessage) (data map[str
 	if run := args["runId"]; run != "" {
 		path += "/investigations/" + run
 		resource += "/" + run
+	}
+	if t.grant != "evidence:read" {
+		r = r.WithContext(cases.StoredOnly(r.Context()))
 	}
 	view, status := s.get(r, path)
 	if status != 200 {

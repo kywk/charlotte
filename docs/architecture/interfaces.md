@@ -37,8 +37,8 @@
 ### 附件與知識的限制
 
 - 受理時的 attachmentIds 須連同 draftId 送出。未列入的草稿附件會清除。`DELETE /attachments/{id}` 可單獨刪除，限上傳者本人或主管，已結案回 409 `case_closed`。刪除後立即無法讀取，檔案由每小時的清除工作移除。
-- 同一種辨識方式核准多個服務時須指定 providerId，否則回 422 `provider_required`。目前沒有列出 providerId 的操作。
-- `GET /attachments/{id}/recognitions` 列出最近 20 次辨識，由新到舊。`GET /jobs/{id}` 查詢單次結果。
+- 同一種辨識方式核准多個服務時須指定 providerId，否則回 422 `provider_required`。可選的服務列於 `GET /attachments/{id}/recognitions` 的 `providers`。
+- `GET /attachments/{id}/recognitions` 列出最近 20 次辨識，由新到舊，另列出已核准的服務。`GET /jobs/{id}` 查詢單次結果。
 - 案例撤回後重送原本的提案或核准請求會回 404。
 - 重開前的事件若沒有日曆快照，統計以案件目前的日曆計算。
 
@@ -142,7 +142,7 @@ sequenceDiagram
 | 工具 | 參數 | 另需範圍 | 內容 |
 |---|---|---|---|
 | `case_summary` | caseId | `cases:read` | 案件現況、處理歷程、關聯異常及下一步。不含聯絡資訊。 |
-| `case_candidates` | caseId、runId | `cases:read` | 候選、已選定的操作與完整度。 |
+| `case_candidates` | caseId、runId | `cases:read` | 候選、已選定的操作與完整度。不觸發版本查證。 |
 | `case_timeline` | caseId、runId | `cases:read`、`evidence:read` | 依時間排列的證據、來源狀態及缺口。不含 AI 研判，停用 AI 時仍可讀取。 |
 | `source_evidence` | caseId、runId、evidenceId | `cases:read`、`evidence:read` | 時間線中的一筆事件、關聯、部署或程式位置。 |
 | `search_cases_knowledge` | query，至多 200 字 | `cases:read` | 核准且可讀的歷史案例，至多 10 筆。結果只供查證方向，查無時回傳空清單及說明。 |

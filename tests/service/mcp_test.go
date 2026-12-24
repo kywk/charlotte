@@ -99,6 +99,7 @@ func (a mcpAgent) call(name string, want int, pairs ...string) (mcpReply, string
 // Stands in for the version lookup. Removing the binding withdraws the location.
 const mcpAdapter = `#!/bin/sh
 [ -f "$1" ] || exit 1
+echo x >> "$1.calls"
 event=$(sed -n 's/.*"events":\[{"id":"\([^"]*\)".*/\1/p')
 commit=1111111111111111111111111111111111111111
 printf '{"references":[
@@ -144,7 +145,16 @@ func TestMCPC9C19C28(t *testing.T) {
 		t.Fatalf("incomplete timeline: %s", timeline.Result.StructuredContent.Evidence)
 	}
 	summary, _ := reader.call("case_summary", 200, "caseId", id)
+	lookups := func() int {
+		raw, err := os.ReadFile(binding + ".calls")
+		must(t, err)
+		return len(raw)
+	}
+	before := lookups()
 	candidates, _ := reader.call("case_candidates", 200, "caseId", id, "runId", run)
+	if n := lookups(); n != before {
+		t.Fatal("reading candidates looked up versions, which can take seconds")
+	}
 	if summary.Result.StructuredContent.Record.ID != id || len(candidates.Result.StructuredContent.Candidates) != 1 {
 		t.Fatal("missing case summary or candidate")
 	}

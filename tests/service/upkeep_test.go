@@ -3,10 +3,12 @@
 package service
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -165,6 +167,99 @@ func TestAttachmentRemoval(t *testing.T) {
 }
 
 // The site's calendar decides where a day starts, not the reader's.
+// A process killed between storing a file and recording it leaves the file
+// behind. The purge follows the row committed beforehand.
+func TestInterruptedUpload(t *testing.T) {
+	t.Parallel()
+	lab := newAttachmentLab(t, "all", "format-only")
+	draft := lab.draft(lab.alice)
+	kept := lab.ready(lab.alice, "draftId", draft, "kept.txt", sampleText)
+	pending := func() int { return lab.count("SELECT count(*) FROM pending_uploads") }
+	if n := pending(); n != 0 {
+		t.Fatalf("%d finished uploads still pending", n)
+	}
+	upload := func(key, name string) {
+		t.Helper()
+		// A temporary file has another name and is only cleared by its age.
+		stored := func() int {
+			names, err := filepath.Glob(filepath.Join(lab.dir, "[0-9a-f]*"))
+			must(t, err)
+			return len(names)
+		}
+		before := stored()
+		tx, err := lab.db.Begin(t.Context())
+		must(t, err)
+		defer tx.Rollback(context.Background())
+		_, err = tx.Exec(t.Context(), "LOCK TABLE attachments IN SHARE ROW EXCLUSIVE MODE")
+		must(t, err)
+		done := make(chan struct{})
+		req := uploadRequest(lab.alice, key, "draftId", draft, name, name)
+		go func() {
+			defer close(done)
+			if res, err := lab.alice.http.Do(req); err == nil {
+				res.Body.Close()
+			}
+		}()
+		eventually(t, func() bool { return stored() == before+1 })
+		must(t, lab.server.Process.Kill())
+		_ = lab.server.Wait()
+		<-done
+		must(t, tx.Rollback(t.Context()))
+		lab.exec("UPDATE jobs SET lease_until=now()-interval '1 second' WHERE status='running'")
+		lab.base, lab.server = lab.start("all")
+		lab.alice = lab.login("alice")
+	}
+	upload("lost", "lost.txt")
+	upload("retried", "retried.txt")
+	if pending() != 2 || lab.files() != 3 || lab.count("SELECT count(*) FROM attachments") != 1 {
+		t.Fatalf("%d pending and %d files", pending(), lab.files())
+	}
+	purge := func() {
+		t.Helper()
+		var generation int
+		eventually(t, func() bool {
+			return lab.db.QueryRow(t.Context(), `UPDATE jobs SET run_at=now() WHERE kind='purge_expired' AND tenant_id=$1 AND status='pending'
+ RETURNING generation`, t.Name()).Scan(&generation) == nil
+		})
+		eventually(t, func() bool {
+			return lab.count("SELECT count(*) FROM jobs WHERE kind='purge_expired' AND tenant_id=$1 AND status='pending' AND generation>$2", t.Name(), generation) == 1
+		})
+	}
+	// An upload may still be running, so a recent one stays.
+	purge()
+	if pending() != 2 || lab.files() != 3 {
+		t.Fatalf("purged a recent upload: %d pending, %d files", pending(), lab.files())
+	}
+	lab.alice.caseJSON(uploadRequest(lab.alice, "retried", "draftId", draft, "retried.txt", "retried.txt"), nil, 201)
+	// A row may also outlive a file that is in use.
+	lab.exec("INSERT INTO pending_uploads(tenant_id,store_key) SELECT tenant_id,store_key FROM attachments WHERE id=$1", kept.ID)
+	lab.exec("UPDATE pending_uploads SET started_at=now()-interval '2 hours'")
+	purge()
+	if pending() != 0 || lab.files() != 2 {
+		t.Fatalf("%d pending and %d files after the purge", pending(), lab.files())
+	}
+	if body(t, lab.alice, "/attachments/"+kept.ID+"/content") != sampleText {
+		t.Error("the purge touched a recorded file")
+	}
+}
+
+func TestRecognitionProviders(t *testing.T) {
+	t.Parallel()
+	lab := newAttachmentLab(t, "all", "format-only")
+	draft := lab.draft(lab.alice)
+	list := func(name, content string) string {
+		a := lab.ready(lab.alice, "draftId", draft, name, content)
+		return body(t, lab.alice, "/attachments/"+a.ID+"/recognitions")
+	}
+	if got := list("screen.png", samplePNG(t)); !strings.Contains(got,
+		`"providers":[{"id":"reader","method":"ocr","external":false},{"id":"vision","method":"multimodal","external":true}]`) {
+		t.Errorf("image: %s", got)
+	}
+	if got := list("log.txt", sampleText); !strings.Contains(got, `"providers":[]`) {
+		t.Errorf("text is read here: %s", got)
+	}
+}
+
 func TestMetricDates(t *testing.T) {
 	base, password := setupCases(t)
 	db := database(t)

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"testing"
+
+	"charlotte/internal/sites"
 )
 
 func TestFilesWorkbench(t *testing.T) {
@@ -14,6 +16,12 @@ func TestFilesWorkbench(t *testing.T) {
 		t.Skip("requires CHARLOTTE_BROWSER=1")
 	}
 	lab := newAttachmentLab(t, "all", "format-only")
+	// A second service of one kind has to be chosen by name.
+	must(t, lab.server.Process.Kill())
+	_ = lab.server.Wait()
+	lab.sites = append(lab.sites, sites.Site{TenantID: t.Name(), ID: "vision-internal", Kind: sites.Multimodal, Endpoint: lab.service.url + "/v1", Model: "synthetic"})
+	lab.base, lab.server = lab.start("all")
+	lab.admin, lab.alice = lab.login("admin"), lab.login("alice")
 	lab.settings(map[string]any{"recognitionEnabled": true})
 	reviewer := t.Name() + "-rita"
 	lab.exec("INSERT INTO principals(id,display_name) VALUES ($1,'rita')", reviewer)

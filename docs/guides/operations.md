@@ -38,7 +38,7 @@ npm ci --prefix web
 
 **身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 9 且必要資料表存在，否則回 503 並停止領取新工作。版本不符時 `/api/` 與 `/mcp` 也一律回 503，避免寫入不相容的資料庫。指標見[觀測](#觀測與故障處理)。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V9](../../db/migration/V9__upkeep.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 10 且必要資料表存在，否則回 503 並停止領取新工作。版本不符時 `/api/` 與 `/mcp` 也一律回 503，避免寫入不相容的資料庫。指標見[觀測](#觀測與故障處理)。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V10](../../db/migration/V10__pending_uploads.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
 
 **工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
 
@@ -112,11 +112,11 @@ API 與 all 程序固定提供 `POST /mcp`，Worker 不提供。未配置具 `mc
    export CHARLOTTE_RECOGNITION_SITES='[{"tenantId":"demo","id":"local-ocr","kind":"ocr","endpoint":"http://127.0.0.1:18081/ocr"}]'
    ```
 
-5. `kind` 為 `ocr` 或 `multimodal`，後者另填 `model`。部署外的服務加上 `"external":true`，每次送出還須由上傳者同意。未標示時視為內部服務，不會詢問。每個租戶的每種方式只核准一個服務，核准多個時畫面無法選擇。
+5. `kind` 為 `ocr` 或 `multimodal`，後者另填 `model`。部署外的服務加上 `"external":true`，每次送出還須由上傳者同意。未標示時視為內部服務，不會詢問。同一種方式核准多個服務時，由使用者以 `id` 選擇，請取容易辨認的名稱。
 
 單檔上限 10 MiB，每份草稿或案件最多 20 個，接受 PNG、JPEG、PDF 與 UTF-8 文字。文字檔只在本機解析。掃描完成前不可下載或辨識。檔案遺失或 Worker 的儲存設定有誤時，附件停在掃描中，每 30 秒重試。辨識送出後若中斷，標示為無法確認且不重送。
 
-**孤兒檔**　程序在寫入檔案後、提交資料庫前被強制終止時，儲存區可能留下沒有紀錄的檔案，到期清除不會處理。需要時停止服務，比對 attachments 的 store_key 後人工移除。
+**孤兒檔**　程序在寫入檔案後、提交資料庫前被強制終止時，儲存區會留下沒有紀錄的檔案。每小時的清除工作依 `pending_uploads` 刪除超過一小時的這類檔案，也刪除 `file` 目錄中未寫完的暫存檔，不需設定保存天數。V10 以前留下的檔案沒有登記，須停止服務後比對 attachments 的 store_key，再人工移除。
 
 ## 啟用案例知識搜尋
 

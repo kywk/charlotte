@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"time"
 )
 
 type disk string
@@ -89,6 +91,41 @@ func (d disk) Delete(ctx context.Context, key string) error {
 			return err
 		}
 		return nil
+	})
+}
+
+var tempPattern = regexp.MustCompile(`^\.[A-Z2-7]{26}$`)
+
+// Tidy removes temporary files that an interrupted Put left before the given time.
+func (d disk) Tidy(ctx context.Context, before time.Time) error {
+	return d.use(ctx, "tidy", func(root *os.Root) error {
+		dir, err := root.Open(".")
+		if err != nil {
+			return err
+		}
+		defer dir.Close()
+		var failed error
+		for ctx.Err() == nil {
+			entries, err := dir.ReadDir(1000)
+			for _, e := range entries {
+				if !e.Type().IsRegular() || !tempPattern.MatchString(e.Name()) {
+					continue
+				}
+				if info, err := e.Info(); err != nil || !info.ModTime().Before(before) {
+					continue
+				}
+				if err := root.Remove(e.Name()); !errors.Is(err, fs.ErrNotExist) {
+					failed = errors.Join(failed, err)
+				}
+			}
+			if errors.Is(err, io.EOF) {
+				return failed
+			}
+			if err != nil {
+				return errors.Join(failed, err)
+			}
+		}
+		return ctx.Err()
 	})
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -85,6 +86,31 @@ func TestDisk(t *testing.T) {
 	}
 	if _, err := s.Get(t.Context(), "link"); err == nil {
 		t.Fatal("followed a link out of the directory")
+	}
+}
+
+func TestTidy(t *testing.T) {
+	dir := realDir(t)
+	old := time.Now().Add(-2 * time.Hour)
+	stale, recent := "."+strings.Repeat("A", 26), "."+strings.Repeat("B", 26)
+	for _, name := range []string{stale, ".hidden", "kept"} {
+		if err := errors.Join(os.WriteFile(filepath.Join(dir, name), nil, 0o600), os.Chtimes(filepath.Join(dir, name), old, old)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, recent), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := disk(dir).Tidy(t.Context(), time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, stale)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("stale temporary file: %v", err)
+	}
+	for _, name := range []string{recent, ".hidden", "kept"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
