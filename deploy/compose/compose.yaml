@@ -1,0 +1,162 @@
+name: charlotte
+
+x-restricted: &restricted
+  user: "${CHARLOTTE_UID:-10001}:${CHARLOTTE_GID:-10001}"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+
+x-charlotte: &charlotte
+  <<: *restricted
+  image: charlotte:${CHARLOTTE_VERSION:-local}
+  build:
+    context: ..
+    dockerfile: compose/Dockerfile
+  init: true
+  restart: unless-stopped
+  # A running job may take one more 30 second lease, after 10 seconds for open requests.
+  stop_grace_period: 60s
+  depends_on:
+    postgres: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+  env_file: ["${CHARLOTTE_CONFIG:?}/charlotte.env"]
+  environment:
+    CHARLOTTE_ADDR: 0.0.0.0:8080
+    CHARLOTTE_DATABASE_URL: postgresql://charlotte@postgres:5432/charlotte?sslmode=disable
+    CHARLOTTE_DATABASE_PASSWORD_FILE: /run/secrets/db-password
+  secrets: [db-password]
+  tmpfs: [/tmp]
+  volumes:
+    - type: bind
+      source: ${CHARLOTTE_DATA:?}/files
+      target: /var/lib/charlotte/files
+      bind: { create_host_path: false }
+  healthcheck:
+    test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:8080/readyz"]
+    interval: 10s
+    timeout: 5s
+    start_period: 30s
+    start_interval: 1s
+
+services:
+  postgres:
+    <<: *restricted
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    restart: unless-stopped
+    stop_grace_period: 60s
+    command: ["-c", "max_connections=300"]
+    environment:
+      POSTGRES_USER: charlotte
+      POSTGRES_DB: charlotte
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    secrets: [db-password]
+    networks: [database]
+    shm_size: 256m
+    tmpfs: [/tmp, "/var/run/postgresql:mode=1777"]
+    volumes:
+      - type: bind
+        source: ${CHARLOTTE_DATA:?}/postgres
+        target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
+    healthcheck:
+      # The first start also runs a temporary server, which has no TCP port.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "charlotte"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  migrate:
+    <<: *restricted
+    image: flyway/flyway:13.13.0@sha256:53b3979ee3928ffab3019aadac89704dc939d54489e02dc3a600d86a4afb110c
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ["/bin/bash", "-euc"]
+    command: ["FLYWAY_PASSWORD=$$(cat /run/secrets/db-password); export FLYWAY_PASSWORD; /flyway/flyway migrate; /flyway/flyway validate"]
+    environment:
+      HOME: /tmp
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/charlotte
+      FLYWAY_USER: charlotte
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+    secrets: [db-password]
+    networks: [database]
+    tmpfs: [/tmp]
+    volumes:
+      - { type: bind, source: ../db/migration, target: /flyway/sql, read_only: true }
+
+  charlotte:
+    <<: *charlotte
+    profiles: [single]
+    command: [all]
+    networks: [database, scan, outside]
+    ports: ["${CHARLOTTE_LISTEN:-127.0.0.1:8080}:8080"]
+
+  api:
+    <<: *charlotte
+    profiles: [split]
+    command: [api]
+    networks: [database, scan, outside]
+    ports: ["${CHARLOTTE_LISTEN:-127.0.0.1:8080}:8080"]
+
+  worker:
+    <<: *charlotte
+    profiles: [split]
+    command: [worker]
+    networks: [database, scan, outside]
+    deploy:
+      replicas: ${CHARLOTTE_WORKERS:-2}
+
+  # Files travel to clamd unencrypted, so it only joins a network without a way out.
+  clamd:
+    <<: *restricted
+    image: &clamav clamav/clamav-debian:1.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
+    profiles: [clamd]
+    restart: unless-stopped
+    depends_on:
+      freshclam: { condition: service_healthy }
+    entrypoint: ["clamd", "--config-file=/etc/charlotte/clamd.conf"]
+    networks: [scan]
+    tmpfs: [/tmp]
+    volumes:
+      - { type: bind, source: ./clamd.conf, target: /etc/charlotte/clamd.conf, read_only: true }
+      - type: bind
+        source: ${CHARLOTTE_DATA:?}/clamav
+        target: /var/lib/clamav
+        read_only: true
+        bind: { create_host_path: false }
+    healthcheck:
+      test: ["CMD", "clamdscan", "--config-file=/etc/charlotte/clamd.conf", "--ping", "1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 180s
+      start_interval: 2s
+
+  # clamd notices new signatures by itself.
+  freshclam:
+    <<: *restricted
+    image: *clamav
+    profiles: [clamd]
+    restart: unless-stopped
+    entrypoint: ["freshclam", "--daemon", "--stdout", "--config-file=/etc/charlotte/freshclam.conf"]
+    networks: [outside]
+    tmpfs: [/tmp]
+    volumes:
+      - { type: bind, source: ./freshclam.conf, target: /etc/charlotte/freshclam.conf, read_only: true }
+      - type: bind
+        source: ${CHARLOTTE_DATA:?}/clamav
+        target: /var/lib/clamav
+        bind: { create_host_path: false }
+    healthcheck:
+      test: ["CMD-SHELL", "ls /var/lib/clamav/main.c?d /var/lib/clamav/daily.c?d"]
+      interval: 60s
+      start_period: 600s
+      start_interval: 2s
+
+networks:
+  database: { internal: true }
+  scan: { internal: true }
+  outside: {}
+
+secrets:
+  db-password:
+    file: ${CHARLOTTE_CONFIG:?}/db-password

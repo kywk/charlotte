@@ -5,10 +5,10 @@ package service
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/exec"
@@ -209,26 +209,20 @@ func TestBatch2Workbench(t *testing.T) {
 	workbench(t, "http://"+address(t), base, password, "cases.spec.ts")
 }
 
+// The browser reaches the released binary through a proxy, as it would in production.
 func workbench(t *testing.T, origin, api, password, spec string) {
-	_, port, err := net.SplitHostPort(strings.TrimPrefix(origin, "http://"))
+	target, err := url.Parse(api)
 	must(t, err)
-	vite := exec.Command("node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", port, "--strictPort")
-	vite.Dir = "../../web"
-	vite.Env = append(os.Environ(), "CHARLOTTE_PROXY="+api)
-	vite.Stdout, vite.Stderr = os.Stdout, os.Stderr
-	must(t, vite.Start())
-	defer func() { _ = vite.Process.Kill(); _ = vite.Wait() }()
-	eventually(t, func() bool {
-		resp, err := http.Get(origin)
-		if err != nil {
-			return false
-		}
-		defer resp.Body.Close()
-		_, err = io.Copy(io.Discard, resp.Body)
-		return err == nil && resp.StatusCode == 200
-	})
+	listener, err := net.Listen("tcp", strings.TrimPrefix(origin, "http://"))
+	must(t, err)
+	proxy := &http.Server{Handler: &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+		r.SetURL(target)
+		r.Out.Host = r.In.Host
+	}}}
+	go func() { _ = proxy.Serve(listener) }()
+	defer proxy.Close()
 	check := exec.Command("npm", "run", "e2e", "--", spec)
-	check.Dir = vite.Dir
+	check.Dir = "../../web"
 	check.Env = append(os.Environ(), "BASE_URL="+origin, "DEMO_PASSWORD="+password)
 	check.Stdout, check.Stderr = os.Stdout, os.Stderr
 	must(t, check.Run())

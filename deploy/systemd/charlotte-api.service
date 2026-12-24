@@ -1,0 +1,48 @@
+[Unit]
+Description=Charlotte API and workbench
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=exec
+User=charlotte
+Group=charlotte
+EnvironmentFile=/etc/charlotte/charlotte.env
+ExecStart=/opt/charlotte/current/charlotte api
+Restart=on-failure
+RestartSec=5
+# A running job may take one more 30 second lease, after 10 seconds for open requests.
+TimeoutStopSec=60
+StateDirectory=charlotte charlotte/files
+StateDirectoryMode=0700
+UMask=0077
+LimitNOFILE=65536
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
