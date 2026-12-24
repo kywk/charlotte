@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, reactive, shallowRef, useId } from 'vue'
 import { ElButton } from 'element-plus'
-import { HttpError, json } from './api'
+import { json, refusal } from './api'
 import { methods, outcome, poll, problem, type Attachment, type Provider, type Ticket } from './attachments'
 import { time } from './ops'
 import { clueLabels, write, type Clues } from './desk'
@@ -42,7 +42,7 @@ async function track(work: (signal: AbortSignal) => Promise<void>) {
   } catch (cause) {
     if (signal.aborted) return
     error.value = problem(cause)
-    if (cause instanceof HttpError && [401, 403].includes(cause.status)) await session.verify()
+    if (refusal(cause) === 'denied') await session.verify()
   } finally {
     if (!signal.aborted) waiting.value = false
   }

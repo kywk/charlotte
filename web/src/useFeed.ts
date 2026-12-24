@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json, outage } from './api'
+import { explain, json, refusal } from './api'
 import type { Page } from './desk'
 import { useSession } from './session'
 
@@ -28,14 +28,14 @@ export function useFeed<T>(path: string) {
       cursor.value = page.nextCursor ?? ''
     } catch (cause) {
       if (signal.aborted) return
-      const status = cause instanceof HttpError ? cause.status : 0
-      if (status === 401 || status === 403) {
-        rows.value = undefined
-        error.value = '無權讀取資料，請確認目前權限。'
-        await session.verify()
-      } else {
-        error.value = status === 400 ? '無法套用查詢條件，請確認後重新查詢。' : outage(cause) + '暫時無法讀取，請稍後重試。'
-      }
+      const denied = refusal(cause) === 'denied'
+      if (denied) rows.value = undefined
+      error.value = explain(cause, {
+        denied: '無權讀取資料，請確認目前權限。',
+        invalid: '無法套用查詢條件，請確認後重新查詢。',
+        other: '暫時無法讀取，請稍後重試。',
+      })
+      if (denied) await session.verify()
     } finally {
       if (!signal.aborted) busy.value = false
     }

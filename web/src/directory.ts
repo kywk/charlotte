@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
-import { api, HttpError, outage, type Choice } from './api'
+import { api, outage, refusal, type Choice } from './api'
 import { useSession } from './session'
 
 // The systems and teams this identity may see. Every page shares one copy, shows it
@@ -22,7 +22,7 @@ export const useDirectory = defineStore('directory', () => {
       teams.value = nextTeams
     } catch (cause) {
       if (signal.aborted) return
-      if (cause instanceof HttpError && [401, 403].includes(cause.status)) {
+      if (refusal(cause) === 'denied') {
         systems.value = teams.value = undefined
         error.value = '無權讀取系統與團隊，請確認目前權限。'
         await session.verify()

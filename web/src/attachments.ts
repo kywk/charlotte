@@ -1,4 +1,4 @@
-import { HttpError, outage } from './api'
+import { explain, HttpError } from './api'
 import type { Clues } from './desk'
 
 // docs/architecture/openapi.yaml — attachments, jobs
@@ -66,10 +66,11 @@ const outcomes: Record<string, string> = {
 }
 
 export function problem(cause: unknown) {
-  const { status, code } = cause instanceof HttpError ? cause : { status: 0, code: '' }
-  return problems[code] ?? ([401, 403].includes(status) ? '權限不足，請確認登入身分。'
-    : status === 404 ? '附件不存在或已無權存取。'
-    : outage(cause) + '無法確認結果，請重試。')
+  return (cause instanceof HttpError ? problems[cause.code] : undefined) ?? explain(cause, {
+    denied: '權限不足，請確認登入身分。',
+    missing: '附件不存在或已無權存取。',
+    other: '無法確認結果，請重試。',
+  })
 }
 
 export function outcome(ticket: Ticket) {

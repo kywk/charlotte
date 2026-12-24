@@ -1,6 +1,6 @@
 import { computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { api, HttpError, type Session } from './api'
+import { api, refusal, type Session } from './api'
 
 export const useSession = defineStore('session', () => {
   const user = shallowRef<Session>()
@@ -37,7 +37,7 @@ export const useSession = defineStore('session', () => {
       if (previous === user.value) set(next)
     } catch (error) {
       if (previous !== user.value) return
-      const denied = error instanceof HttpError && [401, 403].includes(error.status)
+      const denied = refusal(error) === 'denied'
       // The server still authorizes every request, so keeping the screen grants nothing new.
       if (!denied && previous) unverified.value = true
       else set(undefined, denied

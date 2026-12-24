@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json, outage } from './api'
+import { explain, HttpError, json, refusal } from './api'
 import { useSession } from './session'
 import { keepFocus } from './focus'
 
@@ -68,20 +68,15 @@ export function useOperation(messages: Partial<Record<string, string>> = {}) {
       await action(controller.signal)
     } catch (cause) {
       if (controller.signal.aborted) return
-      const status = cause instanceof HttpError ? cause.status : 0
-      const known = cause instanceof HttpError && messages[cause.code]
-      if (known) {
-        error.value = known
-      } else if (status === 401 || status === 403) {
-        error.value = '權限不足，請確認登入身分。'
-        await session.verify()
-      } else if ([404, 409, 412].includes(status)) {
-        error.value = '資料已變更或無法存取，請重新載入確認。'
-      } else if ([400, 422].includes(status)) {
-        error.value = '請檢查輸入格式及線索是否一致。'
-      } else {
-        error.value = outage(cause) + '無法確認操作結果，輸入內容已保留，請以相同內容重試。'
-      }
+      const known = cause instanceof HttpError ? messages[cause.code] : undefined
+      const changed = '資料已變更或無法存取，請重新載入確認。'
+      error.value = known ?? explain(cause, {
+        denied: '權限不足，請確認登入身分。',
+        missing: changed, conflict: changed, stale: changed,
+        invalid: '請檢查輸入格式及線索是否一致。',
+        other: '無法確認操作結果，輸入內容已保留，請以相同內容重試。',
+      })
+      if (!known && refusal(cause) === 'denied') await session.verify()
     } finally {
       busy.value = false
       void refocus()

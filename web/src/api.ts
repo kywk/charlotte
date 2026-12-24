@@ -35,6 +35,22 @@ export function outage(cause: unknown) {
   return cause instanceof TypeError ? '無法連線到伺服器，請檢查網路。' : ''
 }
 
+type Refusal = 'denied' | 'missing' | 'conflict' | 'stale' | 'invalid'
+const refusals: Record<number, Refusal> = {
+  400: 'invalid', 401: 'denied', 403: 'denied', 404: 'missing', 409: 'conflict', 412: 'stale', 422: 'invalid',
+}
+
+/** Why a request failed, or nothing when the server gave no reason a screen can act on. */
+export function refusal(cause: unknown): Refusal | undefined {
+  return cause instanceof HttpError ? refusals[cause.status] : undefined
+}
+
+/** The screen's own words for this failure. Those for `other` follow what is known about an outage. */
+export function explain(cause: unknown, words: Partial<Record<Refusal, string>> & { other: string }) {
+  const kind = refusal(cause)
+  return (kind && words[kind]) ?? outage(cause) + words.other
+}
+
 export async function request(path: string, init: RequestInit = {}, timeout = 15000) {
   const response = await fetch('/api/v1' + path, {
     credentials: 'same-origin', cache: 'no-store',

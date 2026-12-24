@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json, request } from './api'
+import { HttpError, json, refusal, request } from './api'
 import { maxBytes, poll, problem, type Attachment } from './attachments'
 import { useSession } from './session'
 
@@ -18,7 +18,7 @@ export function useAttachments(field: 'draftId' | 'caseId') {
   let watching = false
 
   async function denied(cause: unknown) {
-    if (cause instanceof HttpError && [401, 403].includes(cause.status)) await session.verify()
+    if (refusal(cause) === 'denied') await session.verify()
   }
 
   function put(item: Attachment) {

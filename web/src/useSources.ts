@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json, outage } from './api'
+import { explain, json, refusal } from './api'
 import { useSession } from './session'
 
 export const fieldNames = [
@@ -58,19 +58,19 @@ export function useSources() {
       await action()
     } catch (cause) {
       if (signal.aborted) return
-      const status = cause instanceof HttpError ? cause.status : 0
-      if (status === 401 || status === 403) {
+      const denied = refusal(cause) === 'denied'
+      if (denied) {
         rows.value = []
         editing.value = undefined
-        error.value = '無權操作日誌來源，請確認目前權限。'
-        await session.verify()
-      } else if (status === 409 || status === 412 || status === 404) {
-        error.value = '來源資料可能已變更，請重新載入後再試。'
-      } else if (status === 400 || status === 422) {
-        error.value = '請核對來源設定、欄位對照及部署白名單。'
-      } else {
-        error.value = outage(cause) + '無法確認操作結果，請檢查連線後重試或重新載入。'
       }
+      const changed = '來源資料可能已變更，請重新載入後再試。'
+      error.value = explain(cause, {
+        denied: '無權操作日誌來源，請確認目前權限。',
+        missing: changed, conflict: changed, stale: changed,
+        invalid: '請核對來源設定、欄位對照及部署白名單。',
+        other: '無法確認操作結果，請檢查連線後重試或重新載入。',
+      })
+      if (denied) await session.verify()
     } finally {
       busy.value = false
     }

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
-import { HttpError, json, request } from './api'
+import { json, refusal, request } from './api'
 import { emptyFilters } from './desk'
 import { useSession } from './session'
 
@@ -103,15 +103,15 @@ export const usePreferences = defineStore('preferences', () => {
       return true
     } catch (cause) {
       if (signal.aborted) return false
-      const status = cause instanceof HttpError ? cause.status : 0
-      if (status === 412) {
+      const kind = refusal(cause)
+      if (kind === 'stale') {
         attempt = undefined
         await read(signal).catch(() => {})
         error.value = '偏好已在其他地方更新，已載入最新內容。按「重試」套用剛才的變更。'
-      } else if (status === 422 || status === 400) {
+      } else if (kind === 'invalid') {
         pending.value = undefined
         error.value = '偏好內容不符合規定，請檢查名稱與篩選。名稱 1 至 50 字且不可重複，最多 20 組。'
-      } else if (status === 401 || status === 403) {
+      } else if (kind === 'denied') {
         error.value = '登入或權限已變更，偏好未儲存。'
         await session.verify()
       } else {
