@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { as, shots } from './support'
+import { as, login, shots } from './support'
 
 const tenant = 'TestMetricsWorkbench'
 test.use({ actionTimeout: 10000 })
@@ -105,4 +105,26 @@ test('管理員依對象查閱稽核，操作與結果都有說明', async ({ br
   await page.getByLabel('結束時間').fill('2020-01-01T00:00')
   await page.getByRole('button', { name: '查詢' }).click()
   await expect(page.getByText('沒有符合條件的稽核紀錄')).toBeVisible()
+})
+
+test('瀏覽器在其他時區時，日期與明細仍以站點時區計算', async ({ browser }) => {
+  // The site keeps UTC. This browser is already on the next day for most of it.
+  const page = await (await browser.newContext({ timezoneId: 'Pacific/Kiritimati' })).newPage()
+  await login(page, tenant, 'alice')
+  await page.goto('/statistics')
+  const totals = page.getByRole('region', { name: '期間合計' })
+  await expect(page.getByText('日期與區間都以站點時區（UTC）劃分')).toBeVisible()
+  await expect(totals).toContainText('223 件')
+  // Two cases arrived at noon of the site's yesterday.
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+  await page.getByRole('combobox', { name: '期間' }).selectOption('')
+  await page.getByLabel('起始日期').fill(yesterday)
+  await page.getByLabel('結束日期').fill(yesterday)
+  await page.getByRole('button', { name: '查詢', exact: true }).click()
+  await expect(totals).not.toContainText('223 件')
+  await expect(totals).toContainText('2 件')
+  await expect(page.getByRole('region', { name: '區間統計' }).getByRole('row')).toHaveCount(2)
+  const details = page.getByRole('region', { name: '案件明細' })
+  await expect(details.getByRole('row').filter({ has: page.getByRole('link') })).toHaveCount(2)
+  await expect(details.getByRole('row').nth(1)).toContainText('12:00:00')
 })

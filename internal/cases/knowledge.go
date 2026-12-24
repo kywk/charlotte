@@ -36,9 +36,11 @@ type article struct {
 	CaseID         string     `json:"caseId,omitempty"`
 	ReviewedAt     *time.Time `json:"reviewedAt,omitempty"`
 	ReviewReason   string     `json:"reviewReason,omitempty"`
-	CreatedAt      time.Time  `json:"-"`
-	AuthorID       string     `json:"-"`
-	Source         string     `json:"-"`
+	// When a proposal is deleted unless somebody reviews it.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	CreatedAt time.Time  `json:"-"`
+	AuthorID  string     `json:"-"`
+	Source    string     `json:"-"`
 }
 
 // reference keeps the text out of the receipt, which would outlive a withdrawal.
@@ -52,8 +54,9 @@ func (s *server) registerKnowledge() {
 }
 
 // readableArticle hides expired articles even before they are purged. The first
-// two parameters match caseScope.
-const readableArticle = `a.tenant_id=$1 AND (a.reviewed_at IS NULL OR a.reviewed_at>=$5)
+// two parameters match caseScope. The fifth holds the cutoffs of both categories.
+const readableArticle = `a.tenant_id=$1 AND CASE WHEN a.status='proposed'
+  THEN a.created_at>=($5::timestamptz[])[2] ELSE a.reviewed_at>=($5::timestamptz[])[1] END
  AND ($4 OR a.author_id=$3 OR a.status='approved' AND (a.audiences && $2::text[]
   OR a.audiences='{*}' AND cardinality($2::text[])>0))`
 
@@ -62,13 +65,16 @@ const selectArticle = `SELECT a.id,a.version,a.title,a.symptoms,a.confirmed_caus
  a.reviewed_at,
  CASE WHEN $4 OR a.author_id=$3 THEN coalesce((SELECT e.reason FROM article_events e
   WHERE (e.tenant_id,e.article_id)=(a.tenant_id,a.id) AND e.action<>'propose' ORDER BY e.version DESC LIMIT 1),'') ELSE '' END,
+ CASE WHEN a.status='proposed' THEN (SELECT a.created_at+interval '24 hours'*(settings->'retentionDays'->>'proposal')::int
+  FROM case_policies WHERE tenant_id=$1) END,
  a.created_at,a.author_id,coalesce(a.case_id,'')
  FROM articles a WHERE ` + readableArticle
 
 // readerArgs fill readableArticle, and articleArgs also the rest of selectArticle.
 func (q *request) readerArgs(p policy, more ...any) []any {
 	return append([]any{q.actor.TenantID, q.actor.TeamIDs, q.actor.UserID,
-		slices.Contains(q.actor.Permissions, "knowledge:review"), p.cutoff("knowledge", q.now)}, more...)
+		slices.Contains(q.actor.Permissions, "knowledge:review"),
+		[]time.Time{p.cutoff("knowledge", q.now), p.cutoff("proposal", q.now)}}, more...)
 }
 
 func (q *request) articleArgs(p policy, more ...any) []any {

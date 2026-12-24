@@ -124,7 +124,12 @@ func listCases(q *request) (result, error) {
 		}
 	}
 	query := selectCase + ` AND ($3::bigint=0 OR c.number<$3)
- AND ($4='' OR strpos(lower(c.summary || ' CS-' || lpad(c.number::text,greatest(6,length(c.number::text)),'0') || ' ' || coalesce(c.intake->>'externalRef','')),lower($4))>0)
+ AND ($4='' OR strpos(lower(c.summary || ' CS-' || lpad(c.number::text,greatest(6,length(c.number::text)),'0') || ' ' || coalesce(c.intake->>'externalRef','')),lower($4))>0
+  OR EXISTS(SELECT FROM systems s WHERE (s.tenant_id,s.id)=(c.tenant_id,c.system_id) AND strpos(lower(s.id || ' ' || s.name),lower($4))>0)
+  OR EXISTS(SELECT FROM (SELECT c.intake->'clues' UNION ALL SELECT clues FROM investigations WHERE (tenant_id,case_id)=(c.tenant_id,c.id)) AS found(clues)
+   WHERE strpos(lower(concat_ws(' ',clues->>'traceId',clues->>'tracePrefix',clues->>'errorCode',clues->>'reference')),lower($4))>0
+    -- A full trace also finds the cases that only know how it starts.
+    OR starts_with(lower($4),lower(nullif(clues->>'tracePrefix','')))))
  AND ($5='' OR c.status=$5) AND ($6='' OR i.progress=$6) AND ($7='' OR c.team_id=$7)
  AND ($8='' OR c.owner_id=$8) AND ($9='' OR c.system_id=$9) AND ($10='' OR c.priority=$10)
  AND ($11::timestamptz IS NULL OR c.received_at>=$11)

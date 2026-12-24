@@ -403,6 +403,7 @@ paths:
       - name: q
         in: query
         required: false
+        description: 比對案號、外部編號、摘要、系統與調查線索。完整追蹤碼也會找到只記錄前綴的案件。
         schema:
           type: string
           minLength: 1
@@ -799,6 +800,25 @@ paths:
                 $ref: '#/components/schemas/Attachment'
         default:
           $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteAttachment
+      summary: 刪除附件
+      description: 上傳者本人或主管可刪除未結案的附件。立即無法讀取，檔案與辨識結果由背景工作清除。
+      tags:
+      - attachments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+      - $ref: '#/components/parameters/Idempotency'
+      responses:
+        '204':
+          description: 已刪除
+        default:
+          $ref: '#/components/responses/Error'
   /attachments/{id}/content:
     get:
       operationId: downloadAttachment
@@ -823,6 +843,27 @@ paths:
         default:
           $ref: '#/components/responses/Error'
   /attachments/{id}/recognitions:
+    get:
+      operationId: listRecognitions
+      summary: 最近 20 次辨識，由新到舊
+      tags:
+      - attachments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,128}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketPage'
+        default:
+          $ref: '#/components/responses/Error'
     post:
       operationId: recognize
       summary: 要求辨識供人工確認
@@ -1346,15 +1387,29 @@ paths:
       - name: from
         in: query
         required: false
+        description: 日期時間，或以站點時區零時計的日期。不含 to 當日。
         schema:
           type: string
-          format: date-time
+          anyOf:
+          - format: date-time
+          - format: date
       - name: to
         in: query
         required: false
+        description: 日期時間，或以站點時區零時計的日期。不含 to 當日。
         schema:
           type: string
-          format: date-time
+          anyOf:
+          - format: date-time
+          - format: date
+      - name: days
+        in: query
+        required: false
+        description: 依站點時區計算、含今日在內的最近天數。不可與 from 或 to 並用。
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 366
       - name: bucket
         in: query
         required: false
@@ -1395,15 +1450,29 @@ paths:
       - name: from
         in: query
         required: false
+        description: 日期時間，或以站點時區零時計的日期。不含 to 當日。
         schema:
           type: string
-          format: date-time
+          anyOf:
+          - format: date-time
+          - format: date
       - name: to
         in: query
         required: false
+        description: 日期時間，或以站點時區零時計的日期。不含 to 當日。
         schema:
           type: string
-          format: date-time
+          anyOf:
+          - format: date-time
+          - format: date
+      - name: days
+        in: query
+        required: false
+        description: 依站點時區計算、含今日在內的最近天數。不可與 from 或 to 並用。
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 366
       - name: bucket
         in: query
         required: false
@@ -2964,6 +3033,25 @@ components:
           minLength: 1
         clues:
           $ref: '#/components/schemas/Clues'
+        method:
+          type: string
+          description: 辨識方式，僅在清單中提供。
+          minLength: 1
+        createdAt:
+          type: string
+          format: date-time
+          description: 要求辨識的時間，僅在清單中提供。
+    TicketPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Ticket'
     Attachment:
       type: object
       additionalProperties: false
@@ -2993,6 +3081,9 @@ components:
           - available
           - blocked
           - expired
+        removable:
+          type: boolean
+          description: 讀者可否刪除。案件結案後仍會拒絕。
     Recognition:
       type: object
       additionalProperties: false
@@ -3174,6 +3265,10 @@ components:
         reviewedAt:
           type: string
           format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: 待審核提案的到期時間，僅在設定保存天數時提供。
         reviewReason:
           type: string
           description: 最近一次審核理由，僅提案人與審核人員可見。
@@ -3622,6 +3717,9 @@ components:
             analysis:
               type: integer
               minimum: 1
+            proposal:
+              type: integer
+              minimum: 1
             knowledge:
               type: integer
               minimum: 1
@@ -3694,7 +3792,7 @@ components:
                 minLength: 1
               category:
                 type: string
-                enum: [draft, attachment, contact, evidence, analysis, case, knowledge, audit]
+                enum: [draft, attachment, contact, evidence, analysis, case, knowledge, proposal, audit]
               minDays:
                 type: integer
                 minimum: 1
@@ -4151,6 +4249,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Metric'
+        from:
+          type: string
+          format: date-time
+          description: 實際採用的起點（含）。
+        to:
+          type: string
+          format: date-time
+          description: 實際採用的終點（不含）。
+        timeZone:
+          type: string
+          description: 切分日期所用的站點時區。
+          minLength: 1
         nextCursor:
           type: string
           minLength: 1

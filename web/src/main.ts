@@ -15,6 +15,7 @@ import IncidentsView from './IncidentsView.vue'
 import KnowledgeView from './KnowledgeView.vue'
 import NotificationsView from './NotificationsView.vue'
 import MetricsView from './MetricsView.vue'
+import SearchView from './SearchView.vue'
 import SettingsView from './SettingsView.vue'
 import DeliveriesView from './DeliveriesView.vue'
 import AuditView from './AuditView.vue'
@@ -54,6 +55,7 @@ async function start() {
       { path: '/incidents', component: IncidentsView, meta: { title: '系統異常', cases: true } },
       { path: '/knowledge', component: KnowledgeView, meta: { title: '知識庫', page: 'knowledge' } },
       { path: '/notifications', component: NotificationsView, meta: { title: '通知', cases: true } },
+      { path: '/search', component: SearchView, meta: { title: '搜尋', cases: true } },
       { path: '/statistics', component: MetricsView, meta: { title: '統計', page: 'metrics' } },
       { path: '/settings', component: SettingsView, meta: { title: '站點設定', page: 'settings' } },
       { path: '/deliveries', component: DeliveriesView, meta: { title: '投遞紀錄', page: 'deliveries' } },

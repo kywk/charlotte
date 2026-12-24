@@ -138,6 +138,47 @@ test('辨識逾時後改人工輸入仍可受理', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /已受理/ })).toBeVisible()
 })
 
+test('接續草稿時沿用辨識結果，並可單獨刪除誤傳的附件', async ({ page }) => {
+  await login(page, 'alice')
+  await page.getByRole('link', { name: '新增報案' }).click()
+  await page.getByLabel('操作描述').fill('合成誤傳附件')
+  await page.getByLabel('選擇檔案').setInputFiles([
+    { name: 'right.txt', mimeType: 'text/plain', buffer: text },
+    { name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('另一份內容\n') },
+  ])
+  for (const name of ['right.txt', 'wrong.txt'])
+    await expect(file(page, name).getByText('可使用', { exact: true })).toBeVisible({ timeout: 15000 })
+  const right = file(page, 'right.txt')
+  await right.getByRole('button', { name: '讀取線索' }).click()
+  await expect(right.getByLabel('錯誤碼（辨識）')).toHaveValue('E2048', { timeout: 15000 })
+  await right.getByRole('button', { name: '再次辨識' }).or(right.getByRole('button', { name: '讀取線索' })).click()
+  await expect(right.getByLabel('辨識紀錄').getByRole('option')).toHaveCount(2, { timeout: 15000 })
+
+  await page.reload()
+  let sent = 0
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/recognitions')) sent++ })
+  await page.getByText('合成誤傳附件').locator('..').getByRole('button', { name: '接續草稿' }).click()
+  await expect(right.getByLabel('錯誤碼（辨識）')).toHaveValue('E2048')
+  await right.getByRole('button', { name: '帶入錯誤碼' }).click()
+  await expect(page.getByLabel('錯誤碼', { exact: true })).toHaveValue('E2048')
+  expect(sent).toBe(0)
+
+  page.once('dialog', dialog => dialog.dismiss())
+  await page.getByRole('button', { name: '刪除 wrong.txt' }).click()
+  await expect(file(page, 'wrong.txt')).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: '刪除 wrong.txt' }).click()
+  await expect(file(page, 'wrong.txt')).toHaveCount(0)
+  await capture(page, 'removal')
+  await page.getByRole('button', { name: '受理', exact: true }).click()
+  await page.getByRole('heading', { name: /已受理/ }).getByRole('link').click()
+  await expect(right).toBeVisible()
+  await expect(file(page, 'wrong.txt')).toHaveCount(0)
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: '刪除 right.txt' }).click()
+  await expect(page.getByText('尚無附件。')).toBeVisible()
+})
+
 test('另一位使用者看不到草稿附件', async ({ page, browser }) => {
   await login(page, 'alice')
   await page.getByRole('link', { name: '新增報案' }).click()
@@ -190,7 +231,7 @@ test('提案經審核後可搜尋，撤回後查無', async ({ page, browser }) 
   await expect(bob.getByText('歷史案例只供查證方向，不代表本案原因相同。').first()).toBeVisible()
   const search = async () => {
     await bob.getByLabel('搜尋症狀、錯誤碼或解法').fill('閘道憑證輪替')
-    await bob.getByRole('button', { name: '搜尋' }).click()
+    await bob.getByRole('button', { name: '搜尋', exact: true }).click()
   }
   await search()
   await expect(bob.getByText('沒有符合的案例')).toBeVisible()

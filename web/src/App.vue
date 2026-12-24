@@ -26,6 +26,13 @@ function connectivity() {
 }
 useRouteFocus()
 const menu = shallowRef(false)
+const words = shallowRef('')
+function search() {
+  if (!words.value) return
+  desk.search = words.value
+  desk.searches++
+  if (route.path !== '/search') void router.push('/search')
+}
 const menuButton = useTemplateRef('menuButton')
 // The case pages sit under the case list without being that link's own page.
 const inCase = computed(() => route.path.startsWith('/cases/') && route.path !== '/cases/new' ? { 'aria-current': 'true' as const } : {})
@@ -53,6 +60,7 @@ const subject = computed(() => page.value ? pageNames[page.value] : route.meta.c
   : route.meta.provider ? '分析管道' : '成員清單')
 watch(identity, () => {
   desk.$reset()
+  words.value = ''
   prefs.reset()
   if (session.user) void prefs.load()
 }, { flush: 'sync', immediate: true })
@@ -100,6 +108,10 @@ onUnmounted(() => {
     <div v-if="session.user" class="account">
       租戶 {{ session.user.tenantId }}　<b>{{ session.user.userId }}</b> · {{ roleNames(session.user.roles) }}
     </div>
+    <form v-if="session.canRead" class="search" role="search" aria-label="全域" autocomplete="off" @submit.prevent="search">
+      <input v-model.trim="words" type="search" maxlength="200" enterkeyhint="search" aria-label="全域搜尋" placeholder="案號、追蹤碼、系統或摘要">
+      <ElButton native-type="submit" aria-label="開始全域搜尋">搜尋</ElButton>
+    </form>
     <NoticeLink v-if="session.canRead" :key="identity" />
     <label class="theme">主題
       <select :value="prefs.theme" @change="prefs.setTheme(($event.target as HTMLSelectElement).value as Theme)">

@@ -5,6 +5,7 @@ export interface Metric {
   cases: number; incidents: number; eligible: number; onTime: number
   handlingMinutes?: number; reopened?: number; resolved?: number
 }
+export interface MetricPage { items: Metric[]; nextCursor?: string; from: string; to: string; timeZone: string }
 export const punctuality = { on_time: '按時', late: '逾期', not_due: '未到期' }
 export interface MetricCase {
   caseId: string; number: string; bucket: string; systemId?: string; teamId: string; receivedAt: string
@@ -58,17 +59,18 @@ export function after(key: string, bucket: Bucket) {
   else at.setUTCDate(at.getUTCDate() + (bucket === 'week' ? 7 : 1))
   return date(at)
 }
-function start(at: Date, bucket: Bucket) {
-  const day = new Date(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()))
+function start(at: Date, bucket: Bucket, timeZone: string) {
+  // Swedish writes dates the way bucket keys do.
+  const day = new Date(new Intl.DateTimeFormat('sv-SE', { timeZone }).format(at) + 'T00:00:00Z')
   if (bucket === 'week') day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7)
   if (bucket === 'month') day.setUTCDate(1)
   return date(day)
 }
 
 /** Every bucket of the range. The server omits those without cases. */
-export function axis(keys: string[], bucket: Bucket, from: Date, to: Date) {
-  const last = [start(new Date(+to - 1), bucket), ...keys].sort().at(-1)!
-  const all = [[start(from, bucket), ...keys].sort()[0]!]
+export function axis(keys: string[], bucket: Bucket, from: Date, to: Date, timeZone: string) {
+  const last = [start(new Date(+to - 1), bucket, timeZone), ...keys].sort().at(-1)!
+  const all = [[start(from, bucket, timeZone), ...keys].sort()[0]!]
   while (all.at(-1)! < last) all.push(after(all.at(-1)!, bucket))
   return all
 }

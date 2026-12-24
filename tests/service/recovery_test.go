@@ -149,7 +149,8 @@ func TestC38Restore(t *testing.T) {
 	must(t, lab.db.QueryRow(t.Context(), "SELECT current_schema()").Scan(&schema))
 	lab.exec("DROP VIEW flyway_schema_history")
 	_, err = db.Exec(t.Context(), `DO $$ DECLARE r record; BEGIN
- FOR r IN SELECT tablename FROM pg_tables WHERE schemaname='`+schema+`' LOOP EXECUTE format('ALTER TABLE `+schema+`.%I SET SCHEMA public',r.tablename); END LOOP; END $$`)
+ FOR r IN SELECT tablename FROM pg_tables WHERE schemaname='`+schema+`' LOOP EXECUTE format('ALTER TABLE `+schema+`.%I SET SCHEMA public',r.tablename); END LOOP;
+ ALTER FUNCTION `+schema+`.receipt_strings(jsonb) SET SCHEMA public; END $$`)
 	must(t, err)
 	eventually(t, func() bool {
 		var open int

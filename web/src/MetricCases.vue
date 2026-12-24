@@ -11,6 +11,7 @@ const props = defineProps<{
   /** Limits the list to one bucket. Empty lists the whole range. */
   bucket: string
   count: number
+  timeZone: string
   systems: Choice[]
   teams: Choice[]
 }>()
@@ -41,7 +42,7 @@ watch(() => [props.query, props.bucket], load, { immediate: true })
       <tbody>
         <tr v-for="row in visible" :key="row.caseId">
           <th scope="row"><RouterLink :to="'/cases/' + encodeURIComponent(row.caseId)">{{ row.number }}</RouterLink></th>
-          <td data-label="受理時間">{{ time(row.receivedAt) }}</td>
+          <td data-label="受理時間">{{ time(row.receivedAt, timeZone) }}</td>
           <td data-label="系統">{{ nameOf(systems, row.systemId) }}</td>
           <td data-label="團隊">{{ nameOf(teams, row.teamId) }}</td>
           <td data-label="首次回應" :class="{ warn: row.firstReply === 'late' }">{{ punctuality[row.firstReply] }}</td>

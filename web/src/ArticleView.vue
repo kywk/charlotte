@@ -59,6 +59,9 @@ function decide(decision: 'approve' | 'reject' | 'withdraw') {
         <dt>已確認原因</dt><dd>{{ data.confirmedCause }}</dd>
         <dt>解決方式</dt><dd>{{ data.solution }}</dd>
         <dt>分享團隊</dt><dd>{{ audienceText(data.audiences) }}</dd>
+        <template v-if="data.expiresAt">
+          <dt>審核期限</dt><dd>{{ new Date(data.expiresAt).toLocaleString('zh-TW', { hour12: false }) }}，逾期未審核會自動刪除</dd>
+        </template>
         <template v-if="data.reviewedAt">
           <dt>審核時間</dt><dd>{{ new Date(data.reviewedAt).toLocaleString('zh-TW', { hour12: false }) }}</dd>
         </template>

@@ -47,6 +47,8 @@ erDiagram
 
 [V8](../../db/migration/V8__release.sql) 加入 `preferences`，每位租戶成員一筆，保存主題、清單欄位與儲存的篩選，不含自由文字搜尋。`jobs.traceparent` 保存排入工作時的 W3C 追蹤內容，只有隨機識別值。取捨見 [ADR 0011](../adr/0011-release-preferences-and-telemetry.md)。
 
+[V9](../../db/migration/V9__upkeep.sql) 為 `operation_keys` 加入收據內識別碼的索引。清除到期資料時據此找出提及該筆資料的收據，不必逐筆掃描全文。
+
 ## 工作流程
 
 ```mermaid

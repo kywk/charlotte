@@ -141,6 +141,26 @@ export function useAttachments(field: 'draftId' | 'caseId') {
     }
   }
 
+  async function remove(item: Attachment) {
+    if (!window.confirm('確定刪除「' + item.name + '」？刪除後無法復原。')) return
+    const { signal } = controller
+    error.value = ''
+    try {
+      await request('/attachments/' + encodeURIComponent(item.id), {
+        method: 'DELETE', signal, headers: { 'Idempotency-Key': crypto.randomUUID() },
+      })
+    } catch (cause) {
+      if (signal.aborted) return
+      // Already gone, for example because an earlier answer was lost.
+      if (!(cause instanceof HttpError && cause.status === 404)) {
+        await denied(cause)
+        if (!signal.aborted) error.value = item.name + '　' + problem(cause)
+        return
+      }
+    }
+    if (!signal.aborted) items.value = items.value.filter(old => old.id !== item.id)
+  }
+
   onScopeDispose(() => controller.abort())
-  return { items, uploads, uploading, error, reset, merge, add, retry, dismiss, download }
+  return { items, uploads, uploading, error, reset, merge, add, retry, dismiss, download, remove }
 }

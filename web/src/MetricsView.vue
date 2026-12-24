@@ -2,10 +2,9 @@
 import { computed, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
 import { ElButton } from 'element-plus'
 import { api, json } from './api'
-import type { Page } from './desk'
 import MetricCases from './MetricCases.vue'
 import TrendChart from './TrendChart.vue'
-import { average, axis, buckets, byBucket, duration, label, none, percent, shownPercent, total, type Bucket, type Metric, type Span } from './metrics'
+import { after, average, axis, buckets, byBucket, duration, label, none, percent, shownPercent, total, type Bucket, type Metric, type MetricPage, type Span } from './metrics'
 import { useResource } from './useResource'
 
 const filters = reactive({ systemId: '', teamId: '', days: '30', from: '', to: '', bucket: 'day' as Bucket })
@@ -13,34 +12,25 @@ const wrong = shallowRef('')
 const chosen = shallowRef('')
 const heading = useTemplateRef('heading')
 
-// Both endpoints get the same fixed instants, so the details add up to the totals.
-function range() {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  if (filters.days) {
-    today.setDate(today.getDate() - Number(filters.days) + 1)
-    return { from: today, to: new Date() }
-  }
-  const to = new Date(filters.to + 'T00:00')
-  to.setDate(to.getDate() + 1)
-  return { from: new Date(filters.from + 'T00:00'), to }
-}
-
 async function load(signal: AbortSignal) {
-  const { from, to } = range()
-  const { systemId, teamId, bucket } = filters
-  const query = { systemId, teamId, bucket, from: from.toISOString(), to: to.toISOString() }
+  const { systemId, teamId, bucket, days } = filters
+  // The site decides when a day starts, so only days and dates are sent.
+  const span = days ? { days } : { from: filters.from, to: after(filters.to, 'day') }
   const rows: Metric[] = []
   let cursor = ''
+  let page: MetricPage
   do {
-    const search = new URLSearchParams(Object.entries({ ...query, limit: '200', cursor }).filter(([, value]) => value))
-    const page = await json<Page<Metric>>('/metrics?' + search, { signal })
+    const search = new URLSearchParams(Object.entries({ systemId, teamId, bucket, ...span, limit: '200', cursor }).filter(([, value]) => value))
+    page = await json<MetricPage>('/metrics?' + search, { signal })
     rows.push(...page.items)
     cursor = page.nextCursor ?? ''
   } while (cursor)
+  // The details get the instants that the totals used, so they add up.
+  const { from, to, timeZone } = page
+  const query = { systemId, teamId, bucket, from, to }
   const spans = byBucket(rows)
-  const keys = axis([...spans.keys()], bucket, from, to)
-  return { query, spans, keys, labels: keys.map(key => label(key, bucket)), all: total(spans.values()) }
+  const keys = axis([...spans.keys()], bucket, new Date(from), new Date(to), timeZone)
+  return { query, timeZone, spans, keys, labels: keys.map(key => label(key, bucket)), all: total(spans.values()) }
 }
 const { data, busy, error, run } = useResource(load)
 const { data: scope, error: scopeError } = useResource(async signal => {
@@ -49,8 +39,7 @@ const { data: scope, error: scopeError } = useResource(async signal => {
 })
 
 function submit() {
-  const { from, to } = range()
-  const days = Math.round((+to - +from) / 86400000)
+  const days = filters.days ? 1 : (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000 + 1
   wrong.value = days < 1 ? '結束日期不可早於起始日期。' : days > 366 ? '期間不可超過 366 天。' : ''
   if (wrong.value) return
   chosen.value = ''
@@ -112,7 +101,7 @@ async function show(key: string) {
       </fieldset>
     </form>
     <p v-if="wrong || error || scopeError" role="alert">{{ wrong || error || '無法讀取系統與團隊，請重新整理頁面。' }}</p>
-    <p class="sub">依受理時間計入，只含你可查看的系統與團隊。區間以站點時區劃分。</p>
+    <p class="sub">依受理時間計入，只含你可查看的系統與團隊。日期與區間都以站點時區<template v-if="data">（{{ data.timeZone }}）</template>劃分。</p>
     <p v-if="busy" role="status">正在計算…</p>
   </section>
   <div v-if="data" :class="{ stale: busy }">
@@ -160,7 +149,7 @@ async function show(key: string) {
           <h2 id="details" ref="heading" tabindex="-1">案件明細 · {{ chosen ? label(chosen, data.query.bucket) : '整個期間' }}</h2>
           <ElButton v-if="chosen" size="small" @click="show('')">顯示整個期間</ElButton>
         </div>
-        <MetricCases :query="data.query" :bucket="chosen" :count="chosen ? data.spans.get(chosen)!.cases : data.all.cases"
+        <MetricCases :query="data.query" :time-zone="data.timeZone" :bucket="chosen" :count="chosen ? data.spans.get(chosen)!.cases : data.all.cases"
           :systems="scope?.systems ?? []" :teams="scope?.teams ?? []" />
       </section>
     </template>

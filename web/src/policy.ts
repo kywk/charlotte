@@ -1,3 +1,5 @@
+import { roles } from './api'
+import { statuses } from './detail'
 import { categories, type Category } from './ops'
 
 export const days = { Mon: '週一', Tue: '週二', Wed: '週三', Thu: '週四', Fri: '週五', Sat: '週六', Sun: '週日' }
@@ -5,7 +7,11 @@ type Day = keyof typeof days
 const priorities = ['P1', 'P2', 'P3', 'P4'] as const
 type Priority = typeof priorities[number]
 
+type Status = keyof typeof statuses
+type Role = keyof typeof roles
+interface Rule { from: Status; to: Status; roles: Role[]; reasonRequired?: boolean }
 interface Settings {
+  transitions: Rule[]
   windowsMinutes: number[]; maxCalls: number; maxRounds: number; totalSeconds: number; remindMinutes: number
   calendar: {
     timeZone: string; weeklySlots: string[]; holidays: string[]; pauseOnWaiting: boolean
@@ -26,6 +32,13 @@ export interface PolicyView {
 // of the same setting survives a save.
 export type Form = Record<string, string | number | boolean>
 
+// Every move that some action of a case makes. A saved rule for another pair is kept and shown too.
+const moves = ['new>queued', 'new>working', 'new>waiting', 'queued>working', 'working>queued', 'working>waiting',
+  'working>pending_reply', 'working>resolved', 'waiting>working', 'pending_reply>working', 'pending_reply>resolved',
+  'resolved>closed', 'closed>working']
+export const moveName = (move: string) => move.split('>').map(status => statuses[status as Status]).join(' → ')
+export const movesOf = (form: Form) => Object.keys(form).filter(key => key.startsWith('reason.')).map(key => key.slice(7))
+
 export const names: Record<string, string> = {
   timeZone: '時區', holidays: '假日', pause: '待補件時暫停計時', remindMinutes: '期限前提醒',
   windowsMinutes: '時間窗', maxCalls: '查詢次數上限', maxRounds: '補查輪數上限', totalSeconds: '查詢總時限',
@@ -34,8 +47,13 @@ export const names: Record<string, string> = {
   ...Object.fromEntries(priorities.flatMap(p => [['first.' + p, p + ' 首次回應'], ['resolve.' + p, p + ' 處理']])),
   ...Object.fromEntries(Object.entries(categories).map(([key, { name }]) => ['retention.' + key, name + '保存天數'])),
 }
-export const nameOf = (key: string) => names[key] ?? '通知目的地 ' + key.slice('destination.'.length)
+export const nameOf = (key: string) => names[key] ?? moveField(key) ?? '通知目的地 ' + key.slice('destination.'.length)
 
+function moveField(key: string) {
+  const [kind, move, role] = key.split('.')
+  if (kind === 'reason') return moveName(move!) + ' 須填理由'
+  if (kind === 'role') return moveName(move!) + ' ' + roles[role as Role]
+}
 const split = (text: string) => text.split(/[\s,，、]+/).filter(Boolean)
 const picked = (form: Form, prefix: string) => Object.keys(form).filter(key => key.startsWith(prefix) && form[key] !== '' && form[key] !== false)
 
@@ -51,6 +69,12 @@ export function toForm({ settings: s, approved }: PolicyView): Form {
     form['first.' + priority] = firstMinutes
     form['resolve.' + priority] = resolveMinutes
   }
+  // Without a rule every role may make the move.
+  for (const move of new Set([...moves, ...s.transitions.map(rule => rule.from + '>' + rule.to)])) {
+    const rule = s.transitions.find(item => item.from + '>' + item.to === move)
+    form['reason.' + move] = !!rule?.reasonRequired
+    for (const role of Object.keys(roles) as Role[]) form['role.' + move + '.' + role] = rule?.roles.includes(role) ?? true
+  }
   if (!approved) return form
   form.recognitionEnabled = !!s.recognitionEnabled
   form.knowledgeRef = s.knowledgeRef ?? ''
@@ -62,7 +86,7 @@ export function toForm({ settings: s, approved }: PolicyView): Form {
 
 export const changedKeys = (form: Form, base: Form) => Object.keys({ ...base, ...form }).filter(key => (form[key] ?? false) !== (base[key] ?? false))
 
-/** Only the settings that contain a changed input. Calendar, destinations and periods are replaced as a whole. */
+/** Only the settings that contain a changed input. Calendar, rules, destinations and periods are replaced as a whole. */
 export function toPatch(form: Form, base: Form): Partial<Settings> {
   const changed = changedKeys(form, base)
   const touched = (...prefixes: string[]) => changed.some(key => prefixes.some(prefix => key.startsWith(prefix)))
@@ -76,6 +100,12 @@ export function toPatch(form: Form, base: Form): Partial<Settings> {
     targets: priorities.map(priority => ({
       priority, firstMinutes: form['first.' + priority], resolveMinutes: form['resolve.' + priority] })),
   }
+  if (touched('role.', 'reason.')) patch.transitions = movesOf(form).flatMap(move => {
+    const [from, to] = move.split('>')
+    const allowed = Object.keys(roles).filter(role => form['role.' + move + '.' + role])
+    const reasonRequired = !!form['reason.' + move]
+    return reasonRequired || allowed.length < Object.keys(roles).length ? [{ from, to, roles: allowed, reasonRequired }] : []
+  })
   if (touched('destination.')) patch.destinationRefs = picked(form, 'destination.').map(key => key.slice(12))
   if (touched('retention.')) patch.retentionDays =
     Object.fromEntries(picked(form, 'retention.').map(key => [key.slice(10), form[key]]))

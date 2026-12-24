@@ -57,6 +57,7 @@ onUnmounted(() => {
         <span class="hint">{{ mediaTypes[item.mediaType] ?? item.mediaType }} · {{ size(item.bytes) }}</span>
         <span class="state" :class="item.state" role="status">{{ attachmentStates[item.state] }}</span>
         <ElButton v-if="item.state === 'available'" size="small" :aria-label="'下載 ' + item.name" @click="files.download(item)">下載</ElButton>
+        <ElButton v-if="writable && item.removable" size="small" :disabled="disabled" :aria-label="'刪除 ' + item.name" @click="files.remove(item)">刪除</ElButton>
       </div>
       <p v-if="item.state === 'blocked'" class="hint">未通過掃描，無法下載或辨識。</p>
       <slot name="item" :item="item" />

@@ -8,12 +8,15 @@ export interface Attachment {
   mediaType: string
   bytes: number
   state: keyof typeof attachmentStates
+  removable?: boolean
 }
 export interface Ticket {
   id: string
   state: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | 'unknown'
   reason?: string
   clues?: Clues
+  method?: keyof typeof methods
+  createdAt?: string
 }
 
 export const maxBytes = 10 << 20
@@ -32,7 +35,7 @@ const problems: Record<string, string> = {
   invalid_upload: '無法讀取這個檔案，請重新選擇。',
   attachment_limit: '附件已達 20 個上限。',
   attachments_unavailable: '附件服務暫時無法使用。可先用文字受理，稍後再試。',
-  case_closed: '案件已結案，無法再上傳。',
+  case_closed: '案件已結案，無法再變更附件。',
   not_ready: '檔案仍在掃描，完成後才能使用。',
   blocked: '檔案未通過掃描，已封鎖。',
   expired: '檔案已過保存期限，無法使用。',

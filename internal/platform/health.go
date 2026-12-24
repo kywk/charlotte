@@ -72,7 +72,7 @@ func (h *Health) compatible(ctx context.Context) (bool, error) {
 	err := h.DB.QueryRow(ctx, `
 		SELECT bool_and(success)
 		   AND array_agg(version::text ORDER BY installed_rank)
-		       FILTER (WHERE version IS NOT NULL) = ARRAY['1', '2', '3', '4', '5', '6', '7', '8']
+		       FILTER (WHERE version IS NOT NULL) = ARRAY['1', '2', '3', '4', '5', '6', '7', '8', '9']
 		   AND NOT EXISTS (
 		       SELECT FROM unnest(ARRAY[
 		           'tenants', 'principals', 'directory', 'memberships', 'roles',

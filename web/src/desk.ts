@@ -98,5 +98,7 @@ export const emptyFilters = () => ({
 export const useDesk = defineStore('desk', {
   state: () => ({
     filters: emptyFilters(), team: '', quick: '', lastCase: '', lastNumber: '', defaulted: false,
+    // Submitting the same words again counts up, so the page searches again.
+    search: '', searches: 0,
   }),
 })

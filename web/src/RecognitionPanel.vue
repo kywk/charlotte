@@ -3,6 +3,7 @@ import { computed, onScopeDispose, reactive, shallowRef, useId } from 'vue'
 import { ElButton } from 'element-plus'
 import { HttpError, json } from './api'
 import { methods, outcome, poll, problem, type Attachment, type Ticket } from './attachments'
+import { time } from './ops'
 import { clueLabels, write, type Clues } from './desk'
 import { useSession } from './session'
 
@@ -16,6 +17,7 @@ const id = useId()
 const method = shallowRef<keyof typeof methods>('ocr')
 const consent = shallowRef(false)
 const ticket = shallowRef<Ticket>()
+const earlier = shallowRef<Ticket[]>([])
 const waiting = shallowRef(false)
 const error = shallowRef('')
 const found = reactive<Clues>({})
@@ -43,6 +45,33 @@ async function track(work: (signal: AbortSignal) => Promise<void>) {
   }
 }
 
+function show(next?: Ticket) {
+  for (const key of Object.keys(found) as Key[]) delete found[key]
+  ticket.value = next
+  Object.assign(found, next?.clues)
+}
+
+const label = (item: Ticket) => time(item.createdAt!) + '　' + (plain.value ? '本機讀取' : methods[item.method!]) +
+  (item.state === 'completed' ? '' : '（未完成）')
+async function list(signal: AbortSignal) {
+  const { items } = await json<{ items: Ticket[] }>('/attachments/' + encodeURIComponent(attachment.id) + '/recognitions', { signal })
+  if (!signal.aborted) earlier.value = items
+}
+
+// Results outlive the page, so nobody has to send the file again.
+void track(async signal => {
+  await list(signal)
+  if (signal.aborted) return
+  show(earlier.value[0])
+  if (unfinished.value) await follow(signal)
+})
+
+function choose(event: Event) {
+  const next = earlier.value.find(item => item.id === (event.target as HTMLSelectElement).value)
+  show(next)
+  if (unfinished.value) void track(follow)
+}
+
 function follow(signal: AbortSignal) {
   return poll(signal, async () => {
     const next = await json<Ticket>('/jobs/' + encodeURIComponent(ticket.value!.id), { signal })
@@ -63,10 +92,10 @@ function start() {
     const next = await write<Ticket>('/attachments/' + encodeURIComponent(attachment.id) + '/recognitions', input, signal, { key: attempt.key })
     if (signal.aborted) return
     attempt = { body: '', key: '' }
-    for (const key of Object.keys(found) as Key[]) delete found[key]
-    ticket.value = next
+    show(next)
     consent.value = false
     await follow(signal)
+    await list(signal)
   })
 }
 
@@ -90,6 +119,11 @@ function stop() {
       <ElButton :loading="waiting" @click="start">{{ plain ? '讀取線索' : ticket ? '再次辨識' : '開始辨識' }}</ElButton>
       <span class="hint">{{ plain ? '在本機讀取，不會送往外部。' : '未勾選時只使用內部服務。' }}</span>
     </div>
+    <label v-if="earlier.length > 1 && !unfinished" class="earlier">辨識紀錄
+      <select :value="ticket?.id" :disabled="waiting" @change="choose">
+        <option v-for="item in earlier" :key="item.id" :value="item.id">{{ label(item) }}</option>
+      </select>
+    </label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div role="status">
       <p v-if="unfinished && waiting">辨識中，可先填寫其他欄位。</p>
@@ -122,6 +156,7 @@ function stop() {
 .line { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; }
 .line label { margin: 0; }
 .line .consent { padding-block: 8px; font-weight: 400; }
+.earlier { margin: 8px 0; }
 .hint { color: var(--muted); padding-block: 8px; overflow-wrap: anywhere; }
 .clue { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; margin-top: 10px; }
 .clue label, .clue .hint { grid-column: 1 / -1; margin: 0; padding: 0; }

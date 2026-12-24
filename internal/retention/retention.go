@@ -12,8 +12,9 @@ import (
 
 // Drafts and attachments age from their last change. Contact, evidence, analysis
 // and case age from the day the case was closed, so open work never loses data.
-// Knowledge ages from its review, audit from the event.
-var Categories = []string{"draft", "attachment", "contact", "evidence", "analysis", "case", "knowledge", "audit"}
+// Knowledge ages from its review, a proposal nobody reviewed from the day it was
+// made, audit from the event.
+var Categories = []string{"draft", "attachment", "contact", "evidence", "analysis", "case", "knowledge", "proposal", "audit"}
 
 type Grant struct {
 	TenantID string `json:"tenantId"`

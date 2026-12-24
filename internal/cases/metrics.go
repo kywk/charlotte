@@ -192,27 +192,50 @@ func (q *request) metricFilter() (metricFilter, error) {
 	if !slices.Contains([]string{"day", "week", "month"}, f.bucket) {
 		return f, fail(400, "invalid_bucket")
 	}
-	from, to, err := bounds(v)
-	if err != nil {
-		return f, err
-	}
-	f.to = q.now
-	if to != nil {
-		f.to = *to
-	}
-	f.from = f.to.Add(-30 * day)
-	if from != nil {
-		f.from = *from
-	}
-	if !f.from.Before(f.to) || f.to.Sub(f.from) > 366*day {
-		return f, fail(400, "invalid_range")
-	}
 	p, err := q.policy()
 	if err != nil {
 		return f, err
 	}
-	f.zone, err = time.LoadLocation(p.Settings.Calendar.TimeZone)
-	return f, err
+	if f.zone, err = time.LoadLocation(p.Settings.Calendar.TimeZone); err != nil {
+		return f, err
+	}
+	f.to = q.now
+	if v.Has("to") {
+		if f.to, err = f.instant(v.Get("to")); err != nil {
+			return f, err
+		}
+	}
+	f.from = f.to.Add(-30 * day)
+	if v.Has("from") {
+		if f.from, err = f.instant(v.Get("from")); err != nil {
+			return f, err
+		}
+	}
+	if v.Has("days") {
+		n, err := strconv.Atoi(v.Get("days"))
+		if err != nil || n < 1 || n > 366 || v.Has("from") || v.Has("to") {
+			return f, fail(400, "invalid_range")
+		}
+		y, m, d := q.now.In(f.zone).Date()
+		f.from = time.Date(y, m, d-n+1, 0, 0, 0, 0, f.zone)
+	}
+	// Counted in calendar days, because a change of the clocks makes some longer.
+	if !f.from.Before(f.to) || f.from.In(f.zone).AddDate(0, 0, 366).Before(f.to) {
+		return f, fail(400, "invalid_range")
+	}
+	return f, nil
+}
+
+// instant reads a time, or a date as its first moment at the site.
+func (f metricFilter) instant(value string) (time.Time, error) {
+	if t, err := time.ParseInLocation(time.DateOnly, value, f.zone); err == nil {
+		return t, nil
+	}
+	t, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return t, fail(400, "invalid_time")
+	}
+	return t, nil
 }
 
 func (f metricFilter) key(t time.Time) string {
@@ -333,7 +356,7 @@ func readMetrics(q *request) (result, error) {
 	}
 	items := summarize(cases)
 	items = items[min(int(offset), len(items)):]
-	page := map[string]any{}
+	page := map[string]any{"from": f.from.UTC(), "to": f.to.UTC(), "timeZone": f.zone.String()}
 	if len(items) > limit {
 		items = items[:limit]
 		page["nextCursor"] = q.metricCursor(offset + int64(limit))

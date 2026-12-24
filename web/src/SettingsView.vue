@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { ElButton } from 'element-plus'
-import { json } from './api'
+import { json, roles } from './api'
 import { priorities } from './desk'
 import { categories, channels, type Category } from './ops'
-import { changedKeys, days, nameOf, problems, shortened, toForm, toPatch, type Form, type PolicyView } from './policy'
+import { changedKeys, days, moveName, movesOf, nameOf, problems, shortened, toForm, toPatch, type Form, type PolicyView } from './policy'
 import { useDetail } from './useDetail'
 
 const form = shallowRef<Form>()
@@ -42,6 +42,8 @@ const destinations = computed(() => Object.keys(form.value ?? {}).filter(key => 
   const id = key.slice(12), site = approved.value?.destinations.find(item => item.id === id)
   return { key, id, kind: site && channels[site.kind as 'email' | 'webhook'] }
 }))
+const moves = computed(() => movesOf(form.value ?? {}))
+const nobody = (move: string) => !Object.keys(roles).some(role => form.value?.['role.' + move + '.' + role])
 const models = computed(() => approved.value?.embeddings.map(site => site.id) ?? [])
 const grant = (key: string) => approved.value?.retention.find(item => item.category === key)
 
@@ -132,6 +134,25 @@ const limits = [
         </div>
         <div class="grid">
           <label>期限前幾分鐘提醒<input type="number" min="1" max="1440" step="1" required :value="form.remindMinutes" @input="set('remindMinutes', $event)"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="transitions">
+        <h2 id="transitions">案件狀態轉移</h2>
+        <p class="hint">在原有權限之外再收緊。取消勾選的角色不能進行該轉移，具有多個角色的人只要一個符合即可。</p>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="transitions">
+          <table>
+            <thead><tr><th scope="col">轉移</th><th v-for="(name, role) in roles" :key="role" scope="col">{{ name }}</th><th scope="col">須填理由</th></tr></thead>
+            <tbody>
+              <tr v-for="move in moves" :key="move">
+                <th scope="row">{{ moveName(move) }}<span v-if="nobody(move)" class="problem">沒有角色可以進行</span></th>
+                <td v-for="(name, role) in roles" :key="role"><label class="check"><input type="checkbox" :checked="!!form['role.' + move + '.' + role]"
+                  :aria-label="moveName(move) + '，' + name" @change="set('role.' + move + '.' + role, $event)"><span aria-hidden="true">{{ name }}</span></label></td>
+                <td><label class="check"><input type="checkbox" :checked="!!form['reason.' + move]" :aria-label="moveName(move) + '，須填理由'"
+                  @change="set('reason.' + move, $event)"><span aria-hidden="true">須填理由</span></label></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -237,6 +258,22 @@ h3, legend { margin: 20px 0 4px; padding: 0; font-size: 15px; font-weight: 700; 
 .desk .check { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-weight: 400; }
 .check input { flex: none; width: 18px; height: 18px; }
 .desk [aria-invalid=true] { border-color: var(--danger); }
+.scroll { overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; }
+th:first-child { text-align: left; white-space: nowrap; }
+th .problem { display: block; font-weight: 400; }
+td .check { justify-content: center; margin: 0; }
+td .check span { display: none; }
+@media (max-width: 760px) {
+  table, tbody { display: block; }
+  thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 10px 0; }
+  tr th { grid-column: 1 / -1; border: 0; }
+  tr td { border: 0; padding: 4px 8px; }
+  td .check { justify-content: flex-start; }
+  td .check span { display: inline; }
+}
 .actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .actions .el-button { margin: 0; }
 /* The pinned save bar must not cover the field that receives focus. */

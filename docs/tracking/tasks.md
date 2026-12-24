@@ -32,6 +32,9 @@
 | CH-35 | 7 | done | 33、34 | 驗收 | 空環境重播 C1–C40 零略過，完成安裝、操作、復原指南及交付證據。站點私有驗收另記。 |
 | CH-36 | 後續 | done | 35 | 部署 | Compose 可選用內含 Python 與 Raggle client 的映像，在唯讀容器內完成事發版本查證。發布包內的轉接器可直接執行。 |
 | CH-37 | 後續 | done | 35 | 維護 | 移除 Python 原型。程式、部署與文件改用 Raggle 新名稱，既有證據編號不變。 |
+| CH-38 | 後續 | done | 35 | 資料 | 以索引清除操作收據，兩萬筆時不再逐筆全文比對。未審核的提案可設定保存天數。 |
+| CH-39 | 後續 | done | 35 | 附件 | 單獨刪除附件，列出並重用既有辨識結果。 |
+| CH-40 | 後續 | done | 35 | 畫面 | 全域搜尋、案件狀態轉移規則設定，統計日期改採站點時區。 |
 
 ## 領取與交接
 
@@ -60,3 +63,4 @@
 | CH-35 | Claude（PM），2026-12-24 | [C1–C40 空庫重播](devlog/phase-7.md) | [部署端試點](handoff/start.md) |
 | CH-36 | Claude，2026-12-24 | [Compose 事發版本查證](devlog/phase-7.md#後續修正) | [部署端試點](handoff/start.md) |
 | CH-37 | Claude，2026-12-24 | [原型退場與 Raggle 更名](devlog/ch-37.md) | [部署端試點](handoff/start.md) |
+| CH-38、CH-39、CH-40 | Claude，2026-12-24 | [已知限制補強](devlog/ch-38.md) | [部署端試點](handoff/start.md) |

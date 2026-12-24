@@ -76,6 +76,7 @@ const { data, busy, error, notice, reload, save } = useDetail(() => id.value, lo
   proposed.value = ''
   tab.value = 'case'
 }, {
+  reason_required: '站點規定這個動作須填理由，請填寫後再送出。',
   invalid_article: '請填寫所有欄位。標題 200 字、其他欄位各 4,000 字以內。',
   invalid_audience: '找不到指定的團隊，請核對團隊代碼。',
   case_not_resolved: '案件已不是已解決或結案，暫時無法提出案例。',

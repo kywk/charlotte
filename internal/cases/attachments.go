@@ -44,9 +44,11 @@ type Attachment struct {
 	MediaType string `json:"mediaType"`
 	Bytes     int64  `json:"bytes"`
 	State     string `json:"state"`
+	// Whether the reader may delete it, unless its case is closed.
+	Removable bool `json:"removable,omitempty"`
 
-	owner, storeKey string
-	digest          []byte
+	owner, storeKey, creator string
+	digest                   []byte
 }
 
 type ticket struct {
@@ -54,6 +56,9 @@ type ticket struct {
 	State  string `json:"state"`
 	Reason string `json:"reason,omitempty"`
 	Clues  *Clues `json:"clues,omitempty"`
+	// Only listed results say how and when they were asked for.
+	Method    string     `json:"method,omitempty"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
 }
 
 func (s *server) registerAttachments() {
@@ -62,7 +67,9 @@ func (s *server) registerAttachments() {
 		a, err := q.attachment(q.r.PathValue("id"), "")
 		return result{status: 200, data: a}, err
 	})
+	s.handle("DELETE "+uploadPath+"/{id}", deleteAttachment)
 	s.handle(contentRoute, s.download)
+	s.handle("GET "+uploadPath+"/{id}/recognitions", listRecognitions)
 	s.handle("POST "+uploadPath+"/{id}/recognitions", requestRecognition)
 	s.handle("GET /api/v1/jobs/{id}", getTicket)
 }
@@ -70,10 +77,17 @@ func (s *server) registerAttachments() {
 // Reading applies the retention period at once instead of waiting for the purge.
 const selectAttachment = `SELECT a.id,a.name,a.media_type,a.bytes,
  CASE WHEN a.created_at<$2 THEN 'expired' ELSE a.state END,
- coalesce(a.draft_id,a.case_id,''),a.store_key,a.digest FROM attachments a WHERE a.tenant_id=$1`
+ coalesce(a.draft_id,a.case_id,''),a.store_key,a.digest,a.creator_id FROM attachments a WHERE a.tenant_id=$1`
 
 func (a *Attachment) scan(row pgx.Row) error {
-	return row.Scan(&a.ID, &a.Name, &a.MediaType, &a.Bytes, &a.State, &a.owner, &a.storeKey, &a.digest)
+	return row.Scan(&a.ID, &a.Name, &a.MediaType, &a.Bytes, &a.State, &a.owner, &a.storeKey, &a.digest, &a.creator)
+}
+
+// removable lets people take back what they uploaded. On a case a lead may too.
+// Nobody but its creator ever reads the attachments of a draft.
+func (a Attachment) removable(by identity.Actor) bool {
+	return slices.Contains(by.Permissions, "cases:write") && (a.creator == by.UserID ||
+		slices.Contains(by.Roles, "support_lead") || slices.Contains(by.Roles, "engineering_lead"))
 }
 
 func (q *request) attachmentCutoff() (time.Time, error) {
@@ -97,6 +111,7 @@ func (q *request) attachment(id, lock string) (Attachment, error) {
   AND (c.system_id IS NULL OR EXISTS(SELECT FROM team_systems ts WHERE
   (ts.tenant_id,ts.team_id,ts.system_id)=(c.tenant_id,c.team_id,c.system_id))) AND `+caseKept+`)) `+lock,
 		q.actor.TenantID, cutoff, id, q.actor.UserID, q.actor.TeamIDs))
+	a.Removable = a.removable(q.actor)
 	return a, err
 }
 
@@ -120,6 +135,7 @@ func (q *request) attached(column string, owners ...string) (map[string][]Attach
 		if err := a.scan(rows); err != nil {
 			return nil, err
 		}
+		a.Removable = a.removable(q.actor)
 		out[a.owner] = append(out[a.owner], a)
 	}
 	return out, rows.Err()
@@ -344,7 +360,7 @@ func (q *request) recordUpload(u upload, storeKey string) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	a := Attachment{Name: u.Name, MediaType: u.MediaType, Bytes: int64(len(u.body)), State: "scanning"}
+	a := Attachment{Name: u.Name, MediaType: u.MediaType, Bytes: int64(len(u.body)), State: "scanning", Removable: true}
 	err = q.tx.QueryRow(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'scan_attachment',$11) RETURNING id)
  INSERT INTO attachments(tenant_id,draft_id,case_id,creator_id,name,media_type,bytes,digest,store_key,created_at,job_id)
  SELECT $1,nullif($2,''),nullif($3,''),$4,$5,$6,$7,$8,$9,$10,id FROM queued
@@ -463,6 +479,28 @@ func (q *request) dropDraft(id string) error {
 	return err
 }
 
+// deleteAttachment takes it out of reach at once, like dropDraft. The purge job
+// then removes the file, its recognized text and the receipts that name it.
+func deleteAttachment(q *request) (result, error) {
+	a, err := q.attachment(q.r.PathValue("id"), "FOR UPDATE OF a")
+	if err != nil {
+		return result{}, err
+	}
+	if !a.Removable {
+		return result{}, fail(403, "forbidden")
+	}
+	var closed bool
+	err = q.tx.QueryRow(q.ctx, "SELECT EXISTS(SELECT FROM case_files WHERE tenant_id=$1 AND id=$2 AND status='closed')",
+		q.actor.TenantID, a.owner).Scan(&closed)
+	if err == nil && closed {
+		err = fail(409, "case_closed")
+	}
+	if err == nil {
+		_, err = q.tx.Exec(q.ctx, "UPDATE attachments SET state='expired',draft_id=NULL,case_id=NULL WHERE tenant_id=$1 AND id=$2", q.actor.TenantID, a.ID)
+	}
+	return result{status: 204}, err
+}
+
 func requestRecognition(q *request) (result, error) {
 	var in struct {
 		Method        string `json:"method"`
@@ -523,6 +561,24 @@ func recognizer(tenant, method, id string) (sites.Site, error) {
 	return sites.Site{}, fail(422, "provider_required")
 }
 
+// The stored state is already 'unknown' while the only request is under way.
+const ticketState = `CASE WHEN state='unknown' AND finished_at IS NULL THEN 'running' ELSE state END`
+
+// listRecognitions returns the latest results, so nobody has to send a file twice.
+func listRecognitions(q *request) (result, error) {
+	a, err := q.attachment(q.r.PathValue("id"), "")
+	if err != nil {
+		return result{}, err
+	}
+	rows, err := q.tx.Query(q.ctx, `SELECT id,`+ticketState+`,coalesce(reason,''),CASE WHEN $3 THEN clues END,method,created_at
+ FROM recognitions WHERE tenant_id=$1 AND attachment_id=$2 ORDER BY created_at DESC,id LIMIT 20`, q.actor.TenantID, a.ID, a.State == "available")
+	if err != nil {
+		return result{}, err
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ticket])
+	return result{status: 200, data: map[string]any{"items": items}}, err
+}
+
 func getTicket(q *request) (result, error) {
 	id := q.r.PathValue("id")
 	if !intakeID.MatchString(id) {
@@ -530,8 +586,7 @@ func getTicket(q *request) (result, error) {
 	}
 	t := ticket{ID: id}
 	var attachment string
-	// The stored state is already 'unknown' while the only request is under way.
-	err := q.tx.QueryRow(q.ctx, `SELECT attachment_id,CASE WHEN state='unknown' AND finished_at IS NULL THEN 'running' ELSE state END,
+	err := q.tx.QueryRow(q.ctx, `SELECT attachment_id,`+ticketState+`,
  coalesce(reason,''),clues FROM recognitions WHERE tenant_id=$1 AND id=$2`, q.actor.TenantID, id).
 		Scan(&attachment, &t.State, &t.Reason, &t.Clues)
 	if err != nil {

@@ -13,6 +13,7 @@ export interface Article {
   caseId?: string
   reviewedAt?: string
   reviewReason?: string
+  expiresAt?: string
 }
 export const emptyProposal = () => ({
   open: false, title: '', symptoms: '', confirmedCause: '', solution: '', everyone: false, teams: [] as string[], others: '',

@@ -133,6 +133,8 @@ test('撤權後清除案件內容', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('alert')).toContainText('資料不存在或已無權存取')
   await expect(page.getByText('合成回覆案件')).toHaveCount(0)
   await expect(page.getByRole('link', { name: '返回工作台' })).toBeVisible()
+  // The refusal has the session checked too. A second check is skipped until that ends.
+  await expect(page.getByRole('button', { name: '重新驗證' })).toHaveAttribute('aria-busy', 'false')
 
   await page.route('**/api/v1/me', route => route.fulfill({ status: 401, json: { code: 'unauthenticated' } }))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))

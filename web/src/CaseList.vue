@@ -13,7 +13,7 @@ const session = useSession()
 const desk = useDesk()
 const prefs = usePreferences()
 const shown = (column: Column) => prefs.data?.columns.includes(column) ?? true
-const { busy, error, run } = useOperation()
+const { busy, error, run } = useOperation({ reason_required: '站點規定認領須填理由，請開啟案件後操作。' })
 const rows = shallowRef<Summary[]>([])
 const checked = shallowRef<string[]>([])
 const owner = shallowRef('')

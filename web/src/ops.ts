@@ -32,7 +32,7 @@ const auditActions: Record<string, string> = {
   'POST /cases': '受理案件', 'POST /cases/{id}/actions': '更新案件處理', 'POST /cases/{id}/replies': '記錄回覆',
   'POST /cases/batch-assign': '批次分派案件',
   'POST /cases/{id}/investigations': '補件或確認候選', 'POST /cases/{id}/investigations/{runId}/retry': '重試日誌來源',
-  'POST /attachments': '上傳附件', 'GET /attachments/{id}/content': '下載附件', 'POST /attachments/{id}/recognitions': '辨識附件',
+  'POST /attachments': '上傳附件', 'GET /attachments/{id}/content': '下載附件', 'DELETE /attachments/{id}': '刪除附件', 'POST /attachments/{id}/recognitions': '辨識附件',
   'POST /incidents': '登記系統異常', 'PATCH /incidents/{id}': '更新修復進度',
   'POST /incidents/{id}/cases': '關聯案件與系統異常', 'DELETE /incidents/{id}/cases/{caseId}': '解除案件與系統異常的關聯',
   'POST /knowledge': '提出案例', 'POST /knowledge/{id}/reviews': '審核案例',
@@ -60,8 +60,9 @@ export const categories = {
   analysis: { name: '分析結果', from: '結案' },
   case: { name: '整件案件（含附件、調查與通知）', from: '結案' },
   knowledge: { name: '歷史案例', from: '審核' },
+  proposal: { name: '未審核的提案', from: '提出' },
   audit: { name: '稽核紀錄', from: '操作' },
 }
 export type Category = keyof typeof categories
 
-export const time = (value: string) => new Date(value).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' })
+export const time = (value: string, timeZone?: string) => new Date(value).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23', timeZone })

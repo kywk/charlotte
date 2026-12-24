@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"charlotte/internal/files"
@@ -76,7 +75,7 @@ func (j job) purgeExpired(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	failed, more = errors.Join(failed, err), more || full
 	err = apply(purgeStep{"case", purgeCases}, purgeStep{"contact", purgeContacts}, purgeStep{"evidence", purgeEvidence},
-		purgeStep{"analysis", purgeAnalyses}, purgeStep{"knowledge", purgeArticles}, purgeStep{"audit", purgeAudit})
+		purgeStep{"analysis", purgeAnalyses}, purgeStep{"knowledge", purgeReviewed}, purgeStep{"proposal", purgeProposed}, purgeStep{"audit", purgeAudit})
 	if err = errors.Join(failed, err); err != nil {
 		return err
 	}
@@ -148,15 +147,10 @@ func collect(ctx context.Context, tx pgx.Tx, sql string, args ...any) ([]string,
 // dropReceipts removes stored answers that mention a resource at any depth. A
 // receipt repeats the whole case, so it would outlive what was cleared.
 func dropReceipts(ctx context.Context, tx pgx.Tx, tenant string, ids []string) error {
-	quoted := make([]string, len(ids))
-	for i, id := range ids {
-		quoted[i] = strings.ReplaceAll(id, ".", `\.`)
-	}
-	if len(quoted) == 0 {
+	if len(ids) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM operation_keys WHERE tenant_id=$1 AND result::text ~ $2`,
-		tenant, `"(`+strings.Join(quoted, "|")+`)"`)
+	_, err := tx.Exec(ctx, `DELETE FROM operation_keys WHERE tenant_id=$1 AND receipt_strings(result) && $2`, tenant, ids)
 	return err
 }
 
@@ -342,10 +336,18 @@ func purgeCases(ctx context.Context, tx pgx.Tx, tenant string, cutoff time.Time)
 }
 
 // purgeArticles includes the vector and history. A proposal has no review yet to age from.
-func purgeArticles(ctx context.Context, tx pgx.Tx, tenant string, cutoff time.Time) ([]string, bool, error) {
+func purgeReviewed(ctx context.Context, tx pgx.Tx, tenant string, cutoff time.Time) ([]string, bool, error) {
+	return purgeArticles(ctx, tx, tenant, cutoff, "status<>'proposed'", "reviewed_at")
+}
+
+func purgeProposed(ctx context.Context, tx pgx.Tx, tenant string, cutoff time.Time) ([]string, bool, error) {
+	return purgeArticles(ctx, tx, tenant, cutoff, "status='proposed'", "created_at")
+}
+
+func purgeArticles(ctx context.Context, tx pgx.Tx, tenant string, cutoff time.Time, condition, since string) ([]string, bool, error) {
 	ids, err := collect(ctx, tx, `DELETE FROM articles WHERE tenant_id=$1 AND id IN (
-  SELECT id FROM articles WHERE tenant_id=$1 AND status<>'proposed' AND reviewed_at<$2
-  ORDER BY reviewed_at,id LIMIT $3 FOR UPDATE SKIP LOCKED) RETURNING id`, tenant, cutoff, purgeBatch)
+  SELECT id FROM articles WHERE tenant_id=$1 AND `+condition+` AND `+since+`<$2
+  ORDER BY `+since+`,id LIMIT $3 FOR UPDATE SKIP LOCKED) RETURNING id`, tenant, cutoff, purgeBatch)
 	if err != nil {
 		return nil, false, err
 	}
