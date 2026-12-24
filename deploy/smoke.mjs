@@ -1,12 +1,12 @@
 // Drives the embedded workbench in a real browser for deploy/smoke.sh.
-//   node deploy/smoke.mjs file|trace <state directory>
+//   node deploy/smoke.mjs file|trace|restored <state directory>
 import { readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 
 const { chromium, expect } = createRequire(new URL('../web/package.json', import.meta.url))('@playwright/test')
 const [step, dir] = process.argv.slice(2)
 const { BASE_URL: baseURL, SMOKE_PASSWORD: password } = process.env
-if (!['file', 'trace'].includes(step) || !dir || !baseURL || !password) throw new Error('set BASE_URL and SMOKE_PASSWORD')
+if (!['file', 'trace', 'restored'].includes(step) || !dir || !baseURL || !password) throw new Error('set BASE_URL and SMOKE_PASSWORD')
 
 const session = dir + '/session.json'
 const receipt = dir + '/case.json'
@@ -27,11 +27,15 @@ try {
   })
   await page.goto('/')
 
-  if (step === 'file') {
+  // Sessions survive a restart, but never a restore.
+  if (step !== 'trace') {
     await page.getByLabel('租戶代碼').fill('smoke')
     await page.getByLabel('帳號', { exact: true }).fill('alex')
     await page.getByLabel('密碼', { exact: true }).fill(password)
     await page.getByRole('button', { name: '本機登入' }).click()
+    await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible()
+  }
+  if (step === 'file') {
     await page.getByRole('link', { name: '新增報案' }).click()
     const description = '合成安裝驗收　送出申請後逾時'
     await page.getByLabel('操作描述').fill(description)

@@ -48,13 +48,15 @@ builds=()
 for arch in amd64 arm64; do
     name="charlotte-$version-linux-$arch"
     package="$build/$name"
-    mkdir -p "$package/db" "$package/adapters"
+    mkdir -p "$package/db" "$package/adapters" "$package/recovery"
     # The time zones are built in, because calendars and log sources need them.
     GOARCH=$arch go build -trimpath -buildvcs=false -tags embedweb,timetzdata \
         -ldflags "-s -w -buildid= -X main.version=$version" -o "$package/charlotte" ./cmd/charlotte &
     builds+=($!)
     cp -R db/migration "$package/db/"
     cp adapters/knowledge.py adapters/ci_bundle.py "$package/adapters/"
+    printf '%s\n' "$version" >"$package/VERSION"
+    cp deploy/backup.sh deploy/restore.sh deploy/restore.sql "$package/recovery/"
     cp -R deploy/systemd deploy/compose deploy/charlotte.env.example "$package/"
     sed "s/CHARLOTTE_VERSION:-local/CHARLOTTE_VERSION:-$version/" deploy/compose/compose.yaml >"$package/compose/compose.yaml"
     packages+=("$name")
