@@ -37,6 +37,7 @@ type server struct {
 func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 	s := &server{mux, db, []byte(rand.Text())}
 	s.registerDrafts()
+	s.registerPreferences()
 	s.registerSettings()
 	s.registerSources()
 	s.handle(probeRoute, nil)
@@ -146,6 +147,9 @@ func permitted(a identity.Actor, path string, write bool) bool {
 	has := func(grant string) bool { return slices.Contains(a.Permissions, grant) }
 	resource, rest, _ := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
 	switch resource {
+	case "me":
+		// Every active member owns their preferences, whatever their other grants.
+		return path == preferencesPath
 	case "log-sources":
 		return has("sources:manage")
 	case "audit":
@@ -275,7 +279,7 @@ func (s *server) handle(pattern string, run handler) {
 			q.send(w)
 			return
 		}
-		if res.version > 0 || r.URL.Path == "/api/v1/settings" {
+		if res.version > 0 || r.URL.Path == "/api/v1/settings" || r.URL.Path == preferencesPath {
 			w.Header().Set("ETag", fmt.Sprintf(`"%d"`, res.version))
 		}
 		identity.Respond(w, res.status, res.data)
@@ -329,10 +333,15 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 			CaseIDs []string
 			// Set when the receipt holds a reference instead of the answer.
 			ArticleID string
+			// Set when the receipt only says that preferences were saved.
+			Preferences bool
 		}
 		if len(saved.Data) > 0 && saved.Data[0] == '{' {
 			if err := json.Unmarshal(saved.Data, &data); err != nil {
 				return result{}, err
+			}
+			if data.Preferences {
+				return getPreferences(q)
 			}
 			if data.ArticleID != "" {
 				return q.replayArticle(saved, data.ArticleID)

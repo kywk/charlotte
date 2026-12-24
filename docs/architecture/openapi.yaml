@@ -187,6 +187,58 @@ paths:
                 $ref: '#/components/schemas/Preference'
         default:
           $ref: '#/components/responses/Error'
+  /me/preferences:
+    get:
+      operationId: getPreferences
+      summary: 讀取自己的偏好
+      description: 任何有效成員皆可讀取自己在目前租戶的偏好。未儲存過時回版本 0 的預設值。
+      tags:
+      - preferences
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesView'
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+              description: 資源目前的帶引號版本
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: replacePreferences
+      summary: 整份取代自己的偏好
+      description: 未知的欄位、篩選鍵與值回 422。自由文字搜尋 q 不可儲存。
+      tags:
+      - preferences
+      parameters:
+      - $ref: '#/components/parameters/Idempotency'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesView'
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+              description: 資源目前的帶引號版本
+        default:
+          $ref: '#/components/responses/Error'
   /systems:
     get:
       operationId: listSystems
@@ -1872,6 +1924,63 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    Preferences:
+      type: object
+      additionalProperties: false
+      required:
+      - theme
+      - columns
+      properties:
+        theme:
+          type: string
+          enum: [light, dark, system]
+        columns:
+          type: array
+          description: 案件清單顯示的欄位。number 與 summary 必須包含。
+          uniqueItems: true
+          items:
+            type: string
+            enum: [number, summary, priority, owner, status, progress, due]
+        views:
+          type: array
+          maxItems: 20
+          description: 儲存的篩選。最多一組為預設。
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 50
+                description: 去除前後空白，不分大小寫不可重複。
+              default:
+                type: boolean
+              filters:
+                type: object
+                additionalProperties: false
+                properties:
+                  systemId: {type: string, pattern: '^[A-Za-z0-9._-]{1,128}$'}
+                  teamId: {type: string, pattern: '^[A-Za-z0-9._-]{1,128}$'}
+                  ownerId: {type: string, pattern: '^[A-Za-z0-9._-]{1,128}$'}
+                  priority: {type: string, enum: [P1, P2, P3, P4]}
+                  caseStatus: {type: string, enum: [new, queued, working, waiting, pending_reply, resolved, closed]}
+                  progress: {type: string, enum: [waiting_clues, searching, awaiting_candidate, verifying, analyzing, completed, insufficient, failed]}
+                  due: {type: string, enum: [overdue, first, resolution]}
+                  from: {type: string, format: date-time, description: 受理起日，絕對時間。}
+                  to: {type: string, format: date-time, description: 受理迄日，絕對時間，須晚於起日。}
+    PreferencesView:
+      allOf:
+      - $ref: '#/components/schemas/Preferences'
+      - type: object
+        required:
+        - version
+        properties:
+          version:
+            type: integer
+            minimum: 0
     Id:
       type: string
       pattern: ^[A-Za-z0-9._-]{1,128}$
