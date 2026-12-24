@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 
@@ -18,7 +19,7 @@ type Config struct {
 
 func ParseConfig(args []string, databaseURL, addr string) (Config, error) {
 	if len(args) != 1 || (args[0] != "api" && args[0] != "worker" && args[0] != "all") {
-		return Config{}, errors.New("usage: charlotte api|worker|all")
+		return Config{}, errors.New("usage: charlotte api|worker|all|version")
 	}
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -39,4 +40,19 @@ func ParseConfig(args []string, databaseURL, addr string) (Config, error) {
 		return Config{}, invalidURL
 	}
 	return Config{Mode: args[0], Addr: addr, Database: db}, nil
+}
+
+// ReadPassword takes the password from a file, so one secret can serve the
+// database, its migrations and this service. An empty path changes nothing.
+func (c Config) ReadPassword(path string) error {
+	if path == "" {
+		return nil
+	}
+	body, err := os.ReadFile(path)
+	password := strings.TrimRight(string(body), "\r\n")
+	if err != nil || password == "" {
+		return errors.New("cannot read CHARLOTTE_DATABASE_PASSWORD_FILE")
+	}
+	c.Database.ConnConfig.Password = password
+	return nil
 }

@@ -1,0 +1,50 @@
+[Unit]
+Description=Charlotte worker on port %i
+Wants=network-online.target
+After=network-online.target postgresql.service
+# The instance name is the port of its probes, for example charlotte-worker@8081.
+# It is set on the command line because EnvironmentFile overrides Environment.
+
+[Service]
+Type=exec
+User=charlotte
+Group=charlotte
+EnvironmentFile=/etc/charlotte/charlotte.env
+ExecStart=/usr/bin/env CHARLOTTE_ADDR=127.0.0.1:%i /opt/charlotte/current/charlotte worker
+Restart=on-failure
+RestartSec=5
+# A running job may take one more 30 second lease, after 10 seconds for open requests.
+TimeoutStopSec=60
+StateDirectory=charlotte charlotte/files
+StateDirectoryMode=0700
+UMask=0077
+LimitNOFILE=65536
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
