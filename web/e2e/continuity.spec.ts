@@ -82,6 +82,31 @@ test('認領只更新該列，已載入的下一頁不會消失', async ({ page 
   expect(reads).toBe(0)
 })
 
+test('較舊的待辦不在第一頁時仍計入並列出，數量失敗不影響清單', async ({ page }) => {
+  await login(page, tenant, 'bob')
+  const { record } = await send(page, '/cases', { description: '待辦合成案件 最早' })
+  const claimed = await page.request.post('/api/v1/cases/' + record.id + '/actions', {
+    headers: { 'X-Charlotte-CSRF': '1', 'Idempotency-Key': 'oldest', 'If-Match': `"${record.version}"` }, data: { action: 'claim' },
+  })
+  expect(claimed.status()).toBe(200)
+  for (let i = 0; i < 51; i++) await send(page, '/cases', { description: '待辦合成案件 ' + i })
+  await page.getByRole('searchbox', { name: '搜尋案件' }).fill('待辦合成案件')
+  await page.getByRole('button', { name: '查詢' }).click()
+  await expect(page.getByRole('button', { name: '全部 52' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '待認領 51' })).toBeVisible()
+  const oldest = page.getByRole('row').filter({ hasText: '待辦合成案件 最早' })
+  await expect(oldest).toHaveCount(0)
+  await page.getByRole('button', { name: '我的待辦 1' }).click()
+  await expect(oldest).toBeVisible()
+  await expect(page.getByRole('table').getByRole('link')).toHaveCount(1)
+
+  await page.route('**/api/v1/cases/summary?*', route => route.fulfill({ status: 503, json: { code: 'unavailable' } }))
+  await page.getByRole('button', { name: /^待認領/ }).click()
+  await expect(page.getByText('數量暫時無法讀取')).toBeVisible()
+  await expect(page.getByRole('table').getByRole('link')).toHaveCount(50)
+  await expect(page.getByRole('button', { name: '載入更多' })).toBeVisible()
+})
+
 test('慢速查詢時保留現有清單，失敗時不冒充新結果', async ({ page }) => {
   await login(page, tenant, 'bob')
   await send(page, '/cases', { description: '保留在畫面上的合成案件' })

@@ -446,6 +446,13 @@ paths:
         schema:
           type: string
           minLength: 1
+      - name: view
+        in: query
+        required: false
+        description: 待辦分類，不含已解決與已結案的案件。soon 為一小時內到期且未暫停計時。暫停的案件只在暫停前已逾期時列入 overdue。
+        schema:
+          type: string
+          enum: [mine, unclaimed, urgent, soon, overdue, reply]
       - name: from
         in: query
         required: false
@@ -493,6 +500,80 @@ paths:
                 type: string
                 minLength: 1
               description: 資源目前的帶引號版本
+        default:
+          $ref: '#/components/responses/Error'
+  /cases/summary:
+    get:
+      operationId: summarizeCases
+      summary: 符合條件的案件總數與各待辦分類筆數
+      tags:
+      - cases
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: 比對案號、外部編號、摘要、系統與調查線索。完整追蹤碼也會找到只記錄前綴的案件。
+        schema:
+          type: string
+          minLength: 1
+      - name: caseStatus
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/CaseStatus'
+      - name: progress
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Progress'
+      - name: teamId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: ownerId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: systemId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: priority
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Priority'
+      - name: due
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseCounts'
         default:
           $ref: '#/components/responses/Error'
   /cases/{id}:
@@ -4420,6 +4501,32 @@ components:
         nextCursor:
           type: string
           minLength: 1
+    CaseCounts:
+      type: object
+      additionalProperties: false
+      required: [all, mine, unclaimed, urgent, soon, overdue, reply]
+      properties:
+        all:
+          type: integer
+          minimum: 0
+        mine:
+          type: integer
+          minimum: 0
+        unclaimed:
+          type: integer
+          minimum: 0
+        urgent:
+          type: integer
+          minimum: 0
+        soon:
+          type: integer
+          minimum: 0
+        overdue:
+          type: integer
+          minimum: 0
+        reply:
+          type: integer
+          minimum: 0
     NotificationSummary:
       type: object
       additionalProperties: false

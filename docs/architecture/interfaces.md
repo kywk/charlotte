@@ -13,12 +13,12 @@
 | `GET /teams`、`GET /systems` | 客服、工程師及其主管具 `cases:read` 資格，取得所屬團隊與團隊可見的系統。案件另核對團隊與系統。 |
 | `GET /members`、`GET /members/{id}`、`POST /members`、`PATCH /members/{id}` | 須有 `members:manage`。管理員可將本租戶目錄中的身分加入成員、調整角色與團隊或停用。寫入帶操作鍵，更新另帶 If-Match。成功更新即撤銷該成員舊憑證。 |
 | `POST /intake/parse`、`/drafts` | 解析訊息供確認。草稿可新增、查詢、整份替換、捨棄。只有原作者可存取。 |
-| `/cases`、`/cases/{id}` | 建案、清單及詳情。可依案號、摘要、外部編號、角色範圍內的團隊與承辦人、系統、優先級、狀態、進度與受理期間查詢。due 可用 first、resolution、overdue 篩選首次、處理或任一逾期。 |
+| `/cases`、`/cases/summary`、`/cases/{id}` | 建案、清單及詳情。可依案號、摘要、外部編號、角色範圍內的團隊與承辦人、系統、優先級、狀態、進度與受理期間查詢。due 可用 first、resolution、overdue 篩選首次、處理或任一逾期。view 可用 mine、unclaimed、urgent、soon、overdue、reply 列出待辦，可與其他條件並用。summary 以相同條件回傳全部與各待辦的筆數，忽略 view。 |
 | `/cases/{id}/actions`、`/cases/{id}/replies`、`/cases/batch-assign` | 依 allowedActions 操作。回覆另記實際時間、管道與人工確認。主管批次分派以每筆 version 個別回報結果。 |
 | `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、確認候選及讀取歷次修訂。完整追蹤碼可直接查詢，前綴或錯誤碼需附事發時間。指定 candidateId 必須帶目前的 previousRunId 和 reason，不能同時補線索。 |
 | `POST /cases/{id}/investigations/{runId}/retry` | 工程人員傳入 reason 及選填的 sourceIds，省略時補查全部缺漏來源。回 202，沿用原調查修訂與查詢額度。 |
 | `/log-sources`、`/log-sources/{id}`、`POST /log-sources/{id}/test` | 管理員以 `sources:manage` 新增、查閱、PATCH 及停用[授權來源](../guides/operations.md)。連線測試只帶操作鍵和必要的授權表頭，回傳 ok、message 與 elapsedMs。 |
-| `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時通知關聯案件的承辦人。 |
+| `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。status 可用 active 列出所有未修復的異常。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時通知關聯案件的承辦人。 |
 | `GET /settings`、`PATCH /settings` | 管理員或客服主管可讀寫 calendar、transitions 及查詢限制 windowsMinutes、maxCalls、maxRounds、totalSeconds。分析管道 provider 僅具 `members:manage` 者可讀寫，null 表示停用，未獲部署核准時回 422。轉移規則可收緊特定來源與目標狀態的角色及理由要求。remindMinutes 為期限前的提醒時間。通知目的地、辨識、向量模型與保存天數同樣僅具 `members:manage` 者可讀寫，須在 `approved` 列出的核准範圍內。 |
 | `POST /attachments`、`GET /attachments/{id}`、`/attachments/{id}/content` | 以 multipart 上傳到自己的草稿或可寫的案件，draftId 與 caseId 擇一。下載前重驗授權、掃描狀態與內容摘要。 |
 | `POST /attachments/{id}/recognitions`、`GET /jobs/{id}` | 送出辨識並查詢結果。外部服務須帶 `allowExternal: true`。回傳的線索不會自動寫入案件。 |

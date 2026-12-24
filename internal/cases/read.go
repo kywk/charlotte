@@ -2,6 +2,7 @@ package cases
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -41,7 +42,10 @@ func (q *request) visibleCase(id string) error {
 const selectCase = `SELECT c.id,c.number,c.version,c.summary,c.status,c.priority,c.team_id,coalesce(c.owner_id,''),
  coalesce(c.system_id,''),c.received_at,c.updated_at,c.period_start,c.calendar,c.policy_version,
  c.first_due,c.resolution_due,c.waiting_since,c.first_reply_at,c.resolved_at,c.intake,
- i.id,i.revision,i.progress FROM case_files c CROSS JOIN LATERAL
+ i.id,i.revision,i.progress FROM ` + caseFrom
+
+// caseFrom pairs each visible case with its latest investigation.
+const caseFrom = `case_files c CROSS JOIN LATERAL
  (SELECT id,revision,progress FROM investigations WHERE tenant_id=c.tenant_id AND case_id=c.id
  ORDER BY revision DESC LIMIT 1) i WHERE ` + caseScope
 
@@ -100,6 +104,70 @@ func (f file) expired(p policy, category string, now time.Time) bool {
 	return f.Status == "closed" && f.Updated.Before(p.cutoff(category, now))
 }
 
+const (
+	caseOpen = `c.status NOT IN ('resolved','closed')`
+	paused   = `(c.waiting_since IS NOT NULL AND (c.calendar->>'pauseOnWaiting')::boolean)`
+	// While paused an open clock can only be overdue if it was already due on entry.
+	cutoff            = `(CASE WHEN ` + paused + ` THEN c.waiting_since ELSE $13::timestamptz END)`
+	firstOverdue      = `(c.first_reply_at IS NULL AND c.first_due<=` + cutoff + `)`
+	resolutionOverdue = `(c.resolved_at IS NULL AND c.resolution_due<=` + cutoff + `)`
+	caseOverdue       = `(` + firstOverdue + ` OR ` + resolutionOverdue + `)`
+)
+
+// caseViews are the to-do lists of the workbench. They expect the parameters of caseFilter.
+var caseViews = map[string]string{
+	"mine":      `(` + caseOpen + ` AND c.owner_id=$14)`,
+	"unclaimed": `(c.owner_id IS NULL AND c.status IN ('new','queued'))`,
+	"urgent":    `(` + caseOpen + ` AND c.priority='P1')`,
+	// A paused clock does not run, so nothing is about to be missed.
+	"soon": `(` + caseOpen + ` AND NOT ` + paused + ` AND NOT ` + caseOverdue + ` AND
+ (c.first_reply_at IS NULL AND c.first_due<=$13::timestamptz+interval '1 hour' OR
+ c.resolved_at IS NULL AND c.resolution_due<=$13::timestamptz+interval '1 hour'))`,
+	"overdue": `(` + caseOpen + ` AND ` + caseOverdue + `)`,
+	"reply":   `(c.status='pending_reply')`,
+}
+
+// caseFilter continues the WHERE of selectCase with the filters of the request.
+func (q *request) caseFilter(before int64) (string, []any, error) {
+	v := q.r.URL.Query()
+	var from, to *time.Time
+	for key, value := range map[string]**time.Time{"from": &from, "to": &to} {
+		if v.Has(key) {
+			t, err := time.Parse(time.RFC3339, v.Get(key))
+			if err != nil {
+				return "", nil, fail(400, "invalid_time")
+			}
+			*value = &t
+		}
+	}
+	where := ` AND ($3::bigint=0 OR c.number<$3)
+ AND ($4='' OR strpos(lower(c.summary || ' CS-' || lpad(c.number::text,greatest(6,length(c.number::text)),'0') || ' ' || coalesce(c.intake->>'externalRef','')),lower($4))>0
+  OR EXISTS(SELECT FROM systems s WHERE (s.tenant_id,s.id)=(c.tenant_id,c.system_id) AND strpos(lower(s.id || ' ' || s.name),lower($4))>0)
+  OR EXISTS(SELECT FROM (SELECT c.intake->'clues' UNION ALL SELECT clues FROM investigations WHERE (tenant_id,case_id)=(c.tenant_id,c.id)) AS found(clues)
+   WHERE strpos(lower(concat_ws(' ',clues->>'traceId',clues->>'tracePrefix',clues->>'errorCode',clues->>'reference')),lower($4))>0
+    -- A full trace also finds the cases that only know how it starts.
+    OR starts_with(lower($4),lower(nullif(clues->>'tracePrefix','')))))
+ AND ($5='' OR c.status=$5) AND ($6='' OR i.progress=$6) AND ($7='' OR c.team_id=$7)
+ AND ($8='' OR c.owner_id=$8) AND ($9='' OR c.system_id=$9) AND ($10='' OR c.priority=$10)
+ AND ($11::timestamptz IS NULL OR c.received_at>=$11)
+ AND ($12::timestamptz IS NULL OR c.received_at<$12)
+ AND $13::timestamptz IS NOT NULL AND $14::text IS NOT NULL`
+	args := []any{q.actor.TenantID, q.actor.TeamIDs, before, v.Get("q"), v.Get("caseStatus"), v.Get("progress"), v.Get("teamId"), v.Get("ownerId"), v.Get("systemId"), v.Get("priority"), from, to,
+		q.now, q.actor.UserID}
+	switch v.Get("due") {
+	case "":
+	case "overdue":
+		where += " AND " + caseOverdue
+	case "first":
+		where += " AND " + firstOverdue
+	case "resolution":
+		where += " AND " + resolutionOverdue
+	default:
+		return "", nil, fail(400, "invalid_due")
+	}
+	return where, args, nil
+}
+
 func listCases(q *request) (result, error) {
 	after, limit, err := q.page()
 	if err != nil {
@@ -112,49 +180,18 @@ func listCases(q *request) (result, error) {
 			return result{}, fail(400, "invalid_cursor")
 		}
 	}
-	v := q.r.URL.Query()
-	var from, to *time.Time
-	for key, value := range map[string]**time.Time{"from": &from, "to": &to} {
-		if v.Has(key) {
-			t, err := time.Parse(time.RFC3339, v.Get(key))
-			if err != nil {
-				return result{}, fail(400, "invalid_time")
-			}
-			*value = &t
+	where, args, err := q.caseFilter(before)
+	if err != nil {
+		return result{}, err
+	}
+	if view := q.r.URL.Query().Get("view"); view != "" {
+		condition, ok := caseViews[view]
+		if !ok {
+			return result{}, fail(400, "invalid_view")
 		}
+		where += " AND " + condition
 	}
-	query := selectCase + ` AND ($3::bigint=0 OR c.number<$3)
- AND ($4='' OR strpos(lower(c.summary || ' CS-' || lpad(c.number::text,greatest(6,length(c.number::text)),'0') || ' ' || coalesce(c.intake->>'externalRef','')),lower($4))>0
-  OR EXISTS(SELECT FROM systems s WHERE (s.tenant_id,s.id)=(c.tenant_id,c.system_id) AND strpos(lower(s.id || ' ' || s.name),lower($4))>0)
-  OR EXISTS(SELECT FROM (SELECT c.intake->'clues' UNION ALL SELECT clues FROM investigations WHERE (tenant_id,case_id)=(c.tenant_id,c.id)) AS found(clues)
-   WHERE strpos(lower(concat_ws(' ',clues->>'traceId',clues->>'tracePrefix',clues->>'errorCode',clues->>'reference')),lower($4))>0
-    -- A full trace also finds the cases that only know how it starts.
-    OR starts_with(lower($4),lower(nullif(clues->>'tracePrefix','')))))
- AND ($5='' OR c.status=$5) AND ($6='' OR i.progress=$6) AND ($7='' OR c.team_id=$7)
- AND ($8='' OR c.owner_id=$8) AND ($9='' OR c.system_id=$9) AND ($10='' OR c.priority=$10)
- AND ($11::timestamptz IS NULL OR c.received_at>=$11)
- AND ($12::timestamptz IS NULL OR c.received_at<$12)`
-	// While paused an open clock can only be overdue if it was already due on entry.
-	const cutoff = `(CASE WHEN c.waiting_since IS NOT NULL AND (c.calendar->>'pauseOnWaiting')::boolean
- THEN c.waiting_since ELSE $13::timestamptz END)`
-	const first = `(first_reply_at IS NULL AND first_due<=` + cutoff + `)`
-	const resolution = `(resolved_at IS NULL AND resolution_due<=` + cutoff + `)`
-	args := []any{q.actor.TenantID, q.actor.TeamIDs, before, v.Get("q"), v.Get("caseStatus"), v.Get("progress"), v.Get("teamId"), v.Get("ownerId"), v.Get("systemId"), v.Get("priority"), from, to}
-	switch v.Get("due") {
-	case "":
-	case "overdue":
-		query += " AND (" + first + " OR " + resolution + ")"
-	case "first":
-		query += " AND " + first
-	case "resolution":
-		query += " AND " + resolution
-	default:
-		return result{}, fail(400, "invalid_due")
-	}
-	if v.Get("due") != "" {
-		args = append(args, q.now)
-	}
-	rows, err := q.tx.Query(q.ctx, query+" ORDER BY c.number DESC LIMIT "+strconv.Itoa(limit+1), args...)
+	rows, err := q.tx.Query(q.ctx, selectCase+where+" ORDER BY c.number DESC LIMIT "+strconv.Itoa(limit+1), args...)
 	if err != nil {
 		return result{}, err
 	}
@@ -175,6 +212,24 @@ func listCases(q *request) (result, error) {
 	}
 	page["items"] = items
 	return result{status: 200, data: page}, rows.Err()
+}
+
+// summarizeCases counts what each view would list under the same filters.
+func summarizeCases(q *request) (result, error) {
+	where, args, err := q.caseFilter(0)
+	if err != nil {
+		return result{}, err
+	}
+	names := slices.Sorted(maps.Keys(caseViews))
+	counts := map[string]*int64{"all": new(int64)}
+	columns, targets := "count(*)", []any{counts["all"]}
+	for _, name := range names {
+		counts[name] = new(int64)
+		columns += ",count(*) FILTER (WHERE " + caseViews[name] + ")"
+		targets = append(targets, counts[name])
+	}
+	err = q.tx.QueryRow(q.ctx, "SELECT "+columns+" FROM "+caseFrom+where, args...).Scan(targets...)
+	return result{status: 200, data: counts}, err
 }
 
 func getCase(q *request) (result, error) {

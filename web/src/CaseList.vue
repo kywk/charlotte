@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue'
 import { ElButton } from 'element-plus'
 import { json, type Choice } from './api'
 import { countdown, moment, soon, useNow } from './clock'
@@ -25,30 +25,39 @@ const cursor = shallowRef('')
 const now = useNow()
 const mayAssign = computed(() => session.canWrite && session.user?.roles.some(role =>
   role === 'support_lead' || role === 'engineering_lead'))
-const selected = computed(() => visible.value.filter(row => checked.value.includes(row.id)))
+const selected = computed(() => rows.value.filter(row => checked.value.includes(row.id)))
 
-function active(row: Summary) {
-  return row.status !== 'closed' && row.status !== 'resolved'
-}
 function claimable(row: Summary) {
   return !row.ownerId && (row.status === 'new' || row.status === 'queued')
 }
-function remaining(row: Summary) {
-  return Math.min(...[row.firstReplyDue, row.resolutionDue].flatMap(due => due ? [Date.parse(due)] : [])) - now.value
+// The server lists and counts these, so that a to-do is never missed for being on a later page.
+const views = [
+  { key: '', name: '全部' }, { key: 'mine', name: '我的待辦' }, { key: 'unclaimed', name: '待認領' },
+  { key: 'urgent', name: '緊急' }, { key: 'soon', name: '即將逾期', title: '一小時內到期，不含暫停計時的案件' },
+  { key: 'overdue', name: '已逾期' }, { key: 'reply', name: '待回覆' },
+]
+const counts = shallowRef<Record<string, number>>()
+const uncounted = shallowRef(false)
+let counting = new AbortController()
+onScopeDispose(() => counting.abort())
+
+/** The numbers follow the filters. The list does not wait for them. */
+async function count() {
+  counting.abort()
+  const { signal } = counting = new AbortController()
+  const params = new URLSearchParams(applied)
+  params.delete('view')
+  try {
+    const next = await json<Record<string, number>>('/cases/summary?' + params, { signal })
+    if (signal.aborted) return
+    counts.value = next
+    uncounted.value = false
+  } catch {
+    if (signal.aborted) return
+    counts.value = undefined
+    uncounted.value = true
+  }
 }
-const shortcuts = computed(() => {
-  const open = rows.value.filter(active)
-  return [
-    { name: '全部', items: rows.value },
-    { name: '我的待辦', items: open.filter(r => r.ownerId === session.user?.userId) },
-    { name: '待認領', items: open.filter(claimable) },
-    { name: '緊急', items: open.filter(r => r.priority === 'P1') },
-    { name: '即將逾期', items: open.filter(r => remaining(r) >= 0 && remaining(r) <= 3600000) },
-    { name: '已逾期', items: open.filter(r => remaining(r) < 0) },
-    { name: '待回覆', items: open.filter(r => r.status === 'pending_reply') },
-  ]
-})
-const visible = computed(() => shortcuts.value.find(s => s.name === desk.quick)?.items ?? rows.value)
 
 const deadlines = (row: Summary) => [['首次回應', row.firstReplyDue], ['處理', row.resolutionDue]]
   .flatMap(([name, due]) => due ? [{ name, due, left: countdown(due, now.value), at: moment(due, now.value),
@@ -62,6 +71,8 @@ async function load(signal: AbortSignal, more = false) {
     for (const [key, value] of Object.entries(desk.filters)) {
       if (value) applied.set(key, key === 'from' || key === 'to' ? new Date(value).toISOString() : value)
     }
+    if (desk.quick) applied.set('view', desk.quick)
+    void count()
   }
   const params = new URLSearchParams(applied)
   if (more && cursor.value) params.set('cursor', cursor.value)
@@ -90,6 +101,17 @@ function search(clear = false) {
   void run(signal => load(signal))
 }
 
+function choose(view: string) {
+  results.value = []
+  desk.quick = view
+  void run(signal => load(signal))
+}
+
+// Deadlines pass while the page is open.
+watch(now, () => {
+  if (loaded.value && !document.hidden) void count()
+})
+
 function moreCases() {
   void run(signal => load(signal, true))
 }
@@ -109,6 +131,7 @@ function claim(row: Summary) {
     // Only this row changed. Reading the list again would drop the loaded pages and the place in them.
     rows.value = rows.value.map(old => old.id === record.id ? record : old)
     results.value = [row.number + ' 已認領']
+    void count()
   })
 }
 
@@ -160,10 +183,9 @@ void run(async signal => {
     <h2>案件清單</h2>
     <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">回到上次案件 {{ desk.lastNumber }}</RouterLink>
     <div class="tools tabs">
-      <ElButton v-for="s in shortcuts" :key="s.name" :disabled="busy"
-        :aria-pressed="(desk.quick || '全部') === s.name" :title="s.name === '即將逾期' ? '一小時內到期' : undefined"
-        @click="desk.quick = s.name; checked = []">{{ s.name }} <b>{{ s.items.length }}</b></ElButton>
-      <small v-if="cursor" class="partial">篩選與數量僅含已載入案件</small>
+      <ElButton v-for="view in views" :key="view.key" :disabled="busy" :aria-pressed="desk.quick === view.key" :title="view.title"
+        @click="choose(view.key)">{{ view.name }} <b>{{ counts?.[view.key || 'all'] ?? '–' }}</b></ElButton>
+      <small v-if="uncounted" class="partial">數量暫時無法讀取</small>
     </div>
     <form autocomplete="off" @submit.prevent="search()">
       <fieldset :disabled="busy">
@@ -217,7 +239,7 @@ void run(async signal => {
           <tr v-for="n in 6" :key="n" class="ghost"><td colspan="7"><i></i><i></i></td></tr>
         </tbody>
         <tbody v-else>
-          <tr v-for="row in visible" :key="row.id">
+          <tr v-for="row in rows" :key="row.id">
             <td v-if="mayAssign" class="c-select"><input v-model="checked" type="checkbox" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
             <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
               <div>{{ row.summary }}</div>
@@ -237,8 +259,7 @@ void run(async signal => {
       </table>
     </div>
     <p v-if="busy" role="status">處理中…</p>
-    <p class="empty" v-else-if="loaded && !visible.length && !error">{{ cursor && rows.length ? '已載入的案件中沒有符合的項目，請載入更多。'
-      : desk.quick === '我的待辦' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
+    <p class="empty" v-else-if="loaded && !rows.length && !error">{{ desk.quick === 'mine' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
     <ElButton v-if="cursor" :disabled="busy" @click="moreCases">載入更多</ElButton>
   </section>
 </template>
@@ -274,7 +295,7 @@ td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
 summary { cursor:pointer; color:var(--accent); margin-top:14px; }
 .tabs { border-bottom:1px solid var(--line); gap:4px; padding-bottom:12px; }
 .tabs .el-button { padding:0 11px; border:0; background:transparent; color:var(--muted); }
-.tabs b { margin-left:7px; font-variant-numeric:tabular-nums; }
+.tabs b { display:inline-block; min-width:2ch; margin-left:5px; font-variant-numeric:tabular-nums; }
 .tabs .el-button:hover, .tabs .el-button[aria-pressed=true] { background:var(--tint); color:var(--accent); }
 .query { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
 .query label { flex:1 1 110px; margin:0; min-width:0; font-size:14px; }
