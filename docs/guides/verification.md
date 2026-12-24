@@ -103,3 +103,11 @@ python3 -B -m fixtures.raggle.release go test -count=1 -tags integration,faultre
 ```
 
 核對 web、alpha、beta、gamma 各自發布成功。前端回滾後，關閉 AI 與開啟合成模型各報一案，核對四個版本、gamma 拋錯、唯一通報與認領，保存定位、投遞及認領耗時。Husky 使用收集器替身。真實平台、正式模型及值班試點另行驗收。
+
+## CH-43 私有管道預檢
+
+在隔離工作樹執行 `go build -o .local/charlotte-preflight ./cmd/charlotte-preflight`（先建立 .local）。只把工具帶入部署端，由部署端注入與 Worker 相同的 CHARLOTTE_ANALYSIS_SITES、CHARLOTTE_RECOGNITION_SITES、代理設定及 CHARLOTTE_PREFLIGHT_TENANT。執行 `.local/charlotte-preflight`，不在命令列傳憑證。
+
+預檢只在本機建立分析用戶端並檢查多模態來源，不連線、不讀資料庫、不送案件。逐租戶執行，llm、a2a、corgi 和 multimodal 都為 ok 時退出碼為 0。missing 表示未配置，invalid 表示設定無法使用，duplicate 表示同一分析目的地無法唯一選擇授權。只有部分管道的站點仍可使用已啟用功能，但無法據此完成四項驗收。
+
+通過後仍須核對 DNS、正式 Project ID、名片、簽章、回條和實際租戶選擇。在部署端用合成案件各送一次，逐輪記錄受理、查件與引用結果。送件後中斷回應時，直連 A2A 若沒有任務識別碼應維持 unknown，Corgi 依原訊息識別碼查回。核對遠端受理次數，禁止重送。以合成圖檔確認多模態辨識與使用者確認流程，結果留在部署端。
