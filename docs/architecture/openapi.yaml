@@ -673,6 +673,54 @@ paths:
                 $ref: '#/components/schemas/RunRef'
         default:
           $ref: '#/components/responses/Error'
+  /routing/directory:
+    get:
+      operationId: getDirectory
+      responses:
+        '200': {description: 目錄版本、當班預覽或寫入版本}
+        '409': {description: version_conflict}
+        '422': {description: invalid_directory}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putDirectory
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [rules]}
+      responses:
+        '200': {description: 目錄版本、當班預覽或寫入版本}
+        '409': {description: version_conflict}
+        '422': {description: invalid_directory}
+        default: {$ref: '#/components/responses/Error'}
+  /routing/rotations:
+    put:
+      operationId: putRotations
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [shifts]}
+      responses:
+        '200': {description: 目錄版本、當班預覽或寫入版本}
+        '409': {description: version_conflict}
+        '422': {description: invalid_directory}
+        default: {$ref: '#/components/responses/Error'}
+  /cases/{id}/routing:
+    get:
+      operationId: getRoutePreview
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: 目錄版本、當班預覽或寫入版本}
+        '409': {description: version_conflict}
+        '422': {description: invalid_directory}
+        default: {$ref: '#/components/responses/Error'}
   /cases/{id}/fault-graph:
     get:
       operationId: faultGraph

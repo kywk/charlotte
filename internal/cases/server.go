@@ -40,6 +40,7 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 	s.registerPreferences()
 	s.registerSettings()
 	s.registerSources()
+	s.registerRouting()
 	s.handle("GET /api/v1/cases/{id}/fault-graph", faultGraph)
 	s.handle(probeRoute, nil)
 	s.handle("POST /api/v1/cases/{id}/investigations/{runId}/retry", retryInvestigation)
@@ -148,6 +149,8 @@ func permitted(a identity.Actor, path string, write bool) bool {
 	has := func(grant string) bool { return slices.Contains(a.Permissions, grant) }
 	resource, rest, _ := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
 	switch resource {
+	case "routing":
+		return has("members:manage")
 	case "me":
 		// Every active member owns their preferences, whatever their other grants.
 		return path == preferencesPath

@@ -444,6 +444,16 @@ func TestFaultGraphC44(t *testing.T) {
 	if len(safe.Nodes) != 1 || safe.Nodes[0].Service != "驗證" || safe.Nodes[0].Operation != "" || len(safe.Edges) > 0 {
 		t.Fatal(safe)
 	}
+	admin := caseBrowser(t, base, password, "admin")
+	setupDuty(t, admin)
+	var p struct {
+		Token, Team, Target string
+		Manual              bool
+	}
+	alice.caseJSON(alice.caseRequest(c.path+"/routing", "", "", nil), &p, 200)
+	if p.Manual || p.Token == "" || p.Team != "desk" || p.Target != graph.Candidates[0].Target {
+		t.Fatal(p)
+	}
 	if os.Getenv("CHARLOTTE_BROWSER") == "1" {
 		workbench(t, "http://"+address(t), base, password, "fault.spec.ts")
 	}

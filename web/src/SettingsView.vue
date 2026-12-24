@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { ElButton } from 'element-plus'
+import RoutingAdmin from "./RoutingAdmin.vue"
 import { json, roles } from './api'
 import { priorities } from './desk'
 import { categories, channels, type Category } from './ops'
@@ -91,6 +92,7 @@ const limits = [
 </script>
 
 <template>
+  <RoutingAdmin />
   <small>ADMINISTRATION</small>
   <div class="bar">
     <h1>站點設定</h1>
