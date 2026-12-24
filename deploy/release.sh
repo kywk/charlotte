@@ -41,8 +41,8 @@ for image in "$POSTGRES_IMAGE" "$FLYWAY_IMAGE" "$RUNTIME_IMAGE" "$PYTHON_IMAGE" 
     grep -qrF -- "$image" deploy/compose || fail "deploy/compose does not use $image"
 done
 
-[[ -n "${DOGSTACK_CHECKOUT:-}" ]] || fail "Set DOGSTACK_CHECKOUT to a Raggle (formerly Dogstack) repository"
-git -C "$DOGSTACK_CHECKOUT" archive "$DOGSTACK_COMMIT" dogstack | tar -x -C adapters
+[[ -n "${RAGGLE_CHECKOUT:-}" ]] || fail "Set RAGGLE_CHECKOUT to a Raggle repository"
+git -C "$RAGGLE_CHECKOUT" archive "$RAGGLE_COMMIT" raggle | tar -x -C adapters
 
 npm ci --no-audit --no-fund --silent --prefix web
 npm run build --silent --prefix web >&2
@@ -57,7 +57,7 @@ for arch in amd64 arm64; do
         -ldflags "-s -w -buildid= -X main.version=$version" -o "$package/charlotte" ./cmd/charlotte &
     builds+=($!)
     cp -R db/migration "$package/db/"
-    cp -R adapters/knowledge.py adapters/ci_bundle.py adapters/requirements.txt adapters/dogstack "$package/adapters/"
+    cp -R adapters/knowledge.py adapters/ci_bundle.py adapters/requirements.txt adapters/raggle "$package/adapters/"
     printf '%s\n' "$version" >"$package/VERSION"
     cp deploy/backup.sh deploy/restore.sh deploy/restore.sql "$package/recovery/"
     cp -R deploy/systemd deploy/compose deploy/charlotte.env.example "$package/"

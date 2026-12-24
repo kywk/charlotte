@@ -2,7 +2,7 @@
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)
 
-本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。[第 4 批](../tracking/devlog/phase-4.md)接入 Bloodhound 成品與 Dogstack，工程師按事件查證事發版本。[第 5 批](../tracking/devlog/phase-5.md)接入三種分析管道、受限補查、引用重驗與唯讀 MCP。[第 6 批](../tracking/devlog/phase-6.md)加入附件辨識、案例知識、通知外送、統計與保存期限。[第 7 批](../tracking/devlog/phase-7.md)補齊九畫面的鍵盤與窄螢幕操作、個人偏好、[正式部署](../guides/deployment.md)、觀測與復原。
+本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。[第 4 批](../tracking/devlog/phase-4.md)接入 Bloodhound 成品與 Raggle，工程師按事件查證事發版本。[第 5 批](../tracking/devlog/phase-5.md)接入三種分析管道、受限補查、引用重驗與唯讀 MCP。[第 6 批](../tracking/devlog/phase-6.md)加入附件辨識、案例知識、通知外送、統計與保存期限。[第 7 批](../tracking/devlog/phase-7.md)補齊九畫面的鍵盤與窄螢幕操作、個人偏好、[正式部署](../guides/deployment.md)、觀測與復原。
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
   Match -->|待補線索| Cases
   Match -->|已辨識| Events["事件時間線"]
   Events --> Resolve["事發版本與程式查證"]
-  Resolve -->|Python client| DS["Dogstack 部署歷程與 RAG"]
+  Resolve -->|Python client| DS["Raggle 部署歷程與 RAG"]
   Resolve -->|比對版本與清單| CG["CodeGraph 與同版證據"]
   CI["各服務 CI · Bloodhound 腳本"] --> DS
   CI --> CG
@@ -68,7 +68,7 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 | 邊界 | 輸入 | 回傳 |
 |---|---|---|
 | [多座 ELK](log-sources.md) | 各來源授權範圍與時間窗，依線索選用完整 ID、前綴或錯誤碼。補查使用選定的完整 ID 或獲准的關聯識別。 | 事件來源、參照、時間、服務、識別碼、可用的版本提示，以及逐來源與整體查詢完整度。 |
-| Dogstack 轉接器 | 讀者與用途、服務、環境、事件時間、可用的實例與建置識別。 | 候選部署版本、可讀快照及其摘要、符號、錯誤碼關聯、檢索命中與缺口。 |
+| Raggle 轉接器 | 讀者與用途、服務、環境、事件時間、可用的實例與建置識別。 | 候選部署版本、可讀快照及其摘要、符號、錯誤碼關聯、檢索命中與缺口。 |
 | 同版 CI 證據 | 已授權快照、服務、commit、快照內容摘要與對應建置清單。 | 可核對的呼叫關係及來源位置。無法配對時保留缺口。 |
 | [歷史案例](../adr/0007-reviewed-case-knowledge.md) | 允許分享的範圍、去識別化的症狀與查證線索。 | 經人工確認且獲准分享的案例參照、過往原因與解法，與本案事實分列。 |
 | AI 原因分析 | 遮罩後的事件與獲准的程式證據、證據代號、可用的補查種類。 | 附證據代號的假設、待補資料、查證建議或補查請求。 |
@@ -77,8 +77,8 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 
 ## 版本與檢索
 
-1. [Bloodhound 提供的服務建置腳本](../adr/0003-versioned-evidence.md)產生同一 Git 版本的 Dogstack v3 快照、CodeGraph 索引與清單。CD 另行登記實際上下線時間、環境、實例與產物。CI 完成時間無法代表部署生效時間。
-2. Charlotte 以 `incident-analysis` 用途透過 Dogstack 的 `resolve_deployment` 逐事件查版本。若並存版本無法區分或尚未產出快照，保留候選及缺口，不以最新版或預覽版填補。
+1. [Bloodhound 提供的服務建置腳本](../adr/0003-versioned-evidence.md)產生同一 Git 版本的 Raggle v3 快照、CodeGraph 索引與清單。CD 另行登記實際上下線時間、環境、實例與產物。CI 完成時間無法代表部署生效時間。
+2. Charlotte 以 `incident-analysis` 用途透過 Raggle 的 `resolve_deployment` 逐事件查版本。若並存版本無法區分或尚未產出快照，保留候選及缺口，不以最新版或預覽版填補。
 3. 在授權的固定版本內，以 `get` 查堆疊符號，或用 `locate_error` 沿 `raises` 關聯查拋錯位置。接著用 `graph` 與同版 CodeGraph 核對關係，再以 `search` 混合檢索補充可能相關的操作與程式位置。靜態呼叫關係只代表可能路徑，實際有無執行須對照事件。
 4. 讀取同版索引前核對服務、commit、清單及快照摘要。索引缺漏或不符時停用該份補充，保留原來的事件與已驗證的知識庫結果。
 
@@ -86,7 +86,7 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 
 ## 背景分析
 
-[分析管道](../adr/0004-analysis-providers.md)由後台指定。後端可直接呼叫 OpenAI 相容端點，直接透過 A2A 派工，或先經 Corgi 探索專案內可用的 Agent 再透過 A2A 派工。新版不再使用原型的任務送件與結果參照格式。
+[分析管道](../adr/0004-analysis-providers.md)由後台指定。後端可直接呼叫 OpenAI 相容端點，直接透過 A2A 派工，或先經 Corgi 探索專案內可用的 Agent 再透過 A2A 派工。
 
 三種管道一律遵循[取證順序與結構化分析契約](analysis.md)。摘要、事實、原因假設、疑似系統、影響範圍、支持與反對證據、待補資料、查證建議及客服回覆各自成欄。
 

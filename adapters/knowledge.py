@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Query one case revision using the deployment's restricted Dogstack reader."""
+"""Query one case revision using the deployment's restricted Raggle reader."""
 import json
 from contextlib import ExitStack
 from datetime import datetime
@@ -7,12 +7,12 @@ from pathlib import Path
 import sys
 
 import psycopg
-from dogstack.access import ReaderIdentity
-from dogstack.deployment import resolve_deployment
-from dogstack.embeddings import OpenAIProvider
-from dogstack.graph import graph, locate_error
-from dogstack.read import get
-from dogstack.search import search
+from raggle.access import ReaderIdentity
+from raggle.deployment import resolve_deployment
+from raggle.embeddings import OpenAIProvider
+from raggle.graph import graph, locate_error
+from raggle.read import get
+from raggle.search import search
 
 import ci_bundle
 
@@ -35,7 +35,7 @@ def visible(entity, roles):
 
 
 def locations(db, reader, binding, event, ref, bundle):
-    """Only Dogstack-returned proof IDs may unlock an incident annotation."""
+    """Only Raggle-returned proof IDs may unlock an incident annotation."""
     roles = set(binding.get("roles", []))
     version = dict(service=ref.service, commit=ref.commit)
     found, gaps, methods = [], [], {}
@@ -47,6 +47,7 @@ def locations(db, reader, binding, event, ref, bundle):
         file, line = proof.get("file"), proof.get("line")
         if not file or not line or not bundle.contains(file, line, symbol):
             return False
+        # The prefix predates the rename. Evidence IDs are derived from it, so it must stay.
         location = dict(**version, snapshotRef=f"dogstack:{ref.service}:{ref.commit}",
                         digest=ref.content_digest, file=file, line=line, symbol=symbol)
         row = dict(event=event["id"], summary=summary, basis=basis, location=location)

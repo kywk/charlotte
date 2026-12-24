@@ -12,8 +12,8 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 import psycopg
-from dogstack.deployment import record_deployment
-from dogstack.embeddings import OpenAIProvider, embed_snapshot
+from raggle.deployment import record_deployment
+from raggle.embeddings import OpenAIProvider, embed_snapshot
 
 from .seed import sandbox
 
@@ -29,6 +29,8 @@ DATA = {
 
 
 def publish(storage, writers):
+    # Bloodhound still uses the old names of Raggle.
+    os.environ["DOGSTACK_CHECKOUT"] = os.environ["RAGGLE_CHECKOUT"]
     sys.path.insert(0, str(Path(os.environ["BLOODHOUND_CHECKOUT"]) / "tests"))
     from ci_incident import CI, build
 
@@ -38,7 +40,7 @@ def publish(storage, writers):
         mode = ["preview"] if run == "preview" else ["release", "--skip-embed"]
         subprocess.run(["sh", CI / "backend.sh", *mode, "--service", service, "--repo", args.repo,
                         "--commit", args.commit, "--bundle", args.bundle, "--select"],
-                       env={**os.environ, "DOGSTACK_DSN": writers[service]}, check=True)
+                       env={**os.environ, "RAGGLE_DSN": writers[service], "DOGSTACK_DSN": writers[service]}, check=True)
 
     def at(hm):
         return datetime.fromisoformat("2026-01-02T" + hm + ":00Z") if hm else None
@@ -118,8 +120,8 @@ def main():
     if workspace not in root.parents or not (root / ".git").is_file() or Path(".local").is_symlink():
         raise RuntimeError("run from a disposable worktree under ~/workspace")
     Path(".local").mkdir(exist_ok=True)
-    migrations = Path(os.environ["DOGSTACK_CHECKOUT"]) / "db/migrations"
-    dsn = os.environ.pop("DOGSTACK_TEST_DSN")
+    migrations = Path(os.environ["RAGGLE_CHECKOUT"]) / "db/migrations"
+    dsn = os.environ.pop("RAGGLE_TEST_DSN")
     with sandbox(dsn, migrations, DATA) as (writers, readers, admin), TemporaryDirectory(dir=".local") as tmp:
         storage = Path(tmp).resolve()
         publish(storage, writers)

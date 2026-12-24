@@ -72,7 +72,7 @@ func TestProviderSettings(t *testing.T) {
 	}
 }
 
-// The adapter stands in for dogstack. It returns one location per event unless
+// The adapter stands in for Raggle. It returns one location per event unless
 // the viewer is listed in the revoked file next to its config.
 const locationAdapter = `#!/usr/bin/env python3
 import json, sys

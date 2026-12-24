@@ -1,6 +1,6 @@
 # charlotte 工作規範
 
-Charlotte 以 Go、Vue 3 與 PostgreSQL 重建報案系統。從[開工交接](docs/tracking/handoff/start.md)接續，沿用[領域詞彙](GLOSSARY.md)與[架構決策](docs/adr/)。舊 Python 原型供合成回歸對照。
+Charlotte 以 Go、Vue 3 與 PostgreSQL 重建報案系統。從[開工交接](docs/tracking/handoff/start.md)接續，沿用[領域詞彙](GLOSSARY.md)與[架構決策](docs/adr/)。
 
 需求以 [規格](docs/requirements/spec.md) 為準。介面變更先讀 [架構](docs/architecture/overview.md)，排程與分工見 [實作計畫](docs/tracking/implementation-plan.md) 與 [任務](docs/tracking/tasks.md)。依工作類型載入下列細則。
 

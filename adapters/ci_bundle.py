@@ -1,4 +1,4 @@
-"""Read a published Bloodhound incident index for an authorized Dogstack snapshot."""
+"""Read a published Bloodhound incident index for an authorized Raggle snapshot."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import json
 from pathlib import Path
 import re
 import sqlite3
-from dogstack.snapshot import validate_snapshot
-from dogstack.store import SnapshotRef
+from raggle.snapshot import validate_snapshot
+from raggle.store import SnapshotRef
 
 
 def _require(ok):

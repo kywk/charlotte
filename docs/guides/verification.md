@@ -4,21 +4,21 @@
 
 ## 第 1–7 批完整重播
 
-沿用下節的空庫、工具與隔離條件。使用 Bloodhound `0554d19`、Dogstack `d993fcd` 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `DOGSTACK_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Dogstack CLI 與套件、CodeGraph、JDK 21，並依 Dogstack 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `DOGSTACK_TEST_DSN`。禁止連向共用環境。
+沿用下節的空庫、工具與隔離條件。使用 Bloodhound `0554d19`、[versions.sh](../../deploy/versions.sh) 指定的 Raggle commit 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `RAGGLE_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Raggle CLI 與套件、CodeGraph、JDK 21，並依 Raggle 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `RAGGLE_TEST_DSN`。禁止連向共用環境。
 
 所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–7 批。
 
 ```sh
-python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
+python3 -B -m fixtures.raggle.versions bash deploy/check.sh
 ```
 
-[合成發布](../../fixtures/dogstack/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Dogstack 容器、資料目錄及工作樹。
+[合成發布](../../fixtures/raggle/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Raggle 容器、資料目錄及工作樹。
 
 要驗證 Compose 映像內的轉接器時，設定 `CHARLOTTE_TEST_IMAGE=charlotte:<版本>-versions`，同一套案例會改在唯讀、無特權的容器內查證。
 
 C38 的還原案例會在本機 Docker 的測試資料庫內執行 `pg_dump` 與 `pg_restore`。瀏覽器案例一律連到內嵌前端的執行檔，單獨執行時須先 `npm run build`，再以 `-tags embedweb` 建置。安裝方式另依[部署指南](deployment.md#驗收發布包)驗收。
 
-第 5、6 批的模型、Agent、辨識、向量、郵件與 Webhook 使用協定替身，不需外部帳號。Dogstack 套件以可編輯模式安裝（`uv pip install -e "$DOGSTACK_CHECKOUT"`），否則找不到擷取器。
+第 5、6 批的模型、Agent、辨識、向量、郵件與 Webhook 使用協定替身，不需外部帳號。Raggle 套件以可編輯模式安裝（`uv pip install -e "$RAGGLE_CHECKOUT"`），否則找不到擷取器。
 
 | 檢查 | 觀察結果 |
 |---|---|
@@ -77,13 +77,13 @@ git worktree remove "$run"
 
 | 入口 | 觀察內容 | 既有參考 |
 |---|---|---|
-| 公開 HTTP API | 由兩個租戶、不同角色送出相同及衝突請求。驗證狀態、回應欄位、歷程、可見性和副作用。 | [原型重播](../../tests/test_replay.py)、[流程測試](../../tests/test_workflow.py) |
-| 受控來源 | 使用不同欄位、時區及識別範圍的多個 HTTP 替身，記錄收到的查詢。注入逾時、截斷、重複及撤權。 | [ELK 測試](../../tests/test_elk.py) |
-| PostgreSQL、CI 與背景工作 | Flyway 建立空庫，匯入合成快照、回滾與並存部署。兩個 Worker 競爭、原程序中斷後由新程序恢復。 | [Dogstack 整合](../../tests/test_dogstack_integration.py)、[背景重播](../../tests/test_background.py) |
+| 公開 HTTP API | 由兩個租戶、不同角色送出相同及衝突請求。驗證狀態、回應欄位、歷程、可見性和副作用。 | [案件](../../tests/service/cases_test.go)、[異常](../../tests/service/incidents_test.go) |
+| 受控來源 | 使用不同欄位、時區及識別範圍的多個 HTTP 替身，記錄收到的查詢。注入逾時、截斷、重複及撤權。 | [日誌來源](../../tests/service/sources_test.go)、[調查](../../tests/service/chain_test.go) |
+| PostgreSQL、CI 與背景工作 | Flyway 建立空庫，匯入合成快照、回滾與並存部署。兩個 Worker 競爭、原程序中斷後由新程序恢復。 | [版本查證](../../tests/service/versions_test.go)、[還原與中斷](../../tests/service/recovery_test.go) |
 | 瀏覽器 | 同案以兩角色登入，驗證主題、鍵盤、手機、圖表連動與離頁恢復。網路回應不可含該角色無權閱讀的欄位。 | [畫面範例](../architecture/workbench.md) |
 | 外部協定 | 以合成 Agent、模型及通知收件端核對送件欄位、目的地、重送、拒讀與零外送。 | [介面邊界](../architecture/interfaces.md) |
 
-使用受控時鐘重播擴窗、SLA、期限、撤權與清理。只有測試需要的少量外部系統用替身，公開案例不能依賴私有網路、付費模型或站點憑證。原型測試只代表舊版基準，新版必須從實際公開入口驗證。
+使用受控時鐘重播擴窗、SLA、期限、撤權與清理。只有測試需要的少量外部系統用替身，公開案例不能依賴私有網路、付費模型或站點憑證。一律從實際公開入口驗證。
 
 ## 文件檢查
 

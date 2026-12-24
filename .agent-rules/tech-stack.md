@@ -7,7 +7,7 @@
 | 服務 | Go 模組化單體，API 與 Worker 可合併或分離。REST 契約見 [OpenAPI](../docs/architecture/openapi.yaml)。 |
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus。可內嵌 Go。 |
 | 儲存 | PostgreSQL、Flyway、pgvector。附件使用私有本機檔案或 S3 相容服務。 |
-| 調查 | 多座 ELK 唯讀、Dogstack Python 轉接器、Bloodhound 同版 CodeGraph。 |
+| 調查 | 多座 ELK 唯讀、Raggle Python 轉接器、Bloodhound 同版 CodeGraph。 |
 | AI 與身分 | OpenAI 相容模型、直接或 Corgi A2A、唯讀 MCP。OIDC、OAuth 2.0 及獨立部署帳號。 |
 | 維運 | Linux、systemd、Docker Compose、OpenTelemetry、Prometheus。 |
 

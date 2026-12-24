@@ -19,7 +19,7 @@ func TestVersionEvidence(t *testing.T) {
 	}
 	config := os.Getenv("CHARLOTTE_TEST_BINDING")
 	if !filepath.IsAbs(config) {
-		t.Fatal("run with fixtures.dogstack.versions")
+		t.Fatal("run with fixtures.raggle.versions")
 	}
 	t.Setenv("CHARLOTTE_KNOWLEDGE_ADAPTER", adapter)
 	t.Setenv("CHARLOTTE_KNOWLEDGE_CONFIG", config)

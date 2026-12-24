@@ -9,8 +9,8 @@
 │   ├── tech-stack.md  # 技術選型
 │   ├── tracking.md  # 工作追蹤
 │   └── verification.md  # 成果驗收
-├── adapters/  # Dogstack 授權查詢與正式建置驗證
-├── fixtures/dogstack/  # 一次性資料庫與合成服務發布
+├── adapters/  # Raggle 授權查詢與正式建置驗證
+├── fixtures/raggle/  # 一次性資料庫與合成服務發布
 ├── cmd/charlotte/  # api、worker、all 入口
 ├── internal/
 │   ├── cases/  # 受理、調查、異常、附件、知識、統計與設定 API
