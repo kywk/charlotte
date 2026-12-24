@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Charlotte controlled evidence policy",
+  "type": "object",
+  "required": ["tenant","service","repo","commit","run","profile","storage","root","configDigest","audiences","environment"],
+  "properties": {
+    "tenant": {"$ref":"#/$defs/key"},
+    "service": {"$ref":"#/$defs/key"},
+    "run": {"$ref":"#/$defs/key"},
+    "repo": {"type":"string","minLength":1},
+    "commit": {"type":"string","pattern":"^[a-f0-9]{40}$"},
+    "profile": {"enum":["frontend","backend"]},
+    "storage": {"type":"string","pattern":"^/"},
+    "root": {"type":"string","pattern":"^/"},
+    "environment": {"type":"string","minLength":1},
+    "configDigest": {"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},
+    "audiences": {"type":"array","items":{"enum":["staff","policyholder","sales_agent"]}},
+    "approvedManifest": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "consumer": {"type":"string"},
+    "workspace": {"type":"string"},
+    "project": {"type":"string"},
+    "embedding": {"type":"object","required":["model","dimensions","base_url"],"properties":{
+      "model":{"type":"string"},"dimensions":{"type":"integer","minimum":1},"base_url":{"type":"string","format":"uri"}
+    },"additionalProperties":false}
+  },
+  "additionalProperties":false,
+  "$defs":{"key":{"type":"string","pattern":"^[A-Za-z0-9_-]+$"}}
+}

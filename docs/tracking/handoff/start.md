@@ -1,15 +1,6 @@
 # Charlotte 接手入口
 
-**開發從第 8 批 CH-44 開始，先交付前後端發版取證腳本。** 2026-12-25 的設計基準為 Charlotte `8a0057c`。第 8–13 批目前只有文件，尚未實作。目標為客服在 A 回報、B 轉傳、C 失敗時能直接通知 C，並追蹤至認領。
-
-## 第 8 批開工清單
-
-1. 先依下方開工順序讀取規則，在[任務表](../tasks.md)核對 CH-44 可領後標記 active。讀[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程與腳本契約](../../architecture/fault-routing.md)、[索引交接](../../architecture/index-contract.md)、[批次計畫](../implementation-plan.md)及[驗收 C41–C43](../../requirements/acceptance.md)。
-2. 先看 [合成發布](../../../fixtures/raggle/versions.py)、[查證入口](../../../adapters/knowledge.py)與[清單驗證](../../../adapters/ci_bundle.py)。現有重播依賴合成建置輔助程式，新腳本須能從實際的合成前端及後端 checkout 獨立建置。既有 C1、C4、C15、C34 持續回歸。
-3. 只讀核對相鄰專案的規範與當前版本。Raggle `46d7f8d` 看 `docs/guides/snapshots.md`、`docs/guides/cli.md`、`raggle/deployment.py`。Bloodhound `81598e5` 看 `docs/examples/ci/README.md` 與兩個服務入口。Husky `ba8e003` 看 `docs/api/plugin-pipelines.md` 的本機整合版差異。這些是設計時參照，實作要記錄實測版本。外部介面缺口另列，不直接修改其他專案。
-4. 先寫 C41 的可重播合成驗收，打通 build、verify，接著發布、部署與唯讀查證，補齊 C42、C43。只交付 Charlotte 端可攜腳本、測資、操作文件及驗證。Husky 正式範本留 CH-53，不連正式服務。
-5. 相鄰專案的 workspace 路徑可能是符號連結。先用 pwd -P 核對，在實體 `~/workspace/tests/charlotte/` 下建立本次隔離副本，所有產物、快取、容器掛載及私有 local/ 都留在副本範圍。遵循[驗收指南](../../guides/verification.md)，分開記錄已通過、未執行與阻塞。
-6. 完成後在 devlog 記錄重播命令、版本、結果與清理，更新本頁及任務表。僅在依賴完成時釋出 CH-45、CH-53，優先接續第 9 批。提交前載入 smart-commit。
+第 8 批 [CH-44](../devlog/ch-44.md) 已交付。接續第 9 批 CH-45、CH-46，另可領 CH-53。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。四服務依[發版指南](../../guides/evidence.md)用 Raggle cb15913。第 8–13 批整合分支為 feature/fault-routing，每批快轉合併並做必要整合，最後完整驗收再合回 main。Raggle feature/service-deployer 最後合回 feat/multimodal-retrieval。
 
 ## 正式升級前仍須完成 CH-43
 

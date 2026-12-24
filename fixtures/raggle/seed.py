@@ -9,7 +9,7 @@ from psycopg.conninfo import make_conninfo
 
 
 @contextmanager
-def sandbox(admin_dsn, migrations, data):
+def sandbox(admin_dsn, migrations, data, *, deployers=None):
     prefix = f"charlotte_p3_{token_hex(5)}"
     database = sql.Identifier(prefix)
     admin_test_dsn = make_conninfo(admin_dsn, dbname=prefix)
@@ -44,6 +44,9 @@ def sandbox(admin_dsn, migrations, data):
                     name, writers[service] = role(f"ci_{number}", "dogstack_ci")
                     db.execute("INSERT INTO service (id, dataset_id, ci_role) VALUES (%s, %s, %s)",
                                (service, dataset, name))
+                    if deployers is not None:
+                        cd, deployers[service] = role(f"cd_{number}", "dogstack_cd")
+                        db.execute("UPDATE service SET cd_role=%s WHERE id=%s", (cd, service))
                 readers = {}
                 for number, (consumer, binding) in enumerate(data["consumers"].items()):
                     name, readers[binding["dsn_env"]] = role(f"reader_{number}", "dogstack_app")

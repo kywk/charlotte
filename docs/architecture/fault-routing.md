@@ -25,7 +25,7 @@ flowchart LR
 
 ### 可直接執行的發版腳本交付契約
 
-CH-44 在 Charlotte 的 deploy 下交付可獨立打包的命令列入口、參數 schema、固定工具版本、範例設定、操作指南與合成重播。由服務 CI 或受控發布端執行，無須啟動 Charlotte。沿用[索引交接](index-contract.md)，提供 Raggle 可直接驗證、匯入、查詢的 v3 快照。不得自行寫 Raggle 資料表。下列為新入口的子命令設計，尚未實作。
+CH-44 在 Charlotte 的 deploy 下交付可獨立打包的命令列入口、參數 schema、固定工具版本、範例設定、操作指南與合成重播。由服務 CI 或受控發布端執行，無須啟動 Charlotte。沿用[索引交接](index-contract.md)，提供 Raggle 可直接驗證、匯入、查詢的 v3 快照。不得自行寫 Raggle 資料表。操作方式見[發版指南](../guides/evidence.md)。
 
 | 子命令 | 必要輸入 | 行為與可觀察結果 |
 |---|---|---|
