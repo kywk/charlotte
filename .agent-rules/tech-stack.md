@@ -8,7 +8,7 @@
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus。可內嵌 Go。 |
 | 儲存 | PostgreSQL、Flyway、pgvector。附件使用私有本機檔案或 S3 相容服務。 |
 | 調查 | 多座 ELK 唯讀、Raggle Python 轉接器、Bloodhound 同版 CodeGraph。 |
-| AI 與身分 | OpenAI 相容模型、直接或 Corgi A2A、唯讀 MCP。OIDC、OAuth 2.0 及獨立部署帳號。 |
+| AI 與身分 | 出站的模型、直接或 Corgi A2A 經 [Rudy](https://github.com/kywk/rudy)。唯讀 MCP。OIDC、OAuth 2.0 及獨立部署帳號。 |
 | 維運 | Linux、systemd、Docker Compose、OpenTelemetry、Prometheus。 |
 
 第 1 批核對工具鏈與部署端支援版本，將實測版本固定在建置及相依管理設定，後續同步維護。

@@ -86,7 +86,7 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 
 ## 背景分析
 
-[分析管道](../adr/0004-analysis-providers.md)由後台指定。後端可直接呼叫 OpenAI 相容端點，直接透過 A2A 派工，或先經 Corgi 探索專案內可用的 Agent 再透過 A2A 派工。
+[分析管道](../adr/0004-analysis-providers.md)由後台指定。後端可直接呼叫 OpenAI 相容端點，直接透過 A2A 派工，或先經 Corgi 探索專案內可用的 Agent 再透過 A2A 派工。連線、A2A 協定、名片與回條驗證由 [Rudy](https://github.com/kywk/rudy) 處理，授權、遮罩、引用核對與任務恢復由 Charlotte 負責。
 
 三種管道一律遵循[取證順序與結構化分析契約](analysis.md)。摘要、事實、原因假設、疑似系統、影響範圍、支持與反對證據、待補資料、查證建議及客服回覆各自成欄。
 

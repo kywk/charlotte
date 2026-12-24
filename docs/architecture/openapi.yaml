@@ -3591,12 +3591,14 @@ components:
         project:
           type: string
           minLength: 1
+          description: Corgi 的正式 Project ID，不可填 slug。
         alias:
           type: string
           minLength: 1
         credentialRef:
           type: string
           pattern: ^[A-Za-z0-9._-]{1,128}$
+          description: 部署端憑證的參照名稱。mode 為 corgi 時須設定，否則回 422 provider_not_authorized。
         timeoutMs:
           type: integer
           minimum: 1

@@ -2,7 +2,7 @@
 
 追蹤入口為本表。[完整規格](../requirements/spec.md) · [合成驗收](../requirements/acceptance.md) · [批次計畫](implementation-plan.md) · [接手前先讀](handoff/start.md)
 
-**目前交付**　[第 7 批發布與復原](devlog/phase-7.md)已驗收，規格內的任務全部完成。後續事項見[接手前先讀](handoff/start.md)。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，程式已移除。
+**目前交付**　[第 7 批發布與復原](devlog/phase-7.md)已驗收，規格內的任務全部完成。進行中的是 CH-43 的最後階段，見[接手前先讀](handoff/start.md)。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，程式已移除。
 
 - `ready-for-agent` 可領取，`planned` 待依賴，`active` 已領，`blocked` 有具體阻塞，`done` 已有驗收紀錄。領取後寫執行人、日期與證據連結。
 - 依賴欄使用 CH 編號。依賴完成後才轉可領取。主責表示工作角色，可由同一 Agent 依序完成。提交與驗收按[專案細則](../../.agent-rules/tracking.md)執行。
@@ -37,7 +37,7 @@
 | CH-40 | 後續 | done | 35 | 畫面 | 全域搜尋、案件狀態轉移規則設定，統計日期改採站點時區。 |
 | CH-41 | 後續 | done | 39 | 附件 | 多個辨識服務可供選擇，中斷上傳留下的檔案自動清除，發布包驗收確認 clamd 會封鎖惡意檔案。 |
 | CH-42 | 後續 | done | 36 | 整合 | Agent 讀取候選不等版本查證。改用支援符號層級的 Raggle 重播。 |
-| CH-43 | 後續 | active | 42 | 整合 | AI 通訊改用 Rudy，分四階段。前 3 階段的程式已完成，待完整驗收。 |
+| CH-43 | 後續 | active | 42 | 整合 | AI 通訊改用 Rudy，分四階段。前 3 階段的程式已合入 `main`（`41963c4`），第 4 階段驗收未開始。 |
 
 ## 領取與交接
 
