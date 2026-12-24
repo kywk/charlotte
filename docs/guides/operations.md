@@ -1,6 +1,6 @@
 # 部署、資料保存與營運
 
-第 6 批沿用本機測試部署及服務入口。下方部署拓樸為完整目標，前端內嵌、Linux 發布、systemd、Compose 與完整追蹤留待第 7 批。
+正式安裝請見[安裝正式版本](deployment.md)。以下啟動方式供本機開發與測試使用。
 
 ## 啟動方式
 
@@ -24,20 +24,21 @@ go build -o .local/charlotte ./cmd/charlotte
 npm ci --prefix web
 ```
 
-[版本檔](../../deploy/versions.sh) 固定含 pgvector 的 PostgreSQL 16 映像（以摘要鎖定）和 Flyway 13.13.0。Docker 預設位址池用盡時，以 `CHARLOTTE_DB_SUBNET` 指定空閒網段。資料庫只開放本機隨機埠，`url` 的輸出含密碼，不記入日誌。Flyway 只讀掛載 [db/migration](../../db/migration/)。`bash deploy/db.sh psql` 接受標準輸入的 SQL。空庫不附任何租戶或預設密碼。
+[版本檔](../../deploy/versions.sh) 固定含 pgvector 的 PostgreSQL 16 映像和 Flyway 13.13.0，皆以摘要鎖定。Docker 預設位址池用盡時，以 `CHARLOTTE_DB_SUBNET` 指定空閒網段。資料庫只開放本機隨機埠，`url` 的輸出含密碼，不記入日誌。Flyway 只讀掛載 [db/migration](../../db/migration/)。`bash deploy/db.sh psql` 接受標準輸入的 SQL。空庫不附任何租戶或預設密碼。
 
 | 目的 | 同一組環境變數下的前景命令 |
 |---|---|
 | API 和 Worker 合併 | `.local/charlotte all` |
 | 分離 API | `.local/charlotte api` |
 | 分離 Worker | `CHARLOTTE_ADDR=127.0.0.1:8081 .local/charlotte worker`，額外 Worker 各用不同埠 |
+| 內嵌工作台 | 先執行 `npm run build --prefix web`，再以 `go build -tags embedweb -o .local/charlotte ./cmd/charlotte` 建置，由 API 位址直接開啟 |
 | Vue 工作台 | `npm run dev --prefix web -- --host 127.0.0.1 --port 5173 --strictPort`，開啟 `http://127.0.0.1:5173` |
 
-選擇合併或分離模式。各程序使用獨立終端並繼承上述環境。預設監聽 `127.0.0.1:8080`，變更 API 位址時同步指定 Vite 的 `CHARLOTTE_PROXY`。以 SIGINT 或 SIGTERM 停止，Worker 會停止領取並給執行中工作最多一個租約的時間。關閉前端與服務後執行 `bash deploy/db.sh down`。此命令保留工作樹內的密碼與工作樹外的 PostgreSQL 資料，可由原工作樹再次啟動。
+選擇合併或分離模式。各程序使用獨立終端並繼承上述環境。預設監聽 `127.0.0.1:8080`，變更 API 位址時同步指定 Vite 的 `CHARLOTTE_PROXY`。資料庫密碼可改放檔案，以 `CHARLOTTE_DATABASE_PASSWORD_FILE` 指定，優先於網址內的密碼。以 SIGINT 或 SIGTERM 停止，Worker 會停止領取並給執行中工作最多一個租約的時間。關閉前端與服務後執行 `bash deploy/db.sh down`。此命令保留工作樹內的密碼與工作樹外的 PostgreSQL 資料，可由原工作樹再次啟動。
 
 **身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 7 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V7](../../db/migration/V7__operations.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 8 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V8](../../db/migration/V8__release.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
 
 **工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
 
