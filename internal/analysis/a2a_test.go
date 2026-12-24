@@ -269,3 +269,45 @@ func TestA2ARefusedBeforeWrite(t *testing.T) {
 		t.Fatal("refused connection reported as sent")
 	}
 }
+
+// A replacement worker only has the saved IDs and the deployment grant.
+// Temporary discovery failure must not lose the task or send another message.
+func TestA2AFreshClientRecovery(t *testing.T) {
+	var sends, gets atomic.Int32
+	var offline atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/agent"+cardPath:
+			if offline.Load() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			fmt.Fprintf(w, `{"supportedInterfaces":[{"url":"http://%s/agent","protocolBinding":"HTTP+JSON","protocolVersion":"1.0"}]}`, r.Host)
+		case r.Method == http.MethodPost:
+			sends.Add(1)
+			fmt.Fprint(w, workingReply)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/tasks/job"):
+			gets.Add(1)
+			fmt.Fprint(w, `{"id":"job","status":{"state":"TASK_STATE_COMPLETED"},"artifacts":[{"parts":[{"text":"{}"}]}]}`)
+		default:
+			t.Error("unexpected operation")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer srv.Close()
+	site := Site{Mode: ModeA2A, Endpoint: srv.URL + "/agent"}
+	first, err := openSite(t, site).Send(t.Context(), agentRequest())
+	if err != nil || first.State != Running || first.TaskID != "job" {
+		t.Fatal(first, err)
+	}
+	offline.Store(true)
+	wait, err := openSite(t, site).Resume(t.Context(), "mm-1", first.TaskID)
+	if err != nil || wait.State != Running || wait.TaskID != first.TaskID || gets.Load() != 0 {
+		t.Fatal(wait, err)
+	}
+	offline.Store(false)
+	done, err := openSite(t, site).Resume(t.Context(), "mm-1", wait.TaskID)
+	if err != nil || done.State != Completed || string(done.Raw) != "{}" || sends.Load() != 1 || gets.Load() != 1 {
+		t.Fatal(done, err, sends.Load(), gets.Load())
+	}
+}

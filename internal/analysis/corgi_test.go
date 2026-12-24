@@ -86,6 +86,7 @@ func TestCorgiLostReply(t *testing.T) {
 	}
 	// Existing work stays readable while the alias takes no new work.
 	gateway.Pause()
+	c = openSite(t, site) // Simulate recovery after a worker restart.
 	r, err := c.Resume(t.Context(), "mm-1", "")
 	if err != nil || r.State != Completed || r.TaskID != gateway.TaskIDs()[0] || gateway.Count(rudytest.Send) != 1 {
 		t.Fatalf("recovery: %+v %v", r, err)
