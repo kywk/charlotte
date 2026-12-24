@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -18,11 +20,19 @@ import (
 	"charlotte/internal/jobs"
 	"charlotte/internal/mcp"
 	"charlotte/internal/platform"
+	"charlotte/web"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Set by deploy/release.sh.
+var version = "dev"
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "version" {
+		fmt.Printf("charlotte %s %s/%s %s\n", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
+		return
+	}
 	if err := run(); err != nil {
 		slog.Error("charlotte stopped", "error", err)
 		os.Exit(1)
@@ -32,6 +42,9 @@ func main() {
 func run() error {
 	cfg, err := platform.ParseConfig(os.Args[1:], os.Getenv("CHARLOTTE_DATABASE_URL"), os.Getenv("CHARLOTTE_ADDR"))
 	if err != nil {
+		return err
+	}
+	if err := cfg.ReadPassword(os.Getenv("CHARLOTTE_DATABASE_PASSWORD_FILE")); err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -45,19 +58,23 @@ func run() error {
 	health := &platform.Health{DB: db}
 	mux := http.NewServeMux()
 	health.Register(mux)
+	var handler http.Handler = mux
 	if cfg.Mode != "worker" {
 		if err := identity.Register(mux, db); err != nil {
 			return err
 		}
 		cases.Register(mux, db)
 		mcp.Register(mux, db)
+		if handler, err = web.Handler(mux); err != nil {
+			return err
+		}
 	}
-	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
-	slog.Info("charlotte listening", "mode", cfg.Mode, "addr", listener.Addr().String())
+	slog.Info("charlotte listening", "version", version, "mode", cfg.Mode, "addr", listener.Addr().String())
 	served := make(chan error, 1)
 	go func() {
 		served <- server.Serve(listener)
