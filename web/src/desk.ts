@@ -97,6 +97,6 @@ export const emptyFilters = () => ({
 // Keep only navigation state in memory. The app resets it on any identity or scope change.
 export const useDesk = defineStore('desk', {
   state: () => ({
-    filters: emptyFilters(), team: '', quick: '', lastCase: '', lastNumber: '',
+    filters: emptyFilters(), team: '', quick: '', lastCase: '', lastNumber: '', defaulted: false,
   }),
 })
