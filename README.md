@@ -21,3 +21,7 @@
 | 使用者操作 | [九個工作畫面](docs/architecture/workbench.md) · [整合指南](docs/architecture/interfaces.md) · [OpenAPI](docs/architecture/openapi.yaml) |
 | 調查 | [多座 ELK](docs/architecture/log-sources.md) · [Bloodhound 與 Raggle](docs/architecture/index-contract.md) · [AI 契約](docs/architecture/analysis.md) |
 | 上線準備 | [部署與保存](docs/guides/operations.md) · [驗收指南](docs/guides/verification.md) · [設計驗證](docs/tracking/devlog/phase-0.md) |
+
+## 授權
+
+Copyright 2026 yu-zhi.chen。以 [Apache License 2.0](LICENSE) 授權，散布時請保留 [NOTICE](NOTICE)。

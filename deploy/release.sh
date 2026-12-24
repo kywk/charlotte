@@ -59,6 +59,7 @@ for arch in amd64 arm64; do
     cp -R db/migration "$package/db/"
     cp -R adapters/knowledge.py adapters/ci_bundle.py adapters/requirements.txt adapters/raggle "$package/adapters/"
     printf '%s\n' "$version" >"$package/VERSION"
+    cp LICENSE NOTICE "$package/"
     cp deploy/backup.sh deploy/restore.sh deploy/restore.sql "$package/recovery/"
     cp -R deploy/systemd deploy/compose deploy/charlotte.env.example "$package/"
     for file in compose.yaml versions.yaml; do
