@@ -2,17 +2,19 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
-## 第 1–6 批完整重播
+## 第 1–7 批完整重播
 
 沿用下節的空庫、工具與隔離條件。使用 Bloodhound `0554d19`、Dogstack `d993fcd` 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `DOGSTACK_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Dogstack CLI 與套件、CodeGraph、JDK 21，並依 Dogstack 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `DOGSTACK_TEST_DSN`。禁止連向共用環境。
 
-所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–6 批。
+所有工作樹、HOME、TMPDIR 和快取都放在實體 `~/workspace/`，容器資料只綁定該處的測試目錄。在全新的 Charlotte 隔離工作樹執行下列一項即可完整重播第 1–7 批。
 
 ```sh
 python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
 ```
 
 [合成發布](../../fixtures/dogstack/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Dogstack 容器、資料目錄及工作樹。
+
+C38 的還原案例會在本機 Docker 的測試資料庫內執行 `pg_dump` 與 `pg_restore`。瀏覽器案例一律連到內嵌前端的執行檔，單獨執行時須先 `npm run build`，再以 `-tags embedweb` 建置。安裝方式另依[部署指南](deployment.md#驗收發布包)驗收。
 
 第 5、6 批的模型、Agent、辨識、向量、郵件與 Webhook 使用協定替身，不需外部帳號。Dogstack 套件以可編輯模式安裝（`uv pip install -e "$DOGSTACK_CHECKOUT"`），否則找不到擷取器。
 
@@ -28,6 +30,8 @@ python3 -B -m fixtures.dogstack.versions bash deploy/check.sh
 | [C37](../../tests/service/metrics_test.go) | 統計由明細重算一致，重試不增加案件數，前幾輪逾期不因重開消失。 |
 | [C35](../../tests/service/retention_test.go) | 逐類到期清除，掃描所有文字欄位確認無殘留。未核准時不刪除，檔案刪除失敗時保留待重試。 |
 | [附件與知識庫](../../web/e2e/files.spec.ts)、[營運頁](../../web/e2e/operations.spec.ts)、[統計](../../web/e2e/metrics.spec.ts) | Chrome 逐欄帶入線索、審核與撤回、重試投遞、設定衝突保留輸入、由統計查到明細。 |
+| C36　[無障礙](../../web/e2e/accessibility.spec.ts)、[偏好](../../web/e2e/preferences.spec.ts)、[錯誤恢復](../../web/e2e/recovery.spec.ts)、[角色](../../web/e2e/roles.spec.ts) | 九畫面在 1280 與 390 寬、兩種主題下的對比、焦點、名稱與觸控目標。以鍵盤受理與篩選，重新登入後套用個人設定。斷線、逾時、撤權與衝突時保留輸入。六種角色的頁面與伺服器授權一致。 |
+| C38　[觀測](../../tests/service/telemetry_test.go)、[還原](../../tests/service/recovery_test.go)、[內嵌](../../tests/service/release_test.go) | 掃描實際 `/metrics` 與 OTLP 內容，確認只有固定標籤。以真實備份還原，撤回與到期重新套用，外部替身收到的請求數不變。版本不符時 API 拒絕服務。 |
 | [管道設定與雙角色](../../web/e2e/provider.spec.ts)、[分析結果](../../web/e2e/analysis.spec.ts) | Chrome 停用與改設管道、版本衝突、帶入草稿後人工確認回覆、由假設跳到反對證據。 |
 
 ## 第 1–3 批從空庫重播

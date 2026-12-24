@@ -1,21 +1,30 @@
-# Charlotte 開工交接
+# Charlotte 接手入口
 
-**下一項是第 7 批，CH-33 與 CH-34 可平行領取。** [第 6 批](../devlog/phase-6.md)已交付附件辨識、案例知識、通知外送、統計、保存期限與站點設定。九畫面驗收、正式部署與全量重播尚待交付。
-
-PM Agent 先看[第 7 批交接與派工順序](pm-batch-7.md)，再按下列入口分派各項實作。
+**規格內的七個批次都已交付，沒有待領取的任務。** [第 7 批紀錄](../devlog/phase-7.md)包含 C1–C40 從空庫重播的結果。下一步是由部署端在私有環境試點，並依需要從下方選題，另立任務。
 
 ## 開工順序
 
-1. 讀[主規範](../../../AGENTS.md)、[領域詞彙](../../../GLOSSARY.md)、[需求](../../requirements/spec.md)、[任務表](../tasks.md)、[批次計畫](../implementation-plan.md)與[合成矩陣](../../requirements/acceptance.md)。核對實體路徑、工作樹、版本及變更歸屬，依依賴領取任務。每次提交前載入 smart-commit。保留 Dropbox／Maestral 狀態。
-2. **CH-33**　九畫面、鍵盤、主題、窄螢幕、角色差異與錯誤恢復。從[工作台設計](../../architecture/workbench.md)開始。驗收 C36。
-3. **CH-34**　Linux 發布、前端內嵌、systemd、Compose、觀測、備份還原與版本回切。從[部署拓樸](../../guides/operations.md#部署拓樸)開始。驗收 C38。
-4. **CH-35**　前兩項完成後，從空環境重播 C1–C40，零略過。
+1. 讀[主規範](../../../AGENTS.md)、[領域詞彙](../../../GLOSSARY.md)、[需求](../../requirements/spec.md)與[任務表](../tasks.md)。核對實體路徑、工作樹、版本及變更歸屬。每次提交前載入 smart-commit。保留 Dropbox／Maestral 狀態。
+2. 安裝、升級、備份與回切依[部署指南](../../guides/deployment.md)，各項設定見[操作指南](../../guides/operations.md)。
+3. 變更程式後依[重播指南](../../guides/verification.md)在實體 `~/workspace/` 下驗收。只用合成資料。新增遷移從 V9 起，並同步更新[就緒檢查](../../../internal/platform/health.go)。
 
-## 可接續的程式
+## 試點前由部署端確認
 
-- [程序入口](../../../cmd/charlotte/main.go)已支援 api、worker 與 all。[就緒檢查](../../../internal/platform/health.go)核對遷移版本，新增遷移從 V8 起。
-- [外送核准](../../../internal/sites/sites.go)、[附件儲存](../../../internal/files/store.go)與[保存期限](../../../internal/retention/retention.go)都由環境變數設定，可直接整理成 systemd 與 Compose 的設定範本。
-- [到期清除](../../../internal/jobs/retention.go)每小時執行並可重複執行，還原備份後會再次套用。
-- [瀏覽器共用函式](../../../web/e2e/support.ts)可供九畫面案例沿用。[清單讀取](../../../web/src/useFeed.ts)與[詳情讀寫](../../../web/src/useDetail.ts)處理撤權、衝突與重試。
+- **升級**　第 6 批以前的 API 在新版資料庫上仍會接受寫入，遷移前必須停止全部舊程序。
+- **權限清單**　備份後的撤回只記錄在 `backup.sh --grants` 匯出的清單，須定期執行並存放在另一台主機。
+- **入口**　反向代理須擋下 `/livez`、`/readyz` 與 `/metrics`。
+- **尚未實測**　原生 Linux 主機、amd64 實機（尤其 systemd）、S3 附件的備份還原、clamd 偵測惡意檔案，以及 systemd 部署使用主機工具備份。
+- **校準**　案例搜尋門檻須以實際模型調整。資料量大時清除操作收據的耗時尚未測試。
 
-依[重播指南](../../guides/verification.md)在實體 `~/workspace/` 下使用隔離工作樹與專用資料庫。只用合成資料。完成後更新任務、版本、驗收紀錄及下一批入口。
+## 可另立任務的事項
+
+- **部署**　Compose 映像不含 Python，無法使用事發版本查證。clamd 連線未加密，須放在隔離網路。
+- **附件**　同一種辨識方式核准多個服務時，畫面無法選擇。沒有單獨刪除附件及列出既有辨識結果的操作。強制終止可能留下孤兒檔。
+- **案例知識**　未審核的提案沒有到期日。
+- **畫面**　案件狀態轉移規則只能由 API 設定。全域搜尋尚未提供。統計的自訂日期採瀏覽器時區，與站點時區不同時邊界會有落差。
+- **整合**　MCP 未提供 OAuth 受保護資源探索。工程權杖呼叫 `case_candidates` 也會觸發版本查證，最長約八秒。
+- **原型**　Python 原型已由新版取代，可依[退場原則](../implementation-plan.md#原型退場)另案移除。
+
+## 平行開發的作法
+
+[第 7 批 PM 交接](pm-batch-7.md)記錄子代理、工作樹與測試分片的規則，後續仍適用。另有兩點：分片重播約 1.5 分鐘，勿與編譯或其他整套測試同時執行。Docker 位址池用盡時，設定 `CHARLOTTE_DB_SUBNET` 與 `CHARLOTTE_SMOKE_SUBNET`。

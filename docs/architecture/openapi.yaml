@@ -153,43 +153,6 @@ paths:
   /me/preferences:
     get:
       operationId: getPreferences
-      summary: 個人顯示偏好
-      tags:
-      - me
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Preference'
-        default:
-          $ref: '#/components/responses/Error'
-    put:
-      operationId: savePreferences
-      summary: 設定主題、欄位及篩選
-      tags:
-      - me
-      parameters:
-      - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Preference'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Preference'
-        default:
-          $ref: '#/components/responses/Error'
-  /me/preferences:
-    get:
-      operationId: getPreferences
       summary: 讀取自己的偏好
       description: 任何有效成員皆可讀取自己在目前租戶的偏好。未儲存過時回版本 0 的預設值。
       tags:
@@ -3959,41 +3922,6 @@ components:
       type: string
       description: 任一輪逾期即為 late。not_due 表示期限未到且尚未完成，不列入分母。
       enum: [on_time, late, not_due]
-    Preference:
-      type: object
-      additionalProperties: false
-      required:
-      - theme
-      - columns
-      - filters
-      properties:
-        theme:
-          type: string
-          enum:
-          - light
-          - dark
-        columns:
-          type: array
-          items:
-            type: string
-            minLength: 1
-        filters:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - name
-            - criteria
-            properties:
-              name:
-                type: string
-                minLength: 1
-              criteria:
-                type: object
-                additionalProperties:
-                  type: string
-                  minLength: 1
     Choice:
       type: object
       additionalProperties: false

@@ -25,10 +25,11 @@
 │   ├── identity/  # 本機、OIDC、LDAP 登入、授權與成員
 │   ├── mcp/  # 唯讀 MCP 工具與稽核
 │   ├── jobs/  # 領取、租約、調查、分析、辨識、投遞與到期清除
-│   └── platform/  # 設定、健康與指標
+│   ├── telemetry/  # 指標、追蹤與固定標籤清單
+│   └── platform/  # 設定、健康與版本檢查
 ├── db/migration/  # Flyway 版本化遷移
-├── deploy/  # 合成資料庫與驗收腳本
-├── web/  # Vue 工作台、型別化用戶端和瀏覽器驗收
+├── deploy/  # 發布包、systemd、Compose、備份還原、合成資料庫與驗收腳本
+├── web/  # Vue 工作台、型別化用戶端、瀏覽器驗收與 Go 內嵌
 ├── tests/service/  # 實際程序、合成身分與 HTTP 驗收
 ├── docs/
 │   ├── adr/  # 已確認的架構決策

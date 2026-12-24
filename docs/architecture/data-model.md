@@ -45,6 +45,8 @@ erDiagram
 
 [V7](../../db/migration/V7__operations.sql) 加入附件、案例知識與通知。`attachments` 屬於一份草稿或一件案件，到期或草稿捨棄後待刪檔，刪除成功才記 `purged_at`。`recognitions` 沿用分析輪次的作法，送出前先寫 `unknown`。`articles` 與來源案件分開保存，離開核准狀態時資料庫禁止留下向量。`embedding_ref` 記錄模型與維度，不同模型的向量不互相比較。`notifications` 依事件鍵與收件人去重，`deliveries` 與 `delivery_attempts` 記錄各管道的每次嘗試。受理與重開事件保存當時的工作日曆，供統計重算前幾輪期限。
 
+[V8](../../db/migration/V8__release.sql) 加入 `preferences`，每位租戶成員一筆，保存主題、清單欄位與儲存的篩選，不含自由文字搜尋。`jobs.traceparent` 保存排入工作時的 W3C 追蹤內容，只有隨機識別值。取捨見 [ADR 0011](../adr/0011-release-preferences-and-telemetry.md)。
+
 ## 工作流程
 
 ```mermaid
