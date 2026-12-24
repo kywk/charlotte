@@ -142,10 +142,15 @@ void run(async signal => {
   <section class="desk">
     <h2>案件清單</h2>
     <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">回到上次案件 {{ desk.lastNumber }}</RouterLink>
+    <div class="tools tabs">
+      <ElButton v-for="s in shortcuts" :key="s.name" :disabled="busy"
+        :aria-pressed="(desk.quick || '全部') === s.name" :title="s.name === '即將逾期' ? '一小時內到期' : undefined"
+        @click="desk.quick = s.name; checked = []">{{ s.name }} <b>{{ s.items.length }}</b></ElButton>
+    </div>
     <form autocomplete="off" @submit.prevent="search()">
       <fieldset :disabled="busy">
+        <div class="query">
         <label>搜尋案件<input v-model.trim="desk.filters.q" type="search" placeholder="案號、外部編號或摘要"></label>
-        <div class="filters">
           <label>案件處理<select v-model="desk.filters.caseStatus">
             <option value="">全部</option><option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option>
           </select></label>
@@ -155,6 +160,12 @@ void run(async signal => {
           <label>優先級<select v-model="desk.filters.priority">
             <option value="">全部</option><option v-for="p in priorities" :key="p">{{ p }}</option>
           </select></label>
+          <ElButton native-type="submit" type="primary">查詢</ElButton>
+          <ElButton @click="search(true)">清除篩選</ElButton>
+        </div>
+        <details :open="!!(desk.filters.from || desk.filters.to || desk.filters.due || desk.filters.teamId || desk.filters.ownerId)">
+          <summary>更多篩選條件</summary>
+          <div class="filters">
           <label>承辦團隊<select v-model="desk.filters.teamId">
             <option value="">全部</option><option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
           </select></label>
@@ -167,18 +178,12 @@ void run(async signal => {
           </select></label>
           <label>受理起日<input v-model="desk.filters.from" type="datetime-local"></label>
           <label>受理迄日<input v-model="desk.filters.to" type="datetime-local"></label>
-        </div>
-        <ElButton native-type="submit" type="primary">查詢</ElButton>
-        <ElButton @click="search(true)">清除篩選</ElButton>
+          </div>
+        </details>
       </fieldset>
     </form>
     <ViewsPanel @apply="search()" />
     <p v-if="cursor">快速篩選與數量僅含已載入案件。可在表格下方載入更多。</p>
-    <div class="tools">
-      <ElButton v-for="s in shortcuts" :key="s.name" :disabled="busy"
-        :aria-pressed="(desk.quick || '全部') === s.name" :title="s.name === '即將逾期' ? '一小時內到期' : undefined"
-        @click="desk.quick = s.name; checked = []">{{ s.name }} {{ s.items.length }}</ElButton>
-    </div>
     <div v-if="checked.length" class="tools">
       <span>分派至 {{ props.teams.find(t => t.id === desk.team)?.name || '請先選擇上方可分派團隊' }}</span>
       <label>指定承辦人<input v-model.trim="owner" :disabled="busy" placeholder="選填使用者 ID"></label>
@@ -197,10 +202,10 @@ void run(async signal => {
             <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
               <div>{{ row.summary }}</div>
               <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
-            <td v-if="shown('priority')" :class="{ warn: row.priority === 'P1' }">{{ row.priority }}</td>
+            <td v-if="shown('priority')" :class="{ warn: row.priority === 'P1' }"><b class="priority">{{ row.priority }}</b></td>
             <td v-if="shown('owner')" class="c-owner">{{ row.ownerId || teams.find(t => t.id === row.teamId)?.name || row.teamId || '未分派' }}
               <ElButton v-if="session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
-            <td v-if="shown('status')" class="c-status">{{ statuses[row.status] }}</td>
+            <td v-if="shown('status')" class="c-status"><span :data-state="row.status">{{ statuses[row.status] }}</span></td>
             <td v-if="shown('progress')" class="c-progress">{{ progress[row.progress] }}</td>
             <td v-if="shown('due')" class="c-due">
               <div v-if="row.firstReplyDue" :class="{ warn: Date.parse(row.firstReplyDue) < now }">首次回應 {{ deadline(row.firstReplyDue) }}</div>
@@ -212,7 +217,7 @@ void run(async signal => {
       </table>
     </div>
     <p v-if="busy" role="status">處理中…</p>
-    <p v-else-if="!visible.length && !error">{{ desk.quick === '我的待辦' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
+    <p class="empty" v-else-if="!visible.length && !error">{{ desk.quick === '我的待辦' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
     <ElButton v-if="cursor" :disabled="busy" @click="moreCases">載入更多</ElButton>
   </section>
 </template>
@@ -239,4 +244,24 @@ td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
   td.c-status::before { content: '案件處理　'; color: var(--muted); }
   td.c-progress::before { content: '自動調查　'; color: var(--muted); }
 }
+summary { cursor:pointer; color:var(--accent); margin-top:14px; }
+.tabs { border-bottom:1px solid var(--line); gap:4px; padding-bottom:12px; }
+.tabs .el-button { padding:0 11px; border:0; background:transparent; color:var(--muted); }
+.tabs b { margin-left:7px; font-variant-numeric:tabular-nums; }
+.tabs .el-button:hover, .tabs .el-button[aria-pressed=true] { background:var(--tint); color:var(--accent); }
+.query { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
+.query label { flex:1 1 110px; margin:0; min-width:0; font-size:14px; }
+.query label:first-child { flex:2 1 190px; }
+.query .el-button { margin:0; height:40px; }
+.query :is(input,select) {height:40px}
+.desk :deep(.views) { margin:10px 0; }
+.empty { color:var(--muted); text-align:center; margin:36px 0; }
+th { background:var(--soft); color:var(--muted); }
+td { padding-block:14px; }
+.c-title a { text-decoration:none; font-weight:650; }
+.c-status span,.priority { display:inline-block; border-radius:5px; padding:2px 7px; background:var(--soft); }
+.warn .priority { background:color-mix(in srgb,var(--danger) 9%,var(--panel)); }
+[data-state=new] { color:var(--accent); background:var(--tint)!important; }
+tr:hover td {background:var(--soft)}
+@media(max-width:760px){.query label:first-child{flex-basis:100%}.tabs .el-button{padding:0 8px}}
 </style>

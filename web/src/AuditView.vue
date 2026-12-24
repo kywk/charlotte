@@ -15,7 +15,6 @@ load()
 </script>
 
 <template>
-  <small>ADMINISTRATION</small>
   <h1>稽核紀錄</h1>
   <section class="desk">
     <form autocomplete="off" @submit.prevent="load">

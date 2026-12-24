@@ -44,7 +44,6 @@ load()
 </script>
 
 <template>
-  <small>ADMINISTRATION</small>
   <h1>投遞紀錄</h1>
   <section class="desk">
     <form @submit.prevent="load">

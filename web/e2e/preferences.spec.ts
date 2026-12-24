@@ -33,6 +33,7 @@ test('主題、欄位與篩選在重新登入後套用，換人不沿用', async
   // Saved with the keyboard alone, and the search text stays out.
   await page.getByRole('searchbox', { name: '搜尋案件' }).fill('CS-000001')
   await priority(page).selectOption('P2')
+  await page.getByText('更多篩選條件').click()
   await page.getByLabel('受理起日').fill('2026-01-02T03:04')
   const sent: string[] = []
   page.on('request', request => { if (request.method() === 'PUT') sent.push(request.postData()!) })

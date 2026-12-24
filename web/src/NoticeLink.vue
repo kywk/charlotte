@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue'
 import { onScopeDispose } from 'vue'
 import { useNotices } from './notices'
 
@@ -18,12 +19,12 @@ onScopeDispose(() => {
 
 <template>
   <RouterLink to="/notifications" class="notices">
-    通知<template v-if="notices.unread">　<b>{{ notices.unread }}{{ notices.older ? '+' : '' }}<span> 則未讀</span></b></template>
+    <UiIcon name="bell" />通知<template v-if="notices.unread">　<b>{{ notices.unread }}{{ notices.older ? '+' : '' }}<span> 則未讀</span></b></template>
   </RouterLink>
 </template>
 
 <style scoped>
-.notices { margin-right: 12px; padding: 8px; text-decoration: none; }
+.notices { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; padding: 8px; text-decoration: none; }
 .notices b { padding: 2px 8px; border-radius: 10px; background: #a5301d; color: white; font-size: 13px; }
 @media (max-width: 480px) {
   .notices { margin: 0; padding: 4px; white-space: nowrap; }

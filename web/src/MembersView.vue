@@ -17,7 +17,6 @@ function disable(member: Member) {
 </script>
 
 <template>
-  <small>ADMINISTRATION</small>
   <h1>成員管理</h1>
   <section>
     <h2>成員清單</h2>

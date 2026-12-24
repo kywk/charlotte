@@ -93,7 +93,6 @@ const limits = [
 
 <template>
   <RoutingAdmin />
-  <small>ADMINISTRATION</small>
   <div class="bar">
     <h1>站點設定</h1>
     <ElButton :disabled="busy" @click="reload()">重新載入</ElButton>

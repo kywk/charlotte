@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue'
 import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
@@ -106,11 +107,11 @@ onUnmounted(() => {
   <header>
     <strong class="brand"><span aria-hidden="true"></span>Charlotte</strong>
     <div v-if="session.user" class="account">
-      租戶 {{ session.user.tenantId }}　<b>{{ session.user.userId }}</b> · {{ roleNames(session.user.roles) }}
+      <b>{{ session.user.userId }}</b><span>租戶 {{ session.user.tenantId }} · {{ roleNames(session.user.roles) }}</span>
     </div>
     <form v-if="session.canRead" class="search" role="search" aria-label="全域" autocomplete="off" @submit.prevent="search">
       <input v-model.trim="words" type="search" maxlength="200" enterkeyhint="search" aria-label="全域搜尋" placeholder="案號、追蹤碼、系統或摘要">
-      <ElButton native-type="submit" aria-label="開始全域搜尋">搜尋</ElButton>
+      <ElButton native-type="submit" aria-label="開始全域搜尋"><UiIcon name="search" /></ElButton>
     </form>
     <NoticeLink v-if="session.canRead" :key="identity" />
     <label class="theme">主題
@@ -124,22 +125,22 @@ onUnmounted(() => {
     <nav aria-label="主要導覽" @keydown.esc="closeMenu">
       <button ref="menuButton" type="button" class="menu" :aria-expanded="menu" aria-controls="nav-links"
         @click="menu = !menu">選單</button>
-      <RouterLink v-if="session.canWrite" to="/cases/new" class="intake">新增報案</RouterLink>
+      <RouterLink v-if="session.canWrite" to="/cases/new" class="intake"><UiIcon name="add" />新增報案</RouterLink>
       <div id="nav-links" class="links" :class="{ open: menu }" @click="menu = false">
-        <RouterLink to="/">工作台</RouterLink>
+        <RouterLink to="/"><UiIcon name="home" />工作台</RouterLink>
         <template v-if="session.canRead">
-          <RouterLink to="/cases" v-bind="inCase">案件中心</RouterLink>
-          <RouterLink to="/incidents">系統異常</RouterLink>
+          <RouterLink to="/cases" v-bind="inCase"><UiIcon name="cases" />案件中心</RouterLink>
+          <RouterLink to="/incidents"><UiIcon name="incidents" />系統異常</RouterLink>
         </template>
-        <RouterLink v-if="session.pages.knowledge" to="/knowledge">知識庫</RouterLink>
-        <RouterLink v-if="session.pages.metrics" to="/statistics">統計</RouterLink>
-        <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
-        <RouterLink v-if="session.canManage" to="/analysis-provider">分析管道</RouterLink>
-        <RouterLink v-if="canManageSources" to="/log-sources">日誌來源管理</RouterLink>
-        <RouterLink v-if="session.pages.settings" to="/settings">站點設定</RouterLink>
-        <RouterLink v-if="session.pages.deliveries" to="/deliveries">投遞紀錄</RouterLink>
-        <RouterLink v-if="session.pages.audit" to="/audit">稽核紀錄</RouterLink>
-        <ElButton text :aria-busy="session.checking" @click="session.verify()">重新驗證</ElButton>
+        <RouterLink v-if="session.pages.knowledge" to="/knowledge"><UiIcon name="book" />知識庫</RouterLink>
+        <RouterLink v-if="session.pages.metrics" to="/statistics"><UiIcon name="chart" />統計</RouterLink>
+        <RouterLink v-if="session.canManage" to="/members"><UiIcon name="users" />成員管理</RouterLink>
+        <RouterLink v-if="session.canManage" to="/analysis-provider"><UiIcon name="incidents" />分析管道</RouterLink>
+        <RouterLink v-if="canManageSources" to="/log-sources"><UiIcon name="logs" />日誌來源管理</RouterLink>
+        <RouterLink v-if="session.pages.settings" to="/settings"><UiIcon name="settings" />站點設定</RouterLink>
+        <RouterLink v-if="session.pages.deliveries" to="/deliveries"><UiIcon name="bell" />投遞紀錄</RouterLink>
+        <RouterLink v-if="session.pages.audit" to="/audit"><UiIcon name="logs" />稽核紀錄</RouterLink>
+        <ElButton text :aria-busy="session.checking" @click="session.verify()"><UiIcon name="refresh" />重新驗證</ElButton>
       </div>
     </nav>
     <main id="main" :key="identity" tabindex="-1">

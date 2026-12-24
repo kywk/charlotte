@@ -7,7 +7,6 @@ const { rows, editing, busy, error, notice, load, edit, save, cancel, test, disa
 </script>
 
 <template>
-  <small>ADMINISTRATION</small>
   <h1>日誌來源管理</h1>
   <p v-if="notice" role="status">{{ notice }}</p>
   <p v-if="error && editing === undefined" role="alert">{{ error }}</p>

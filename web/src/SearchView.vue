@@ -31,7 +31,6 @@ const count = (rows: unknown[] | undefined, more = '') => rows ? '（' + rows.le
 </script>
 
 <template>
-  <small>SEARCH</small>
   <h1>搜尋{{ desk.search ? '「' + desk.search + '」' : '' }}</h1>
   <p v-if="!desk.search">請在上方輸入案號、追蹤碼、錯誤碼、系統或摘要。</p>
   <template v-else>

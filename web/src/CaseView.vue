@@ -6,6 +6,7 @@ import { HttpError, json } from './api'
 import { useSession } from './session'
 import { actions, fields, incidentList, progress, providerStates, repairs, resource, statuses,
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
+import UiIcon from './UiIcon.vue'
 import FaultPanel from './FaultPanel.vue'
 import PagePanel from "./PagePanel.vue"
 import type { FaultGraph } from './fault'
@@ -218,22 +219,34 @@ function logReply() {
 <template>
   <div class="detail">
     <div class="bar">
-      <RouterLink to="/">返回工作台</RouterLink>
+      <RouterLink to="/"><UiIcon name="back" /> 返回工作台</RouterLink>
       <ElButton :aria-disabled="busy" @click="reload()">重新載入</ElButton>
     </div>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="busy && !data" role="status">正在讀取案件…</p>
     <template v-if="data && detail && record && current">
-      <small>{{ record.number }} · {{ record.priority }} · 版本 {{ record.version }}</small>
+      <div class="case-meta">
+        <strong>{{ record.number }}</strong>
+        <b :class="{ critical:record.priority==='P1' }">{{ record.priority }}</b>
+        <b>{{ statuses[record.status] }}</b>
+        <span>自動調查　{{ progress[current] }}</span>
+        <span v-if="data.run?.providerState">AI 分析　{{ providerStates[data.run.providerState] }}</span>
+        <span>版本 {{ record.version }}</span>
+      </div>
       <h1>{{ record.summary }}</h1>
-      <p><strong>案件處理　{{ statuses[record.status] }}</strong>　｜　自動調查　{{ progress[current] }}
-        <template v-if="data.run?.providerState">　｜　AI 分析　{{ providerStates[data.run.providerState] }}</template></p>
-      <p>承辦　{{ record.ownerId || '待認領' }}　團隊　{{ record.teamId || '未分派' }}　系統　{{ record.systemId || '未指定' }}</p>
-      <p>首次回應期限　{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}　處理期限　{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</p>
+      <dl class="facts">
+        <div><dt>承辦</dt><dd>{{ record.ownerId || '待認領' }}</dd></div>
+        <div><dt>團隊</dt><dd>{{ record.teamId || '未分派' }}</dd></div>
+        <div><dt>系統</dt><dd>{{ record.systemId || '未指定' }}</dd></div>
+        <div><dt>首次回應期限</dt><dd>{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}</dd></div>
+        <div><dt>處理期限</dt><dd>{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</dd></div>
+      </dl>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
-      <FaultPanel v-if="data.graph" :graph="data.graph" :engineer="!!engineer" :evidence="data.run?.evidence" />
-      <PagePanel v-if="data.graph?.revision" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
+      <div v-if="data.graph" class="investigation" :class="{ routed:data.graph.revision }">
+        <FaultPanel :graph="data.graph" :engineer="!!engineer" :evidence="data.run?.evidence" />
+        <PagePanel v-if="data.graph.revision" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
+      </div>
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
         <button :aria-pressed="tab === 'work'" @click="tab = 'work'">{{ engineer ? '處理、回覆與證據' : '處理與回覆' }}</button>
@@ -413,6 +426,17 @@ function logReply() {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
+.bar a { text-decoration:none; font-weight:550; }
+.case-meta,.facts { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; }
+.case-meta span,dt { color:var(--muted); }
+.case-meta b { padding:2px 9px; border-radius:5px; background:var(--tint); color:var(--accent); }
+.case-meta .critical { color:var(--danger); background:color-mix(in srgb,var(--danger) 9%,var(--panel)); }
+.facts { gap:12px 32px; margin:0 0 20px; }
+.facts div { display:flex; flex-wrap:wrap; gap:8px; }
+dd { margin:0; }
+h1 { margin:10px 0 12px; }
+.investigation { display:grid; gap:16px; margin-bottom:16px; align-items:start; grid-template-columns:minmax(0,1fr); }
+@media(min-width:1140px){.routed { grid-template-columns:minmax(0,1fr) minmax(312px,29%); }}
 .tabs { display: none; }
 .clues { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 0 12px; }
 .clues label { margin: 6px 0; min-width: 0; }

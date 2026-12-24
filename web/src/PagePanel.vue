@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, shallowRef } from 'vue'
+import UiIcon from './UiIcon.vue'
 import { ElButton } from 'element-plus'
 import { json } from './api'
 import { useSession } from './session'
@@ -42,11 +43,11 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
 
 <template>
   <section class="paging" aria-label="值班通報">
-    <div class="bar"><h2>值班通報</h2><ElButton :disabled="busy" @click="reload()">更新通報狀態</ElButton></div>
+    <div class="bar"><h2><UiIcon name="bell" /> 值班通報</h2><ElButton text :disabled="busy" aria-label="更新通報狀態" title="更新通報狀態" @click="reload()"><UiIcon name="refresh" /></ElButton></div>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <template v-if="preview && data">
       <template v-if="active">
-        <strong>{{ active.team }} · {{ states[active.state] }}</strong>
+        <strong class="recipient">{{ active.team }} · {{ states[active.state] }}</strong>
         <p v-if="active.sent">第 {{ active.level + 1 }} 級 · {{ active.received ? '已送達（已讀回條）' : '已送出，尚無已讀回條' }}</p>
         <ElButton v-if="engineering" :disabled="busy" type="primary" @click="change(active,'claim')">認領通報</ElButton>
         <template v-if="lead">
@@ -56,16 +57,20 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
       </template>
       <p v-else-if="preview.manual">請由人工協調窗口接手。</p>
       <template v-else-if="staff && data.pages[0]?.state !== 'claimed'">
-        <p>通知 {{ preview.team }} · {{ preview.role }}，班表有效至 {{ new Date(preview.validUntil).toLocaleString('zh-TW') }}</p>
-        <p>站內訊息「{{ number }} 故障通報，請登入認領」</p>
-        <p>確認後{{ preview.minutes.map(m => m ? '第 '+m+' 分鐘' : '立即').join('、') }}依序通知，認領後停止升級。案件承辦不變。</p>
+        <strong class="recipient">{{ preview.team }} · {{ preview.role }}</strong>
+        <p class="sub">班表有效至 {{ new Date(preview.validUntil).toLocaleString('zh-TW') }}</p>
+        <p class="message">站內訊息<br>{{ number }} 故障通報，請登入認領</p>
+        <ol aria-label="通報時程">
+          <li v-for="m in preview.minutes" :key="m">{{ m ? m+' 分' : '立即' }}</li>
+        </ol>
+        <p class="sub">未認領才逐級通知，案件承辦不變。</p>
         <label v-if="incidents.length">共用異常<select v-model="incident"><option value="">只通報本案</option>
           <option v-for="item in incidents.filter(i=>i.status!=='fixed')" :key="item.id" :value="item.id">{{ item.title }}</option>
         </select></label>
-        <label>通報理由<input v-model.trim="reason" maxlength="300"></label>
+        <label>通報理由<textarea v-model.trim="reason" rows="2" maxlength="300" placeholder="說明已核對的線索及需要協助的事項"></textarea></label>
         <ElButton type="primary" :disabled="busy || !reason || preview.revision !== revision || preview.runId !== run" @click="confirm">確認通知值班人員</ElButton>
       </template>
-      <p v-for="p in data.pages.filter(p=>p!==active)" :key="p.id">{{ p.team }} · {{ states[p.state] }}
+      <p class="history" v-for="p in data.pages.filter(p=>p!==active)" :key="p.id">{{ p.team }} · {{ states[p.state] }}
         {{ p.claimedBy }} {{ new Date(p.claimedAt ?? p.confirmedAt).toLocaleString('zh-TW') }}
         <template v-if="p.sent && p.correct == null && session.user?.roles.includes('engineering_lead')">
           <ElButton :disabled="busy" @click="review(p,true)">裁定正確</ElButton>
@@ -78,6 +83,21 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
 </template>
 
 <style scoped>
-.paging { margin-block: 16px; border-inline-start: 4px solid var(--accent); }
-.paging label { display: block; max-width: 36rem; margin-block: 12px; }
+.paging { margin:0; min-width:0; font-size:14px; }
+.bar,h2,ol { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.bar { justify-content:space-between; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+h2 { margin:0; }
+.recipient { font-size:17px; }
+.sub { margin:4px 0 14px; color:var(--muted); }
+.message { padding:12px; border-radius:7px; background:var(--soft); }
+.paging label { margin:14px 0; }
+.paging :is(input,select,textarea) { display:block; margin-top:6px; width:100%; border:1px solid var(--field); background:var(--panel); color:inherit; font:inherit; font-weight:400; padding:9px; border-radius:7px; }
+textarea { resize:vertical; }
+ol { list-style:none; padding:0; margin:12px 0 6px; gap:6px; }
+li { display:flex; align-items:center; gap:6px; font-weight:600; }
+li:first-child { color:var(--accent); }
+li+li:before { content:''; width:12px; border-top:1px solid var(--field); }
+.history { display:flex; flex-wrap:wrap; gap:8px; }
+.history span { color:var(--ok); font-weight:600; }
+.el-button--primary { width:100%; }
 </style>

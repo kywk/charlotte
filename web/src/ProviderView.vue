@@ -66,7 +66,6 @@ function disable() {
 </script>
 
 <template>
-  <small>ADMINISTRATION</small>
   <h1>分析管道</h1>
   <p v-if="notice" role="status">{{ notice }}</p>
   <p v-if="validation || error" role="alert">{{ validation || error }}</p>

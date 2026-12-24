@@ -34,6 +34,8 @@ const form = ref<Intake & { clues: Clues }>({ clues: {} })
 const current = shallowRef<Draft>()
 const receipt = shallowRef<Receipt>()
 const notice = shallowRef('')
+const primaryClues = ['tracePrefix', 'occurredAt', 'errorCode', 'traceId'] as const
+const otherClues = ['screen', 'reference', 'service', 'originalTime', 'timeZone'] as const
 const suggestions = shallowRef<Clues>({})
 function serialize(input: Intake) {
   return JSON.stringify(input, (_, value) => value === '' ? undefined : value)
@@ -174,7 +176,6 @@ function submit() {
 </script>
 
 <template>
-  <small>INTAKE</small>
   <h1>新增報案</h1>
   <section v-if="receipt" role="status">
     <h2>已受理 · <RouterLink :to="'/cases/' + receipt.record.id">{{ receipt.record.number }}</RouterLink></h2>
@@ -182,26 +183,29 @@ function submit() {
     <p>下一步　{{ receipt.nextStep }}</p>
     <ElButton type="primary" @click="load()">受理下一件</ElButton>
   </section>
-  <section v-else class="desk">
+  <section v-else class="desk intake-form">
     <form autocomplete="off" @submit.prevent="submit">
       <fieldset :disabled="busy">
         <div class="columns">
           <div>
             <h2>快速受理</h2>
+            <p class="hint">描述操作與結果即可建案，線索可稍後補充。</p>
+            <div class="pair">
             <label>發生系統
               <select v-model="form.systemId">
                 <option :value="undefined">尚未確認</option>
                 <option v-for="s in systems" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
             </label>
-            <p v-if="systemError" role="alert">{{ systemError }} <ElButton @click="reloadSystems()">重新載入</ElButton></p>
-            <label>操作描述<textarea v-model.trim="form.description" rows="4" placeholder="使用者做了什麼？發生什麼事？" /></label>
-            <label>錯誤訊息<textarea v-model.trim="form.clues.message" maxlength="8192" rows="4" @input="suggestions = {}" /></label>
-            <ElButton :disabled="!form.clues.message" @click="parse">辨識訊息</ElButton>
             <label>優先級<select v-model="form.priority">
               <option :value="undefined">預設</option>
               <option v-for="p in priorities" :key="p">{{ p }}</option>
             </select></label>
+            </div>
+            <p v-if="systemError" role="alert">{{ systemError }} <ElButton @click="reloadSystems()">重新載入</ElButton></p>
+            <label>操作描述<textarea v-model.trim="form.description" rows="3" placeholder="使用者做了什麼？發生什麼事？" /></label>
+            <label>錯誤訊息<textarea v-model.trim="form.clues.message" maxlength="8192" rows="3" @input="suggestions = {}" /></label>
+            <ElButton :disabled="!form.clues.message" @click="parse">辨識訊息</ElButton>
             <details>
               <summary>補充聯絡資訊與外部編號</summary>
               <label>聯絡資訊<input v-model.trim="form.contact"></label>
@@ -209,13 +213,20 @@ function submit() {
             </details>
           </div>
           <div>
-            <h2>確認辨識結果</h2>
-            <p v-if="!form.clues.traceId && !form.clues.occurredAt">可先用描述受理，稍後補上追蹤碼與事發時間。</p>
-            <label v-for="(label, key) in clueLabels" :key="key">{{ label }}
-              <input v-model.trim="form.clues[key]" :placeholder="key === 'occurredAt' ? '2026-12-23T14:03:00+08:00' : ''">
+            <h2>調查線索</h2>
+            <p class="hint">有追蹤碼前綴時，請一併填寫事發時間。</p>
+            <label v-for="key in primaryClues" :key="key">{{ clueLabels[key] }}
+              <input v-model.trim="form.clues[key]" :placeholder="key === 'occurredAt' ? '2026-12-23T14:03:00+08:00' : key === 'tracePrefix' ? '六碼或八碼' : ''">
               <span v-if="key === 'tracePrefix' && prefixError" role="alert">{{ prefixError }}</span>
               <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">辨識值　{{ suggestions[key] }}</span>
             </label>
+            <details :open="otherClues.some(key => !!form.clues[key] || !!suggestions[key])">
+              <summary>其他線索與原始時間</summary>
+              <label v-for="key in otherClues" :key="key">{{ clueLabels[key] }}
+                <input v-model.trim="form.clues[key]">
+                <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">辨識值　{{ suggestions[key] }}</span>
+              </label>
+            </details>
           </div>
         </div>
         <h2 class="files">附件</h2>
@@ -232,7 +243,7 @@ function submit() {
         <p v-if="notice" role="status">{{ notice }}</p>
         <p v-if="uploading" role="status">附件上傳中，完成後即可受理。</p>
         <p v-if="error" role="alert">{{ error }}</p>
-        <div class="actions">
+        <div class="actions submit-row">
           <ElButton :disabled="!!prefixError" @click="save">儲存草稿</ElButton>
           <ElButton native-type="submit" type="primary" :disabled="!canSubmit || !!prefixError || uploading">
             {{ form.clues.traceId || form.clues.occurredAt ? '受理並調查' : '受理' }}
@@ -258,7 +269,15 @@ function submit() {
 <style scoped>
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; overflow-wrap: anywhere; }
-.files { margin-top: 28px; }
+.files { margin-top: 16px; }
 .include { margin: 6px 0 0; font-weight: 400; }
 summary { cursor: pointer; margin-top: 18px; }
+.hint { margin:0; color:var(--muted); font-size:14px; }
+.pair { display:grid; grid-template-columns:minmax(0,2fr) minmax(95px,1fr); gap:14px; }
+.columns>div { min-width:0; }
+.columns label { margin-top:12px; font-size:14px; }
+.columns h2 { margin-bottom:4px; }
+summary { color:var(--accent); }
+.submit-row { justify-content:flex-end; margin-top:8px; }
+@media(min-width:1000px){.columns>div+div { border-left:1px solid var(--line); padding-left:28px; }}
 </style>

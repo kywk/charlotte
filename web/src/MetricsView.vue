@@ -78,7 +78,6 @@ async function show(key: string) {
 </script>
 
 <template>
-  <small>METRICS</small>
   <h1>統計</h1>
   <section class="desk">
     <form @submit.prevent="submit">

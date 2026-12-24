@@ -32,7 +32,6 @@ function enterprise() {
 
 <template>
   <section class="login">
-    <small>CHARLOTTE　/　報案與調查</small>
     <h1>登入工作台</h1>
     <p v-if="session.notice" role="alert">{{ session.notice }}</p>
     <label for="tenant">租戶代碼</label>
@@ -55,7 +54,7 @@ function enterprise() {
 </template>
 
 <style scoped>
-.login { width: min(100%, 420px); margin: 5vh auto; border-top: 4px solid var(--accent); }
+.login { width: min(100%, 420px); margin: 5vh auto; padding: clamp(20px, 3vw, 32px); }
 .wide { width: 100%; margin-top: 20px; height: 42px; }
 .methods { display: flex; justify-content: center; gap: 24px; }
 .divider { display: flex; gap: 12px; align-items: center; margin-top: 24px; color: var(--muted); font-size: 13px; }

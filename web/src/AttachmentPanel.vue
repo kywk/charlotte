@@ -79,7 +79,11 @@ onUnmounted(() => {
 
 <style scoped>
 .drop { padding: 12px 16px; border: 2px dashed var(--line); border-radius: 8px; }
-.drop label { margin-top: 0; }
+.drop { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; font-size:14px; }
+.drop label { position:relative; margin:0; padding:8px 0; color:var(--accent); }
+.drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.drop label:focus-within { outline:2px solid var(--accent); outline-offset:3px; }
+.drop + .hint { margin:4px 0; font-size:13px; }
 .over { border-color: var(--accent); }
 .hint { color: var(--muted); }
 .files { list-style: none; margin: 12px 0 0; padding: 0; overflow-wrap: anywhere; }

@@ -64,7 +64,6 @@ function more() {
 
 <template>
   <div class="detail">
-    <small>KNOWLEDGE</small>
     <h1>知識庫</h1>
     <p>{{ caution }}</p>
     <div class="columns">
