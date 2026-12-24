@@ -35,8 +35,10 @@ func (j job) page(ctx context.Context, db *pgxpool.Pool) error {
 		var prior int
 		var valid bool
 		var scope investigation.Scope
+		var node investigation.CallNode
 		err := tx.QueryRow(ctx, `SELECT p.id,p.team_id,p.case_id,c.team_id,coalesce(c.system_id,''),p.run_id,p.directory_version,
  c.number,p.revision,p.confirmed_at,p.minutes,p.level,coalesce(i.scope,'{}'),
+ coalesce((SELECT n FROM jsonb_array_elements(i.report->'Faults'->-1->'nodes') n WHERE n->>'id'=p.target),'{}'),
  (i.purged_at IS NULL AND i.progress='completed' AND jsonb_array_length(i.report->'Faults')=p.revision
  AND NOT EXISTS(SELECT FROM investigations newer WHERE newer.tenant_id=p.tenant_id AND newer.case_id=c.id AND newer.revision>i.revision)
  AND (c.system_id IS NULL OR EXISTS(SELECT FROM team_systems t WHERE t.tenant_id=c.tenant_id AND t.team_id=c.team_id AND t.system_id=c.system_id))
@@ -46,7 +48,7 @@ func (j job) page(ctx context.Context, db *pgxpool.Pool) error {
  FROM fault_pages p JOIN case_files c ON c.tenant_id=p.tenant_id AND c.id=p.case_id
  JOIN investigations i ON i.tenant_id=p.tenant_id AND i.id=p.run_id AND i.case_id=p.case_id
  WHERE p.tenant_id=$1 AND p.job_id=$2 AND p.state IN ('pending','waiting') FOR UPDATE OF p`, j.tenant, j.id).
-			Scan(&id, &team, &caseID, &caseTeam, &system, &run, &version, &number, &revision, &confirmed, &minutes, &prior, &scope, &valid)
+			Scan(&id, &team, &caseID, &caseTeam, &system, &run, &version, &number, &revision, &confirmed, &minutes, &prior, &scope, &node, &valid)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return j.finish(ctx, tx, "completed")
 		}
@@ -78,6 +80,11 @@ func (j job) page(ctx context.Context, db *pgxpool.Pool) error {
 		d, err := routing.Load(ctx, tx, j.tenant)
 		if err != nil {
 			return err
+		}
+		// A scheduled responsibility change can take effect without a new revision.
+		rule, matched := d.Match(node.Environment, node.Operation, node.Service, system, now)
+		if node.ID == "" || !matched || rule.Team != team {
+			return manual()
 		}
 		shift, ok := d.Duty(team, level, now)
 		if d.Version != version || !ok {

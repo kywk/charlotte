@@ -95,7 +95,7 @@ git worktree remove "$run"
 
 ## 第 8–13 批
 
-延用上方環境，Raggle 改用 cb15913，先執行完整重播，包含故障圖、來源撤權、輪班、通報及停用恢復。另備獨立 Charlotte 空庫遷移至 V13，設定 CHARLOTTE_DATABASE_URL 與 CHARLOTTE_BIN 為該庫及本版執行檔。使用同一組隔離工具和獨立 Raggle 叢集執行以下案例。
+沿用上方環境，Raggle 改用 cb15913，預先備妥[隔離補查映像](../architecture/analysis.md#隔離補查與圖的引用)，設定 CHARLOTTE_TEST_INSPECT=1。先執行完整重播，包含故障圖、來源撤權、輪班、通報及停用恢復。另備獨立 Charlotte 空庫遷移至 V13，設定 CHARLOTTE_DATABASE_URL 與 CHARLOTTE_BIN 為該庫及本版執行檔。使用同一組隔離工具和獨立 Raggle 叢集執行以下案例。
 
 ```sh
 python3 -B -m unittest fixtures.raggle.husky

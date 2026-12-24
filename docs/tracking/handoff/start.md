@@ -1,6 +1,12 @@
 # Charlotte 接手入口
 
-[第 13 批](../devlog/ch-52.md)完成分項驗收，接續 CH-54 完整回歸。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。四服務依[發版指南](../../guides/evidence.md)用 Raggle cb15913。第 8–13 批整合分支為 feature/fault-routing，每批快轉合併並做必要整合，最後完整驗收再合回 main。Raggle feature/service-deployer 最後合回 feat/multimodal-retrieval。
+第 8–13 批 CH-44–54 的程式與合成驗收見[第 13 批紀錄](../devlog/ch-52.md)。接續 CH-43 第 4 階段與部署端試點。先讀下方開工順序、[增量規格](../../requirements/fault-routing.md)、[ADR 0012](../../adr/0012-fault-routing.md)、[流程](../../architecture/fault-routing.md)、[計畫](../implementation-plan.md)及[驗收](../../requirements/acceptance.md)。
+
+## 故障定位與通報試點
+
+- 依[發版指南](../../guides/evidence.md)固定 Bloodhound 81598e5 和 Raggle cb15913。先讓部署端取得此 Raggle 版本並升至 V12。逐服務綁定獨立 cd_role，既有未綁定服務仍由 CI 登記部署。Charlotte 發布包的唯讀轉接器沿用原釘版。
+- 在私有環境以合成案確認 Husky 可信來源、撤權、隔離補查與站內值班回條。沒有可驗證來源時繼續使用受保護 CI/CD。補查只檢查核准的同版 Java 例外拋出行。通報只進指定成員的站內收件匣。
+- 依[操作指南](../../guides/operations.md#責任目錄與輪班)核對時區、代班與升級，還原前後對帳。未驗收功能維持關閉。正式盲測、P90 及夜間分布留在部署端，合成耗時不能推論試點達標。
 
 ## 正式升級前仍須完成 CH-43
 
@@ -12,8 +18,8 @@
 |---|---|
 | 程式 | `main` 的 `41963c4` 起，直連模型、多模態辨識、直連 A2A 與 Corgi 都經 Rudy `v0.1.2` |
 | 資料庫 | V13。下一個遷移從 V14 起 |
-| 合成驗收 | C1–C40 最近一次完整重播在 [CH-41、CH-42](../devlog/ch-41.md)。CH-43 重播其中不含 Raggle 的 105 項整合測試，104 項通過 |
-| 已知失敗 | `TestPreferencesWorkbench` 在高負載時失敗，單獨執行通過 |
+| 合成驗收 | [CH-54](../devlog/ch-52.md) 空庫重播 190 個 Go 頂層測試及 62 條 Chrome 流程通過。另驗四服務回滾、Husky 替身與隔離補查。偏好測試已等待寫入回應 |
+| 上線條件 | 仍須完成下列 CH-43 第 4 階段與私有試點 |
 
 ## CH-43 第 4 階段
 
@@ -47,7 +53,6 @@
 
 ## 可另立任務的事項
 
-- **測試**　`TestPreferencesWorkbench` 在偏好寫入完成前重新載入頁面，應改為先等寫入回應。見 [preferences.spec.ts](../../../web/e2e/preferences.spec.ts)。
 - **部署**　clamd 連線未加密，須放在隔離網路。
 - **整合**　MCP 未提供 OAuth 受保護資源探索。Charlotte 不是授權伺服器，權杖由部署端配置，改接外部授權伺服器時才需要。
 

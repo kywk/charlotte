@@ -11,6 +11,12 @@ CREATE TEMP TABLE held ON COMMIT DROP AS
   UNION ALL SELECT 'recognition', tenant_id, job_id FROM recognitions WHERE finished_at IS NULL
   UNION ALL SELECT 'notification', tenant_id, job_id FROM deliveries WHERE state = 'pending'
   UNION ALL SELECT 'investigation', tenant_id, job_id FROM investigations WHERE progress = 'searching';
+-- V12+ only. The on-call team may already have claimed the page since backup.
+SELECT to_regclass('public.fault_pages') IS NOT NULL AS has_pages \gset
+\if :has_pages
+INSERT INTO held SELECT 'fault_page', tenant_id, job_id FROM fault_pages WHERE state IN ('pending','waiting');
+UPDATE fault_pages SET state='manual', version=version+1 WHERE state IN ('pending','waiting');
+\endif
 UPDATE analyses SET finished_at = now(),
     reason = CASE WHEN state IN ('pending', 'completed') THEN 'stale' END,
     state = CASE state WHEN 'pending' THEN 'cancelled' WHEN 'completed' THEN 'completed' ELSE 'unknown' END

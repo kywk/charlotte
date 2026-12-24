@@ -7,6 +7,9 @@ erDiagram
   TENANT ||--o{ MEMBERSHIP : grants
   PRINCIPAL ||--o{ MEMBERSHIP : joins
   TENANT ||--o{ CASE_FILE : owns
+  CASE_FILE ||--o{ FAULT_PAGE : confirms
+  ROUTING_VERSION ||--o{ FAULT_PAGE : authorizes
+  FAULT_PAGE ||--o{ FAULT_DISPATCH : escalates
   CASE_FILE ||--|{ CASE_EVENT : records
   CASE_FILE ||--o{ INVESTIGATION : revises
   CASE_FILE ||--o{ ATTACHMENT : holds
@@ -23,6 +26,8 @@ erDiagram
 ```
 
 ## 寫入責任與約束
+
+- [V11](../../db/migration/V11__routing.sql) 依租戶共用修訂，規則與輪班寫入新版本。[V12](../../db/migration/V12__fault_pages.sql) 連結通報、目錄修訂與工作。案件或共用異常每個團隊限一筆未結通報。刪案連帶刪除通報與各級投遞。[V13](../../db/migration/V13__page_reviews.sql) 保留主管裁定、時間和身分，未裁定為空值。
 
 | 模組 | 主要紀錄 | 必要約束及查詢 |
 |---|---|---|

@@ -417,8 +417,11 @@ func TestChainC2Reference(t *testing.T) {
 	}
 }
 
-func TestFaultGraphC44(t *testing.T)    { faultFlow(t, false) }
-func TestFaultPagesC54C56(t *testing.T) { faultFlow(t, true) }
+func TestFaultGraphC44(t *testing.T) { faultFlow(t, false) }
+func TestFaultPagesC54C56(t *testing.T) {
+	t.Setenv("CHARLOTTE_RETENTION", `[{"tenantId":"`+t.Name()+`","category":"case","minDays":1,"maxDays":365}]`)
+	faultFlow(t, true)
+}
 func faultFlow(t *testing.T, checkAPI bool) {
 	t.Setenv("CHARLOTTE_FAULT_TENANTS", t.Name())
 	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"`+t.Name()+`":{"c":"驗證"}}`)

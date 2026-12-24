@@ -94,8 +94,22 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 	eventually(t, func() bool { read(); return len(list) == 2 && list[0].Sent })
 	version = fmt.Sprintf(`"%d"`, list[0].Version)
 	action = path + "/" + list[0].ID + "/claim"
-	c.dev.caseJSON(c.dev.caseRequest(action, "claim", version, map[string]string{}), nil, 200)
-	c.dev.caseJSON(c.dev.caseRequest(action, "race", version, map[string]string{}), nil, 409)
+	responses := make(chan int, 2)
+	for _, key := range []string{"claim", "race"} {
+		req := c.dev.caseRequest(action, key, version, map[string]string{})
+		go func() {
+			res, err := c.dev.http.Do(req)
+			if err != nil {
+				responses <- 0
+				return
+			}
+			res.Body.Close()
+			responses <- res.StatusCode
+		}()
+	}
+	if a, b := <-responses, <-responses; min(a, b) != 200 || max(a, b) != 409 {
+		t.Fatalf("competing claims: %d %d", a, b)
+	}
 	read()
 	if list[0].State != "claimed" || list[0].ClaimedBy == "" || list[1].State != "cancelled" {
 		t.Fatal(list)
@@ -129,13 +143,31 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
  WHERE tenant_id=$1 AND id=$2 RETURNING job_id) UPDATE jobs SET run_at=now() WHERE tenant_id=$1 AND id IN(SELECT job_id FROM due)`, t.Name(), shared, minutes)
 		must(t, err)
 	}
+	// Force a unique-key failure in the inbox and verify transaction rollback.
+	collision := "page:" + shared + ":2"
+	_, err := db.Exec(t.Context(), `INSERT INTO notifications(tenant_id,event_key,kind,case_id,recipient_id,title,created_at)
+ SELECT tenant_id,$3,kind,case_id,recipient_id,'synthetic collision',now() FROM notifications WHERE tenant_id=$1 AND event_key=$2`,
+		t.Name(), "page:"+shared+":0", collision)
+	must(t, err)
 	advance(11)
+	eventually(t, func() bool {
+		var retry bool
+		must(t, db.QueryRow(t.Context(), `SELECT j.status='pending' AND j.generation>=2 AND p.level=0
+ FROM jobs j JOIN fault_pages p ON p.tenant_id=j.tenant_id AND p.job_id=j.id WHERE p.tenant_id=$1 AND p.id=$2`, t.Name(), shared).Scan(&retry))
+		return retry
+	})
+	_, err = db.Exec(t.Context(), "DELETE FROM notifications WHERE tenant_id=$1 AND event_key=$2", t.Name(), collision)
+	must(t, err)
+	// Simulate a crashed worker whose lease is available for takeover.
+	_, err = db.Exec(t.Context(), `UPDATE jobs SET status='running',worker_id='stopped',lease_until=now()-interval '1 second'
+ WHERE tenant_id=$1 AND id=(SELECT job_id FROM fault_pages WHERE tenant_id=$1 AND id=$2)`, t.Name(), shared)
+	must(t, err)
 	eventually(t, func() bool {
 		var levels []int
 		must(t, db.QueryRow(t.Context(), "SELECT array_agg(level ORDER BY level) FROM fault_dispatches WHERE tenant_id=$1 AND page_id=$2", t.Name(), shared).Scan(&levels))
 		return len(levels) == 2 && levels[0] == 0 && levels[1] == 2
 	})
-	_, err := db.Exec(t.Context(), "UPDATE memberships SET active=false,version=version+1 WHERE tenant_id=$1 AND id='dev'", t.Name())
+	_, err = db.Exec(t.Context(), "UPDATE memberships SET active=false,version=version+1 WHERE tenant_id=$1 AND id='dev'", t.Name())
 	must(t, err)
 	advance(16)
 	eventually(t, func() bool {
@@ -146,6 +178,21 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 			}
 		}
 		return false
+	})
+	// Age just this tenant's closed case. Dispatches and reviews must leave
+	// with the case while the purge receipt remains.
+	admin.patchSettings("retention", `"0"`, map[string]any{"retentionDays": map[string]int{"case": 30}}, 200)
+	_, err = db.Exec(t.Context(), `UPDATE case_files SET status='closed',updated_at=now()-interval '31 days' WHERE tenant_id=$1 AND id=$2`, t.Name(), detail.Record.ID)
+	must(t, err)
+	_, err = db.Exec(t.Context(), "UPDATE jobs SET run_at=now() WHERE kind='purge_expired' AND tenant_id=$1", t.Name())
+	must(t, err)
+	eventually(t, func() bool {
+		var cleared bool
+		must(t, db.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT FROM fault_pages WHERE tenant_id=$1)
+ AND NOT EXISTS(SELECT FROM fault_dispatches WHERE tenant_id=$1)
+ AND NOT EXISTS(SELECT FROM notifications WHERE tenant_id=$1 AND case_id=$2)
+ AND EXISTS(SELECT FROM audit_events WHERE tenant_id=$1 AND resource_id=$2 AND action='retention:case')`, t.Name(), detail.Record.ID).Scan(&cleared))
+		return cleared
 	})
 }
 

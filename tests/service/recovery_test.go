@@ -131,6 +131,12 @@ func TestC38Restore(t *testing.T) {
  INSERT INTO recognitions(tenant_id,attachment_id,job_id,actor_id,actor_version,method,provider_id,allow_external,created_at)
  SELECT $1,$2,j.id,m.principal_id,m.version,'ocr','ocr',false,now() FROM j,memberships m WHERE m.tenant_id=$1 AND m.id='alice'`, tenant, kept.ID)
 	lab.exec("UPDATE jobs SET run_at=now() WHERE kind='delivery' AND status='pending'")
+	lab.exec(`INSERT INTO routing_versions(tenant_id,version,actor,created_at,config)
+ SELECT tenant_id,1,principal_id,now(),'{}' FROM memberships WHERE tenant_id=$1 AND id='alice'`, tenant)
+	lab.exec(`WITH j AS (INSERT INTO jobs(tenant_id,kind) VALUES($1,'fault_page') RETURNING id)
+ INSERT INTO fault_pages(tenant_id,case_id,team_id,run_id,revision,target,directory_version,job_id,confirmed_by,confirmed_at,reason,minutes)
+ SELECT $1,$2,'desk',$3,1,'synthetic',1,j.id,m.principal_id,now(),'synthetic',ARRAY[0,5] FROM j,memberships m
+ WHERE m.tenant_id=$1 AND m.id='alice'`, tenant, strings.TrimPrefix(second.path, "/cases/"), second.runID)
 	// Its reminder goes out after the backup, so the restored data does not know about it.
 	lab.exec("UPDATE case_files SET first_due=now()-interval '1 minute' WHERE id=$1", strings.TrimPrefix(third.path, "/cases/"))
 	lab.exec("UPDATE jobs SET run_at=now() WHERE kind='scan_deadlines' AND status='pending'")
@@ -232,7 +238,7 @@ func TestC38Restore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("restore: %s", out)
 	}
-	for _, want := range []string{"analysis x 1", "recognition x 1", "notification x 1", "investigation x 1", `They used ["hook"]`} {
+	for _, want := range []string{"fault_page x 1", "analysis x 1", "recognition x 1", "notification x 1", "investigation x 1", `They used ["hook"]`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the report lacks %q:\n%s", want, out)
 		}
@@ -245,6 +251,12 @@ func TestC38Restore(t *testing.T) {
 	restored, err := pgxpool.New(t.Context(), target)
 	must(t, err)
 	t.Cleanup(restored.Close)
+	var heldPage bool
+	must(t, restored.QueryRow(t.Context(), `SELECT p.state='manual' AND j.status='completed' FROM fault_pages p
+ JOIN jobs j ON j.tenant_id=p.tenant_id AND j.id=p.job_id WHERE p.tenant_id=$1`, tenant).Scan(&heldPage))
+	if !heldPage {
+		t.Fatal("restored page could be resent")
+	}
 	lab.dsn = target
 	base, _ := lab.start("all", "main")
 	eventually(t, func() bool {

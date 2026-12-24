@@ -2,7 +2,9 @@
 
 客服憑操作描述即可取得案號。客服與工程師共用案件歷程，分別追蹤處理狀態與調查進度。
 
-**第 1–7 批已完成合成驗收。** 九個畫面可用鍵盤與手機操作，並保存個人主題、欄位與篩選。[發布包](docs/guides/deployment.md)內嵌工作台，可用 systemd 或 Docker Compose 安裝，並提供指標、追蹤、備份與還原。之後 AI 通訊改用 Rudy，[剩餘驗收](docs/tracking/handoff/start.md)尚未完成。
+啟用[故障定位與直接通報](docs/architecture/fault-routing.md)後，工程師可追查事發版本與錯誤傳播。客服確認後可直接通知當班團隊，從站內回條追蹤到認領。維運設定見[責任目錄與輪班](docs/guides/operations.md#責任目錄與輪班)，服務端建置見[發版取證](docs/guides/evidence.md)。
+
+九個畫面可用鍵盤與手機操作，並保存個人主題、欄位與篩選。[發布包](docs/guides/deployment.md)內嵌工作台，可用 systemd 或 Docker Compose 安裝，並提供指標、追蹤、備份與還原。之後 AI 通訊改用 Rudy，[剩餘驗收](docs/tracking/handoff/start.md)尚未完成。
 
 客服可上傳截圖、PDF 或文字並逐欄確認辨識線索，審核人員核准去識別化的案例供搜尋。主管可由明細核對統計，管理員可設定通知、期限與[保存天數](docs/guides/operations.md#保存與刪除)。
 
