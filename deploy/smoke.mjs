@@ -59,7 +59,7 @@ try {
   if (await readFile(await (await saved).path(), 'utf8') !== 'synthetic\n') throw new Error('the attachment changed')
 
   if (step === 'file') {
-    for (const path of ['/', '/cases', '/cases/new', '/incidents', '/knowledge', '/notifications', '/metrics',
+    for (const path of ['/', '/cases', '/cases/new', '/incidents', '/knowledge', '/notifications', '/statistics',
       '/settings', '/deliveries', '/audit', '/members', '/analysis-provider', '/log-sources']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')

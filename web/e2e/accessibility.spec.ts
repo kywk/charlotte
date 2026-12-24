@@ -148,10 +148,11 @@ async function audit(page: Page, name: string, found: Set<string>) {
 }
 
 test.beforeEach(async ({ page }) => {
+  // The content security policy refuses a style element, and a color measured mid-transition is wrong.
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
-    const style = document.createElement('style')
-    style.textContent = '* { transition: none !important; animation: none !important }'
-    document.head.append(style)
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('* { transition: none !important; animation: none !important }')
+    document.adoptedStyleSheets = [sheet]
   }))
 })
 
