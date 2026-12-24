@@ -6,14 +6,24 @@ import { api, roleNames } from './api'
 import { useDesk } from './desk'
 import { useRouteFocus } from './focus'
 import NoticeLink from './NoticeLink.vue'
+import { themes, usePreferences, type Theme } from './preferences'
 import { useSession } from './session'
 
 const session = useSession()
 const desk = useDesk()
 const route = useRoute()
 const router = useRouter()
-const dark = shallowRef(false)
+const prefs = usePreferences()
+const media = window.matchMedia('(prefers-color-scheme: dark)')
+const systemDark = shallowRef(media.matches)
+media.addEventListener('change', event => { systemDark.value = event.matches })
+const dark = computed(() => prefs.theme === 'dark' || prefs.theme === 'system' && systemDark.value)
 const leaving = shallowRef(false)
+const offline = shallowRef(!navigator.onLine)
+function connectivity() {
+  offline.value = !navigator.onLine
+  if (!offline.value) refresh()
+}
 useRouteFocus()
 const menu = shallowRef(false)
 const menuButton = useTemplateRef('menuButton')
@@ -41,8 +51,12 @@ const denied = computed(() => {
 })
 const subject = computed(() => page.value ? pageNames[page.value] : route.meta.cases ? '案件資料' : route.meta.sources ? '日誌來源'
   : route.meta.provider ? '分析管道' : '成員清單')
-watch(identity, () => desk.$reset(), { flush: 'sync' })
-watch(dark, value => document.documentElement.classList.toggle('dark', value))
+watch(identity, () => {
+  desk.$reset()
+  prefs.reset()
+  if (session.user) void prefs.load()
+}, { flush: 'sync', immediate: true })
+watch(dark, value => document.documentElement.classList.toggle('dark', value), { immediate: true })
 watch(() => session.user, user => {
   if (!user) void router.replace('/login')
 })
@@ -65,11 +79,15 @@ function refresh() {
 let timer: number
 onMounted(() => {
   window.addEventListener('focus', refresh)
+  window.addEventListener('online', connectivity)
+  window.addEventListener('offline', connectivity)
   document.addEventListener('visibilitychange', refresh)
   timer = window.setInterval(refresh, 30000)
 })
 onUnmounted(() => {
   window.removeEventListener('focus', refresh)
+  window.removeEventListener('online', connectivity)
+  window.removeEventListener('offline', connectivity)
   document.removeEventListener('visibilitychange', refresh)
   clearInterval(timer)
 })
@@ -83,7 +101,11 @@ onUnmounted(() => {
       租戶 {{ session.user.tenantId }}　<b>{{ session.user.userId }}</b> · {{ roleNames(session.user.roles) }}
     </div>
     <NoticeLink v-if="session.canRead" :key="identity" />
-    <ElButton text @click="dark = !dark">{{ dark ? '淺色' : '深色' }}模式</ElButton>
+    <label class="theme">主題
+      <select :value="prefs.theme" @change="prefs.setTheme(($event.target as HTMLSelectElement).value as Theme)">
+        <option v-for="(label, key) in themes" :key="key" :value="key">{{ label }}</option>
+      </select>
+    </label>
     <ElButton v-if="session.user" plain @click="logout">登出</ElButton>
   </header>
   <div v-if="session.user" class="workspace">
@@ -109,6 +131,11 @@ onUnmounted(() => {
       </div>
     </nav>
     <main id="main" :key="identity" tabindex="-1">
+      <p v-if="offline" role="alert">目前離線。畫面上的輸入會保留，恢復連線後再送出。</p>
+      <p v-else-if="session.unverified" role="alert">暫時無法確認登入狀態，資料可能不是最新。
+        <ElButton :aria-busy="session.checking" @click="session.verify()">再次確認</ElButton></p>
+      <p v-if="prefs.error" role="alert">{{ prefs.error }}
+        <ElButton :disabled="prefs.busy" @click="prefs.retry()">重試</ElButton></p>
       <section v-if="denied" role="alert">
         <h1>無權讀取{{ subject }}</h1>
         <RouterLink to="/">返回工作台</RouterLink>

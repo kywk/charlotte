@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json } from './api'
+import { HttpError, json, outage } from './api'
 import { useSession } from './session'
 import { keepFocus } from './focus'
 
@@ -80,7 +80,7 @@ export function useOperation(messages: Partial<Record<string, string>> = {}) {
       } else if ([400, 422].includes(status)) {
         error.value = '請檢查輸入格式及線索是否一致。'
       } else {
-        error.value = '無法確認操作結果，請以相同內容重試。'
+        error.value = outage(cause) + '無法確認操作結果，輸入內容已保留，請以相同內容重試。'
       }
     } finally {
       busy.value = false
@@ -97,6 +97,6 @@ export const emptyFilters = () => ({
 // Keep only navigation state in memory. The app resets it on any identity or scope change.
 export const useDesk = defineStore('desk', {
   state: () => ({
-    filters: emptyFilters(), team: '', quick: '', lastCase: '', lastNumber: '',
+    filters: emptyFilters(), team: '', quick: '', lastCase: '', lastNumber: '', defaulted: false,
   }),
 })

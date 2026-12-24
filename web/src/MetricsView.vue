@@ -178,7 +178,7 @@ dd span { display: block; font-size: 14px; font-weight: 400; }
 dd.none { font-size: 16px; }
 dd.note { color: var(--muted); font-size: 13px; font-weight: 400; }
 .charts {
-  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #6a4ce2;
+  --series-1: #257de0; --series-2: #d35a17; --series-3: #008f72; --series-4: #6a4ce2;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px;
 }
 :root.dark .charts { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #9887ef; }

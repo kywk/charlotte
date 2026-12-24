@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+test.describe.configure({ mode: 'parallel' })
 const tenant = 'TestAccessibilityWorkbench'
 const sizes = [['wide', 1280, 900], ['narrow', 390, 844]] as const
 
@@ -71,6 +72,14 @@ function inspect(narrow: boolean) {
     const got = ratio(over(rgba(style.color), under), under)
     if (got < need) found.push(`文字對比 ${got.toFixed(2)} ${label(node)}`)
   }
+  // Chart labels need text contrast, and series marks the contrast of graphics.
+  for (const node of document.querySelectorAll('svg text, svg path[stroke], svg circle[fill]')) {
+    const text = node.tagName === 'text'
+    const under = background(node.closest('svg')!.parentElement)
+    const style = getComputedStyle(node)
+    const got = ratio(over(rgba(text ? style.fill : style.stroke === 'none' || node.tagName === 'circle' ? style.fill : style.stroke), under), under)
+    if (got < (text ? 4.5 : 3)) found.push(`圖表對比 ${got.toFixed(2)} ${node.tagName} ${node.textContent}`)
+  }
   for (const node of document.querySelectorAll('input, select, textarea')) {
     if (!shown(node) || node.matches(':disabled, [type=checkbox], [type=radio]')) continue
     // Element Plus draws the border of its input as a shadow on the wrapper.
@@ -117,7 +126,8 @@ async function focusWalk(page: Page) {
       const x = Math.min(Math.max(box.left + box.width / 2, 0), innerWidth - 1)
       // The top edge is what a sticky header hides first. A tall field may extend past the window.
       const edges = [box.top + 3, box.bottom - 3].filter(y => y >= 0 && y < innerHeight)
-      const hidden = !edges.length || edges.some(y => {
+      // A box taller than the window that spans it has neither edge in view, and is visible.
+      const hidden = !edges.length ? box.bottom <= 0 || box.top >= innerHeight : edges.some(y => {
         const hit = document.elementFromPoint(x, y)
         return !!hit && !node.contains(hit) && !hit.contains(node) && !(wrapper?.contains(hit))
       })
@@ -130,9 +140,12 @@ async function focusWalk(page: Page) {
   return [...found]
 }
 
-async function audit(page: Page, name: string, found: Set<string>) {
-  await page.waitForLoadState('networkidle')
-  await expect(page.getByText(/正在(載入|讀取|計算)/)).toHaveCount(0)
+async function audit(page: Page, name: string, found: Set<string>, loading = false) {
+  if (!loading) {
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText(/正在(載入|讀取|計算)/)).toHaveCount(0)
+    await page.locator('main details').evaluateAll(nodes => nodes.forEach(node => { (node as HTMLDetailsElement).open = true }))
+  }
   for (const [size, width, height] of sizes) {
     await page.setViewportSize({ width, height })
     for (const theme of ['淺色', '深色']) {
@@ -148,12 +161,12 @@ async function audit(page: Page, name: string, found: Set<string>) {
 }
 
 test.beforeEach(async ({ page }) => {
-  // The content security policy refuses a style element, and a color measured mid-transition is wrong.
-  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+  // The content security policy refuses injected style elements, not constructed sheets.
+  await page.addInitScript(() => {
     const sheet = new CSSStyleSheet()
     sheet.replaceSync('* { transition: none !important; animation: none !important }')
     document.adoptedStyleSheets = [sheet]
-  }))
+  })
 })
 
 test('只用鍵盤登入、受理與篩選，換頁後焦點與標題跟著移動', async ({ page }) => {
@@ -285,12 +298,14 @@ test('客服的畫面與網路回應都沒有技術資料', async ({ page }) => 
   expect(received).not.toMatch(/doc-core|doc-edge|"evidence"|"origins"|snapshotRef/)
 })
 
-test('九畫面在兩種寬度與主題下可讀、可操作', async ({ page }) => {
-  test.setTimeout(600000)
-  const found = new Set<string>()
-  await page.goto('/')
-  await audit(page, '登入', found)
-  for (const user of ['alice', 'dev', 'admin']) {
+for (const user of ['alice', 'bob', 'carl', 'dev', 'rita', 'admin']) {
+  test(`九畫面在兩種寬度與主題下可讀、可操作（${user}）`, async ({ page }) => {
+    test.setTimeout(180000)
+    const found = new Set<string>()
+    if (user === 'alice') {
+      await page.goto('/')
+      await audit(page, '登入', found)
+    }
     await keyboardLogin(page, user)
     const nav = page.getByRole('navigation', { name: '主要導覽' })
     const paths = await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')!))
@@ -298,19 +313,43 @@ test('九畫面在兩種寬度與主題下可讀、可操作', async ({ page }) 
       await nav.locator(`a[href="${path}"]`).click()
       await audit(page, user + path, found)
     }
-    if (user !== 'admin') {
+    if (paths.includes('/cases')) {
       await nav.locator('a[href="/cases"]').click()
       await page.getByRole('row').filter({ hasText: '合成無障礙案件' }).getByRole('link').click()
       await expect(page.getByRole('heading', { name: '合成無障礙案件' })).toBeVisible()
       await audit(page, user + '/case', found)
+    }
+    if (['alice', 'rita'].includes(user)) {
+      await page.goto('/knowledge?id=' + process.env.ARTICLE_ID)
+      await expect(page.getByRole('heading', { name: '合成案例' })).toBeVisible()
+      await audit(page, user + '/article', found)
     }
     if (user === 'admin') {
       await nav.locator('a[href="/log-sources"]').click()
       await page.getByRole('button', { name: '修改' }).first().click()
       await audit(page, user + '/source-form', found)
     }
-    await page.getByRole('button', { name: '登出' }).click()
-    await expect(page.getByLabel('租戶代碼')).toBeVisible()
+    expect([...found]).toEqual([])
+  })
+}
+
+test('載入中與錯誤狀態同樣可讀、可操作', async ({ page }) => {
+  test.setTimeout(180000)
+  const found = new Set<string>()
+  await keyboardLogin(page, 'alice')
+  const screens = [['/cases', 'cases'], ['/incidents', 'incidents'], ['/knowledge', 'knowledge'], ['/statistics', 'metrics'], ['/settings', 'settings']]
+  for (const [path, api] of screens) {
+    const pattern = new RegExp(`/api/v1/${api}([/?]|$)`)
+    await page.route(pattern, () => {})
+    await page.goto(path!)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await audit(page, '載入中' + path, found, true)
+    await page.unroute(pattern)
+    await page.route(pattern, route => route.fulfill({ status: 503, json: { code: 'unavailable' } }))
+    await page.goto(path!)
+    await expect(page.getByRole('main').getByRole('alert').first()).toBeVisible()
+    await audit(page, '錯誤' + path, found, true)
+    await page.unroute(pattern)
   }
   expect([...found]).toEqual([])
 })

@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json } from './api'
+import { HttpError, json, outage } from './api'
 import { useSession } from './session'
 
 export const fieldNames = [
@@ -69,7 +69,7 @@ export function useSources() {
       } else if (status === 400 || status === 422) {
         error.value = '請核對來源設定、欄位對照及部署白名單。'
       } else {
-        error.value = '無法確認操作結果，請檢查連線後重試或重新載入。'
+        error.value = outage(cause) + '無法確認操作結果，請檢查連線後重試或重新載入。'
       }
     } finally {
       busy.value = false

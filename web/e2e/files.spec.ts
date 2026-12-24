@@ -29,7 +29,7 @@ async function capture(page: Page, name: string) {
       await page.screenshot({ animations: 'disabled', path: `${shots}/${name}-${theme === '深色' ? 'light' : 'dark'}-${width}.png`, fullPage: true })
     }
     await page.setViewportSize(size)
-    await page.getByRole('button', { name: theme + '模式' }).click()
+    await page.getByLabel('主題').selectOption({ label: theme })
   }
 }
 

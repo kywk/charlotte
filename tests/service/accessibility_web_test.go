@@ -4,7 +4,9 @@ package service
 
 import (
 	"os"
+	"strconv"
 	"testing"
+	"time"
 )
 
 func TestAccessibilityWorkbench(t *testing.T) {
@@ -26,5 +28,25 @@ func TestAccessibilityWorkbench(t *testing.T) {
 	dev.caseJSON(dev.caseRequest("/incidents", "incident", "", map[string]any{"title": "合成異常"}), &incident, 201)
 	dev.caseJSON(dev.caseRequest("/incidents/"+incident.ID+"/cases", "link", `"1"`,
 		map[string]any{"caseIds": []string{detail.Record.ID}, "reason": "同一錯誤"}), nil, 200)
+	seedRoles(t, database(t))
+	// A proposal from a resolved case, so that the article screen has something to show.
+	var solved caseDetail
+	alice.caseJSON(alice.caseRequest("/cases", "solved", "", map[string]any{"description": "合成已解決案件", "systemId": "portal"}), &solved, 201)
+	for i, step := range []struct {
+		path string
+		body map[string]any
+	}{
+		{"/actions", map[string]any{"action": "claim"}},
+		{"/replies", map[string]any{"channel": "phone", "body": "已說明", "confirmed": true, "contactedAt": time.Now().UTC().Format(time.RFC3339Nano)}},
+		{"/actions", map[string]any{"action": "resolve", "reason": "合成"}},
+	} {
+		var next caseDetail
+		alice.caseJSON(alice.caseRequest("/cases/"+solved.Record.ID+step.path, "solve-"+strconv.Itoa(i), solved.tag(), step.body), &next, 200, 201)
+		solved = next
+	}
+	var article struct{ ID string }
+	alice.caseJSON(alice.caseRequest("/knowledge", "propose", "", map[string]any{"caseId": solved.Record.ID, "title": "合成案例",
+		"symptoms": "送出逾時", "confirmedCause": "合成原因", "solution": "合成解法", "audiences": []string{"desk"}}), &article, 201)
+	t.Setenv("ARTICLE_ID", article.ID)
 	workbench(t, "http://"+address(t), base, password, "accessibility.spec.ts")
 }

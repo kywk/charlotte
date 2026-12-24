@@ -5,10 +5,14 @@ import { json, type Choice } from './api'
 import { emptyFilters, priorities, progress, statuses, useDesk, useOperation, write,
   type BatchResult, type Page, type Summary } from './desk'
 import { useSession } from './session'
+import { formFilters, usePreferences, type Column } from './preferences'
+import ViewsPanel from './ViewsPanel.vue'
 
 const props = defineProps<{ teams: Choice[] }>()
 const session = useSession()
 const desk = useDesk()
+const prefs = usePreferences()
+const shown = (column: Column) => prefs.data?.columns.includes(column) ?? true
 const { busy, error, run } = useOperation()
 const rows = shallowRef<Summary[]>([])
 const checked = shallowRef<string[]>([])
@@ -114,7 +118,17 @@ function assign() {
   })
 }
 
+// The default view applies once per sign-in. A slow or failed read must not hold the list back.
+async function applyDefault() {
+  if (desk.defaulted) return
+  await Promise.race([prefs.ready(), new Promise(resolve => window.setTimeout(resolve, 2000))])
+  const view = prefs.data?.views.find(item => item.default)
+  if (view && Object.values(desk.filters).every(value => !value)) desk.filters = formFilters(view)
+  desk.defaulted = true
+}
+
 void run(async signal => {
+  await applyDefault()
   await load(signal)
   if (desk.lastCase) {
     await nextTick()
@@ -158,6 +172,7 @@ void run(async signal => {
         <ElButton @click="search(true)">清除篩選</ElButton>
       </fieldset>
     </form>
+    <ViewsPanel @apply="search()" />
     <p v-if="cursor">快速篩選與數量僅含已載入案件。可在表格下方載入更多。</p>
     <div class="tools">
       <ElButton v-for="s in shortcuts" :key="s.name" :disabled="busy"
@@ -173,17 +188,21 @@ void run(async signal => {
     <p v-if="error" role="alert">{{ error }} <ElButton @click="search()">重新載入</ElButton></p>
     <div class="scroll" tabindex="0" role="region" aria-label="案件清單">
       <table>
-        <thead><tr><th>選取</th><th>案號／摘要</th><th>優先級</th><th>承辦</th><th>案件處理</th><th>自動調查</th><th>期限</th></tr></thead>
+        <thead><tr><th class="c-select">選取</th><th class="c-title">案號／摘要</th><th v-if="shown('priority')">優先級</th>
+          <th v-if="shown('owner')">承辦</th><th v-if="shown('status')">案件處理</th><th v-if="shown('progress')">自動調查</th>
+          <th v-if="shown('due')" class="c-due">期限</th></tr></thead>
         <tbody>
           <tr v-for="row in visible" :key="row.id">
-            <td><input v-model="checked" type="checkbox" v-if="mayAssign" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
-            <td><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
-              <div>{{ row.summary }}</div></td>
-            <td :class="{ warn: row.priority === 'P1' }">{{ row.priority }}</td>
-            <td>{{ row.ownerId || teams.find(t => t.id === row.teamId)?.name || row.teamId || '未分派' }}
+            <td class="c-select"><input v-model="checked" type="checkbox" v-if="mayAssign" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
+            <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
+              <div>{{ row.summary }}</div>
+              <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
+            <td v-if="shown('priority')" :class="{ warn: row.priority === 'P1' }">{{ row.priority }}</td>
+            <td v-if="shown('owner')" class="c-owner">{{ row.ownerId || teams.find(t => t.id === row.teamId)?.name || row.teamId || '未分派' }}
               <ElButton v-if="session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
-            <td>{{ statuses[row.status] }}</td><td>{{ progress[row.progress] }}</td>
-            <td>
+            <td v-if="shown('status')" class="c-status">{{ statuses[row.status] }}</td>
+            <td v-if="shown('progress')" class="c-progress">{{ progress[row.progress] }}</td>
+            <td v-if="shown('due')" class="c-due">
               <div v-if="row.firstReplyDue" :class="{ warn: Date.parse(row.firstReplyDue) < now }">首次回應 {{ deadline(row.firstReplyDue) }}</div>
               <div v-if="row.resolutionDue" :class="{ warn: Date.parse(row.resolutionDue) < now }">處理 {{ deadline(row.resolutionDue) }}</div>
               <span v-if="!row.firstReplyDue && !row.resolutionDue">—</span>
@@ -207,18 +226,17 @@ void run(async signal => {
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
 th, td { padding: 9px 7px; border-bottom: 1px solid var(--line); min-width: 5em; }
 th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
-td:first-child, th:first-child { min-width: 3.5em; }
-td:nth-child(2), td:last-child { min-width: 12em; overflow-wrap: anywhere; }
+td.c-select, th.c-select { min-width: 3.5em; }
+td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
 .warn { color: var(--danger); font-weight: bold; }
 @media (max-width: 760px) {
   table, tbody { display: block; }
   thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
   tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 10px 0; }
-  tr td:nth-child(n) { min-width: 0; border: 0; padding: 5px; overflow-wrap: anywhere; }
-  td:nth-child(2), td:last-child { grid-column: span 2; }
-  td:nth-child(2) { order: -2; }
-  td:nth-child(5)::before { content: '案件處理　'; color: var(--muted); }
-  td:nth-child(6)::before { content: '自動調查　'; color: var(--muted); }
-  td:nth-child(4) { grid-column: span 2; }
+  tr td { min-width: 0; border: 0; padding: 5px; overflow-wrap: anywhere; }
+  tr td.c-title, tr td.c-due, tr td.c-owner { grid-column: span 2; }
+  td.c-title { order: -2; }
+  td.c-status::before { content: '案件處理　'; color: var(--muted); }
+  td.c-progress::before { content: '自動調查　'; color: var(--muted); }
 }
 </style>
