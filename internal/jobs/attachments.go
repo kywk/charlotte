@@ -16,6 +16,7 @@ import (
 	"charlotte/internal/cases"
 	"charlotte/internal/files"
 	"charlotte/internal/sites"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -192,6 +193,8 @@ func transcript(ctx context.Context, site sites.Site, r recognition, body []byte
 			return "", "failed", "rejected"
 		}
 	}
+	ctx, span := telemetry.ModelRequest(ctx, site.Kind)
+	defer func() { span.End(state) }()
 	ctx, cancel := context.WithTimeout(ctx, recognitionTimeout)
 	defer cancel()
 	// Headers may reach the peer before the body write finishes.

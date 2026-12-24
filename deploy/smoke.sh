@@ -62,6 +62,24 @@ jobs() {
 
 on_host() { compose exec -T systemd "$@"; }
 
+# Back up, then restore into directories that never held any data.
+recover() {
+    CHARLOTTE_PG_EXEC="docker compose --project-directory $release/compose -p charlotte-$task-$scenario -f $release/compose/compose.yaml -f $dir/override.yaml exec -T postgres"
+    export CHARLOTTE_PG_EXEC
+    mkdir "$dir/data/backups" "$dir/data/new" "$dir/data/new/postgres" "$dir/data/new/files"
+    "$release/recovery/backup.sh" --grants "$dir/data/grants"
+    compose stop api worker
+    CHARLOTTE_FILES="$dir/data/files" "$release/recovery/backup.sh" "$dir/data/backups"
+    compose down --timeout 60
+    sed -i.old "s|^CHARLOTTE_DATA=.*|&/new|" "$release/compose/.env"
+    compose up -d --wait postgres
+    CHARLOTTE_FILES="$dir/data/new/files" "$release/recovery/restore.sh" "$dir"/data/backups/charlotte-* --grants "$dir/data/grants"
+    compose up -d --wait
+    ready
+    node "$root/deploy/smoke.mjs" restored "$dir/browser"
+    jobs
+}
+
 run() {
     scenario=$1
     index=$2
@@ -182,6 +200,8 @@ YAML
     ready
     node "$root/deploy/smoke.mjs" trace "$dir/browser"
     jobs
+
+    if [[ "$scenario" == compose-split ]]; then recover; fi
 
     compose logs --no-color >"$dir/containers.log"
     if [[ "$scenario" == systemd-* ]]; then on_host journalctl --no-pager >"$dir/journal.log"; fi

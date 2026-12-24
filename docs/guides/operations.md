@@ -1,6 +1,6 @@
 # 部署、資料保存與營運
 
-正式安裝請見[安裝正式版本](deployment.md)。以下啟動方式供本機開發與測試使用。
+正式安裝、升級、備份與還原請見[部署指南](deployment.md)。以下啟動方式供本機開發與測試使用。
 
 ## 啟動方式
 
@@ -38,7 +38,7 @@ npm ci --prefix web
 
 **身分與授權**　部署端先配置 tenants、principals、directory、memberships、member_roles 及團隊與系統關聯。可參照[兩租戶測資](../../tests/service/fixture_test.go)。本機登入需啟用 local_enabled，目錄只存 bcrypt 雜湊。選用企業登入時，設定 `CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` 與 `CHARLOTTE_ORIGIN`，向提供者登記工作台來源加 `/auth/callback`。每個 API 程序設定一個發行者，租戶的 oidc_issuer 和身分的 issuer、subject 必須吻合。啟用後啟動時會讀取探索文件。僅迴路位址可使用 HTTP，正式入口應使用 HTTPS。OAuth 整合端由部署端配置有期限、成員版本及授權範圍的 access_tokens，僅保存權杖的 SHA-256 摘要。本服務不簽發 OAuth 權杖。選用 [LDAP 登入](ldap.md)時需設定 LDAPS 目錄、基底 DN、租戶白名單及適用的信任庫。
 
-**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 8 且必要資料表存在，否則回 503 並停止領取新工作。Prometheus 記錄檢查、失敗、工作完成與錯誤次數。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V8](../../db/migration/V8__release.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
+**探針與指標**　各模式均提供 `GET /livez`、`GET /readyz`、`GET /metrics`，限維運網路使用。就緒檢查要求資料庫可達、Flyway 成功版本依序為 1 至 8 且必要資料表存在，否則回 503 並停止領取新工作。版本不符時 `/api/` 與 `/mcp` 也一律回 503，避免寫入不相容的資料庫。指標見[觀測](#觀測與故障處理)。第一個工作種類為 `cleanup_expired_sessions`，針對單一租戶分批清除過期工作階段。受理、補件、確認及重試可排入 `log_investigation`，查得已確認的操作後再排入 `analysis`。每個 Worker 程序同時處理至多四件工作，分析期間自動續租。升版時先停止舊程序，遷移至 [V8](../../db/migration/V8__release.sql) 並執行 validate，再啟動新版 API 與 Worker。V7 會建立 pgvector 擴充，資料庫須提供該擴充，遷移帳號須有建立權限。舊版待處理的合成調查會標記為資料不足，歷史合成結果沒有可核對的日誌，需重查。V7 將既有的修復通知移入站內通知後移除 notification_outbox，這些通知的標題不含案號。Worker 啟動後為每個租戶排入期限掃描與到期清除。
 
 **工作日曆**　預設 UTC 全週運作，待補件暫停計時。首次回覆與處理期限以分鐘表示，P1 為 15／240、P2 為 30／480、P3 為 60／1440、P4 為 240／2880。管理員或客服主管可用 [設定 API](../architecture/interfaces.md) 替換完整日曆。指定 IANA 時區、每週時段（例如 `Fri 09:00-17:00`）、當地假日（例如 `2026-12-25`）、pauseOnWaiting 與四級目標。已有案件保留受理時的日曆，重開時採用最新版本。
 
@@ -168,7 +168,7 @@ flowchart LR
 - **單機**　Linux 執行檔內嵌 Vue 靜態檔，API 與 Worker 可同程序。以 systemd 管理，或交付 Docker Compose 參考部署。獨立部署可使用本機登入與私有檔案目錄。
 - **分離部署**　相同版本的 API 和 Worker 共享任務庫、受控檔案儲存及設定版本。多主機使用共用儲存或 S3 相容服務，避免 Worker 看不到附件。查詢來源、模型和通知使用個別受限身分。
 - **啟動**　檢查版本、備份與回復點、擴充套件、憑證參照及站點限制。先執行 Flyway migrate 與 validate，再啟動服務和工作者。Schema 更新由 Flyway 管理。存活探針檢查程序，就緒探針檢查必要資料庫與 schema。單一外部來源離線須可降級。
-- **升級與復原**　暫停領新任務，讓既有工作完成或釋放租約，記錄待確認的外部請求。用合成案件驗證新版本。失敗時依 schema 相容性回切程式，必要時在隔離環境回復一致的資料庫及物件版本再切換。先核對已送外部工作與通知，避免再次派發。
+- **升級與復原**　暫停領新任務，讓既有工作完成或釋放租約，記錄待確認的外部請求。用合成案件驗證新版本。失敗時依 schema 相容性回切程式，必要時在隔離環境回復一致的資料庫及物件版本再切換。先核對已送外部工作與通知，避免再次派發。步驟見[部署指南](deployment.md#備份)。
 - **測試部署**　所有測試環境、資料庫、暫存、快取、報告和容器持久化資料放在測試主機工作區內。容器使用專用實體目錄 bind mount。公開範例使用虛構服務和假資料，站點憑證、輸入、映射與真實結果留在私有環境。
 
 ## 保存與刪除
@@ -205,7 +205,30 @@ Worker 每小時清除一次。未結案的案件不會清除。撤回核准後�
 
 ## 觀測與故障處理
 
-追蹤從受理、排隊、各來源搜尋、版本解析、模型送件到結果套用。Prometheus 按有限的操作與結果分類統計延遲、錯誤率、佇列等待、租約過期、來源缺口、通知重試及清除失敗。禁止以案號、完整 Trace ID、個資或模型本文作標籤。告警門檻依站點設定與驗收負載校準。
+**追蹤**　預設不外送。以標準 `OTEL_*` 環境變數指定 OTLP/HTTP 端點後啟用，API 與 Worker 須設定相同端點。同一件報案的受理、排隊、各來源搜尋、版本查證、模型送件與結果套用屬於同一條追蹤。
+
+```sh
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+```
+
+只支援 `http/protobuf`，設為其他協定會拒絕啟動。`OTEL_TRACES_SAMPLER` 可調整取樣，`OTEL_SDK_DISABLED=true` 可停用。呼叫端傳入的 `traceparent` 不採用，也不會轉送給日誌來源或模型。`OTEL_RESOURCE_ATTRIBUTES` 會原樣送出，請勿填入敏感內容。
+
+**指標**　`GET /metrics` 提供 Prometheus 格式。標籤只使用程式內的固定清單，清單外的值記為 `other`，不含案號、追蹤碼、個資、租戶、端點、錯誤原文或模型內容。告警門檻依站點負載校準。
+
+| 指標（前綴 `charlotte_`） | 標籤 | 用途 |
+|---|---|---|
+| `http_request_duration_seconds` | route、method、status | 請求延遲與錯誤率。route 為路由樣板。 |
+| `job_wait_seconds` | kind | 工作到期後等待領取的時間 |
+| `job_duration_seconds` | kind、result | 工作耗時與結果。`failed` 會自動重試。 |
+| `job_leases_expired_total` | kind | 前一個 Worker 中斷後由他人接手 |
+| `source_search_duration_seconds` | result | 每次來源搜尋。`complete` 以外皆為缺口。 |
+| `version_lookup_duration_seconds` | result | 事發版本查證 |
+| `model_request_duration_seconds` | mode、result | 分析、辨識與向量服務的送件 |
+| `analysis_rounds_total` | result | 分析輪次的最終狀態 |
+| `notification_attempts_total` | channel、result | 外送結果。`retry` 為等待重試。 |
+| `purge_failures_total` | category | 到期清除失敗 |
+| `jobs_processed_total`、`job_errors_total` | 無 | Worker 成功與失敗次數 |
+| `schema_checks_total`、`schema_failures_total` | 無 | 資料庫版本檢查 |
 
 | 現象 | 先核對 | 可執行動作 |
 |---|---|---|

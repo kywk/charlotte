@@ -9,6 +9,7 @@ import (
 
 	"charlotte/internal/files"
 	"charlotte/internal/retention"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -53,6 +54,9 @@ func (j job) purgeExpired(ctx context.Context, db *pgxpool.Pool) error {
 			if errors.Is(err, ErrLeaseLost) || ctx.Err() != nil {
 				return errors.Join(err, ctx.Err())
 			}
+			if err != nil {
+				telemetry.PurgeFailed(step.category)
+			}
 			failed = errors.Join(failed, err)
 			more = more || err == nil && full
 		}
@@ -66,6 +70,9 @@ func (j job) purgeExpired(ctx context.Context, db *pgxpool.Pool) error {
 	full, err := j.purgeFiles(ctx, db)
 	if errors.Is(err, ErrLeaseLost) || ctx.Err() != nil {
 		return errors.Join(err, ctx.Err())
+	}
+	if err != nil {
+		telemetry.PurgeFailed("file")
 	}
 	failed, more = errors.Join(failed, err), more || full
 	err = apply(purgeStep{"case", purgeCases}, purgeStep{"contact", purgeContacts}, purgeStep{"evidence", purgeEvidence},

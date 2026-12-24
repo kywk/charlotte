@@ -1,8 +1,8 @@
-# 安裝正式版本
+# 安裝、升級與復原
 
 [操作指南](operations.md) · [發布決策](../adr/0011-release-preferences-and-telemetry.md)
 
-以發布包在 Linux 主機安裝 Charlotte，選擇 systemd 或 Docker Compose，再選擇單機或分離。發布包支援 amd64 與 arm64，執行檔已內嵌工作台與時區資料。
+以發布包在 Linux 主機安裝、升級、備份與還原 Charlotte。先選擇 systemd 或 Docker Compose，再選擇單機或分離。發布包支援 amd64 與 arm64，執行檔已內嵌工作台與時區資料。
 
 | 方式 | 單機 | 分離 |
 |---|---|---|
@@ -73,16 +73,128 @@ PostgreSQL 就緒後才遷移，遷移與驗證成功後才啟動服務。服務
 
 - 預設只監聽本機。前方放置提供 HTTPS 的反向代理，並由代理設定 HSTS 與壓縮。
 - 工作階段 Cookie 只在 HTTPS 或本機送出，使用其他 HTTP 位址將無法登入。
-- 代理須對外擋下 `/livez` 與 `/readyz`。`/metrics` 同時是指標端點與統計頁網址，服務依 `Accept` 是否含 `text/html` 區分。代理只對外放行含有該值的請求。
+- `/livez`、`/readyz` 與 `/metrics` 不需登入，與工作台共用同一個埠。代理必須對外擋下這三個路徑，由監控系統從維運網路直接連線到服務。Worker 的埠一律不對外。
 - 安全表頭與快取由服務設定，代理不需覆寫。
+
+nginx 範例如下，憑證與名稱請自行替換。使用其他代理時套用相同限制。
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name charlotte.example.test;
+    ssl_certificate     /etc/nginx/tls/charlotte.crt;
+    ssl_certificate_key /etc/nginx/tls/charlotte.key;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 11m;
+
+    # 比對正規化後的路徑，因此編碼或重複斜線也無法繞過。
+    location ~ ^/(livez|readyz|metrics)(/|$) { return 404; }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+    }
+}
+```
 
 ## 停止服務
 
 停止時先完成進行中的請求（最多 10 秒），再讓執行中的工作多用一個租約（30 秒）。systemd 與 Compose 都等待 60 秒才強制結束，請勿調低。
 
+## 備份
+
+發布包的 `recovery/` 提供備份與還原腳本，執行主機需要 Bash。資料庫工具的版本須與伺服器相同或較新。
+
+| 變數 | 內容 |
+|---|---|
+| `CHARLOTTE_PG_EXEC` | 執行資料庫工具的前綴，例如 `docker compose exec -T postgres`。留空時使用主機的工具與標準 `PGHOST`、`PGPASSFILE` 等變數。 |
+| `PGUSER`、`PGDATABASE` | 預設皆為 `charlotte` |
+| `CHARLOTTE_FILES` | 附件目錄。使用 S3 時填 `external`，並自行保存同一時間點的儲存桶版本。 |
+
+以下以 Compose 的分離部署為例，在 `compose/` 目錄以 root 執行。單機部署時服務名稱為 `charlotte`。systemd 改用 `systemctl stop`。
+
+```bash
+export CHARLOTTE_PG_EXEC="docker compose exec -T postgres" CHARLOTTE_FILES=/srv/charlotte/files
+docker compose stop api worker
+../recovery/backup.sh /srv/backup
+docker compose up -d --wait
+```
+
+- 備份時須停止 API 與所有 Worker，使資料庫與附件屬於同一時間點。資料庫仍有其他連線時會拒絕執行。
+- 每次備份產生一個目錄，內含資料庫、附件、版本資訊與 SHA-256 清單。附件遺失或內容改變時會失敗，不留下不完整的備份。
+- 備份含個資與報案內容，須加密保存並限制讀取，保存期限不得長於各類資料的核准天數。`charlotte.env` 與資料庫密碼不在備份內，請另行保管。
+
+**現行權限清單**　備份之後撤回的案例與權限，只有這份清單知道。請定期執行並存放在另一台主機，不需停止服務。清單只含識別碼與摘要，不含密碼或權杖。
+
+```bash
+../recovery/backup.sh --grants /srv/backup/grants.tsv
+```
+
+## 還原
+
+還原只接受空的資料庫與空的附件目錄。先在隔離環境完成，核對後再切換。
+
+1. 準備新的空目錄，指定給 `CHARLOTTE_DATA`，只啟動資料庫。
+
+   ```bash
+   docker compose up -d --wait postgres
+   ```
+
+2. 執行還原。原資料庫仍可讀取時，先重新產生權限清單。沒有清單時改用 `--no-grants`，並自行核對備份後撤回的項目。
+
+   ```bash
+   export CHARLOTTE_FILES=/srv/charlotte-new/files
+   ../recovery/restore.sh /srv/backup/charlotte-<時間> --grants /srv/backup/grants.tsv
+   ```
+
+3. 保存畫面上的報告。還原腳本不會啟動任何服務，中途失敗時資料庫維持空白，可直接重試。
+4. 備份的 schema 較舊時，先執行 `docker compose run --rm migrate`。
+5. **只啟動 API**，以 `docker compose up -d --wait api` 核對案件、附件與權限。單機部署請暫時改用分離模式。
+6. 對照報告與外部系統的紀錄，確認後啟動 Worker。Worker 會立即清除已到期的資料。
+7. 管理員在「站點設定」重新勾選通知目的地，再視需要重試通知或重新調查。
+
+外部系統可能在備份後已收到請求，因此還原時會做以下處理：
+
+| 項目 | 還原後 |
+|---|---|
+| 未完成的分析與辨識 | 尚未送出的標示為已取消，已送出的標示為無法確認。兩者都不會自動重送。 |
+| 未完成的日誌調查 | 標示為調查失敗，可重新調查 |
+| 等待外送的通知 | 標示為失敗，由管理員決定是否重試 |
+| 對外通知目的地 | 全部停用，避免補送備份後已寄出的期限提醒。站內通知照常。 |
+| 登入工作階段 | 全部清除，須重新登入 |
+| 存取權杖 | 只保留清單內的權杖。沒有清單時全部移除。 |
+| 成員、角色、團隊與系統 | 依清單調整，清單以外的權限移除。備份後才建立的成員列在報告中，須重新建立。 |
+| 本機密碼 | 備份後改過的密碼失效，須重新設定 |
+| 已核准的案例 | 不在清單內或版本不同的案例改為已撤回 |
+| 保存天數 | 採用備份與清單中較短的一方 |
+| 附件掃描與案例向量 | 照常續做。案例向量可能再次送往核准的向量服務，不會產生重複紀錄。 |
+
+備份後新增的案件無法復原。相同報案重新受理後，會以新案件重新分析。
+
+## 升級
+
+1. 確認新版的 `SHA256SUMS`，閱讀新增的遷移檔。
+2. 停止 API 與所有 Worker。**舊版必須全部停止才能遷移。** 第 6 批以前的 API 在新版資料庫上雖回報未就緒，仍會接受寫入。第 7 批起，版本不符時 API 一律回 503。
+3. 執行備份並更新權限清單。這份備份是回切的依據。
+4. 安裝新版。
+   - systemd：執行新版的 `systemd/install.sh`，以 Flyway 執行 `migrate` 與 `validate`，再啟動服務。
+   - Compose：將 `compose/.env` 複製到新版目錄，在該處執行 `docker compose up -d --build --wait`，會自動遷移。
+5. 以 `/readyz` 與一件合成案件確認後，再開放使用。
+
+## 回切
+
+程式只接受與自己相符的資料庫版本。不提供反向遷移，也不得修改 Flyway 紀錄。
+
+| 情況 | 作法 |
+|---|---|
+| 新舊版的 schema 相同 | 停止服務。systemd 執行舊版的 `systemd/install.sh` 後啟動，Compose 在舊版目錄啟動。資料全部保留。 |
+| 新版增加了遷移 | 停止服務，使用新版的 `restore.sh` 將升級前的備份還原到空的資料庫與附件目錄，**不要執行遷移**，再啟動舊版。升級後新增的資料不會保留。 |
+
+第 6 批使用 V7，第 7 批使用 V8。V8 只新增個人偏好資料表與 `jobs.traceparent` 欄位，沒有修改既有內容。回切到第 6 批仍須還原升級前的備份，因為舊版在 V8 上不會就緒，Worker 也不會領取工作。第 6 批沒有發布包，須由原始碼建置。
+
 ## 驗收發布包
 
-在本機 Docker 以空庫驗證四種組合。每種都由內嵌工作台登入、受理並上傳附件，等 Worker 完成後重啟，再確認案件仍可追蹤且工作沒有重複執行。
+在本機 Docker 以空庫驗證四種組合。每種都由內嵌工作台登入、受理並上傳附件，等 Worker 完成後重啟，再確認案件仍可追蹤且工作沒有重複執行。`compose-split` 另將備份還原到空的資料庫與目錄，重新登入後再確認一次。
 
 ```bash
 npm ci --prefix web

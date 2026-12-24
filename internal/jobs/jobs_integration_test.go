@@ -26,7 +26,8 @@ func testPool(t *testing.T) *pgxpool.Pool {
         CREATE TABLE tenants(id text PRIMARY KEY);
         CREATE TABLE sessions(tenant_id text, expires_at timestamptz);
         INSERT INTO tenants VALUES ('a'),('b');
-    `+string(migration))
+    `+string(migration)+`
+    ALTER TABLE jobs ADD COLUMN traceparent text;`)
 }
 
 func schemaPool(t *testing.T, setup string) *pgxpool.Pool {

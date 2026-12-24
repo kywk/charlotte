@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"charlotte/internal/notify"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -66,6 +67,7 @@ func (j job) deliver(ctx context.Context, db *pgxpool.Pool) error {
 			if err != nil {
 				return err
 			}
+			j.committed(func() { telemetry.Notified(d.Channel(), "retry") })
 			return j.again(ctx, tx, deliveryBackoff[d.Prior-1])
 		}
 		return j.settle(ctx, tx, d, "failed")
@@ -78,6 +80,7 @@ func (j job) settle(ctx context.Context, tx pgx.Tx, d notify.Delivery, state str
 	if err != nil {
 		return err
 	}
+	j.committed(func() { telemetry.Notified(d.Channel(), state) })
 	return j.finish(ctx, tx, "completed")
 }
 

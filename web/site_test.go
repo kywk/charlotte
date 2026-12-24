@@ -50,6 +50,7 @@ func TestSite(t *testing.T) {
 		{"GET", "/api/v1/unknown", 404, "not found", ""},
 		{"GET", "/mcp", 405, "Not Allowed", ""},
 		{"POST", "/mcp", 200, "mcp", ""},
+		{"GET", "/metrics", 200, "counters", ""},
 		{"GET", "/readyz", 404, "not found", ""},
 	} {
 		w := httptest.NewRecorder()
@@ -62,20 +63,6 @@ func TestSite(t *testing.T) {
 		if csp := h.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") ||
 			!strings.Contains(csp, "frame-ancestors 'none'") || strings.Contains(csp, "unsafe") || h.Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("%s %s: unsafe headers %v", tc.method, tc.path, h)
-		}
-	}
-
-	for accept, want := range map[string]string{
-		"text/html,application/xhtml+xml,*/*;q=0.8":     "home",
-		"application/openmetrics-text,text/plain;q=0.5": "counters",
-		"": "counters",
-	} {
-		r := httptest.NewRequest("GET", "/metrics", nil)
-		r.Header.Set("Accept", accept)
-		w := httptest.NewRecorder()
-		site.ServeHTTP(w, r)
-		if !strings.Contains(w.Body.String(), want) || w.Header().Get("Vary") != "Accept" {
-			t.Errorf("/metrics for %q: got %q", accept, w.Body)
 		}
 	}
 

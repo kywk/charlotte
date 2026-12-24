@@ -46,16 +46,14 @@ func handler(api http.Handler, dist fs.FS) (http.Handler, error) {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		top, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 		switch top {
-		case "metrics":
-			// The router also has a /metrics page. Only a browser asks for HTML.
-			h.Add("Vary", "Accept")
-			if strings.Contains(r.Header.Get("Accept"), "text/html") {
-				break
-			}
-			fallthrough
-		case "api", "mcp", "livez", "readyz":
+		case "api", "mcp", "livez", "readyz", "metrics":
 			api.ServeHTTP(w, r)
 			return
+		}
+		// Telemetry names requests after the pattern, never the address.
+		r.Pattern = "/"
+		if top == "assets" {
+			r.Pattern = "/assets/"
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			h.Set("Allow", "GET, HEAD")

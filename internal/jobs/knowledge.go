@@ -7,6 +7,7 @@ import (
 
 	"charlotte/internal/knowledge"
 	"charlotte/internal/sites"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,9 +35,11 @@ func (j job) embedArticle(ctx context.Context, db *pgxpool.Pool) error {
 	if err != nil || denied != nil || saved == knowledge.Ref(site) {
 		return j.transact(ctx, db, done)
 	}
-	sending, cancel := context.WithTimeout(ctx, embedTimeout)
+	traced, span := telemetry.ModelRequest(ctx, "embedding")
+	sending, cancel := context.WithTimeout(traced, embedTimeout)
 	vector, err := knowledge.Embed(sending, site, text)
 	cancel()
+	span.End(result(err))
 	if err != nil {
 		// A lasting failure must not keep calling the endpoint at full rate.
 		delay := min(30*time.Second<<min(j.generation-1, 7), time.Hour)

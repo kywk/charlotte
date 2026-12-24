@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"charlotte/internal/investigation"
+	"charlotte/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -20,7 +21,8 @@ func (q *request) runScope(f file) (investigation.Scope, error) {
 
 func (q *request) enqueue() (int64, error) {
 	var id int64
-	err := q.tx.QueryRow(q.ctx, `INSERT INTO jobs(tenant_id,kind) VALUES($1,'log_investigation') RETURNING id`, q.actor.TenantID).Scan(&id)
+	err := q.tx.QueryRow(q.ctx, `INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'log_investigation',$2) RETURNING id`,
+		q.actor.TenantID, telemetry.Traceparent(q.ctx)).Scan(&id)
 	return id, err
 }
 

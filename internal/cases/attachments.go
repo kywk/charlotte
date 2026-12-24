@@ -20,6 +20,7 @@ import (
 	"charlotte/internal/files"
 	"charlotte/internal/identity"
 	"charlotte/internal/sites"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -344,11 +345,11 @@ func (q *request) recordUpload(u upload, storeKey string) (result, error) {
 		return result{}, err
 	}
 	a := Attachment{Name: u.Name, MediaType: u.MediaType, Bytes: int64(len(u.body)), State: "scanning"}
-	err = q.tx.QueryRow(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind) VALUES($1,'scan_attachment') RETURNING id)
+	err = q.tx.QueryRow(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'scan_attachment',$11) RETURNING id)
  INSERT INTO attachments(tenant_id,draft_id,case_id,creator_id,name,media_type,bytes,digest,store_key,created_at,job_id)
  SELECT $1,nullif($2,''),nullif($3,''),$4,$5,$6,$7,$8,$9,$10,id FROM queued
  ON CONFLICT (tenant_id,store_key) DO NOTHING RETURNING id`,
-		q.actor.TenantID, u.DraftID, u.CaseID, q.actor.UserID, a.Name, a.MediaType, a.Bytes, digest, storeKey, q.now).Scan(&a.ID)
+		q.actor.TenantID, u.DraftID, u.CaseID, q.actor.UserID, a.Name, a.MediaType, a.Bytes, digest, storeKey, q.now, telemetry.Traceparent(q.ctx)).Scan(&a.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// The receipt has been purged, but its attachment is still on record.
 		return result{}, fail(409, "key_conflict")
@@ -500,10 +501,10 @@ func requestRecognition(q *request) (result, error) {
 		provider = site.ID
 	}
 	t := ticket{State: "pending"}
-	err = q.tx.QueryRow(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind) VALUES($1,'recognition') RETURNING id)
+	err = q.tx.QueryRow(q.ctx, `WITH queued AS (INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'recognition',$9) RETURNING id)
  INSERT INTO recognitions(tenant_id,attachment_id,job_id,actor_id,actor_version,method,provider_id,allow_external,created_at)
  SELECT $1,$2,id,$3,$4,$5,nullif($6,''),$7,$8 FROM queued RETURNING id`,
-		q.actor.TenantID, a.ID, q.actor.UserID, q.actor.Version, in.Method, provider, *in.AllowExternal, q.now).Scan(&t.ID)
+		q.actor.TenantID, a.ID, q.actor.UserID, q.actor.Version, in.Method, provider, *in.AllowExternal, q.now, telemetry.Traceparent(q.ctx)).Scan(&t.ID)
 	return result{status: 202, data: t}, err
 }
 

@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"charlotte/internal/telemetry"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,13 +21,28 @@ var errUnsupported = errors.New("jobs: unsupported job kind")
 type job struct {
 	tenant, kind, worker string
 	id, generation       int64
+	traceparent          *string
 	// Keeps a renewal from racing the transaction that releases the job.
 	lock *sync.Mutex
+	// Counted only if the run succeeds, because its transaction may roll back.
+	counts *[]func()
+}
+
+func (j job) committed(count func()) { *j.counts = append(*j.counts, count) }
+
+func result(err error) string {
+	switch {
+	case err == nil:
+		return "completed"
+	case errors.Is(err, ErrLeaseLost):
+		return "lease_lost"
+	}
+	return "failed"
 }
 
 // RunOnce reports whether a job was claimed, even if execution failed. Cancelling
 // ctx stops new claims, but an already claimed job may run for one more lease.
-func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.Duration) (bool, error) {
+func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.Duration) (claimed bool, err error) {
 	if strings.TrimSpace(workerID) == "" || lease.Microseconds() < 1 {
 		return false, errors.New("jobs: worker ID and lease of at least one microsecond required")
 	}
@@ -33,7 +50,8 @@ func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.
 		return false, ctx.Err()
 	}
 	detached := context.WithoutCancel(ctx)
-	limited, cancel := context.WithTimeout(detached, lease)
+	due := time.Now().Add(lease)
+	limited, cancel := context.WithDeadline(detached, due)
 	defer cancel()
 	j, err := claim(limited, db, workerID, lease)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -42,7 +60,17 @@ func RunOnce(ctx context.Context, db *pgxpool.Pool, workerID string, lease time.
 	if err != nil {
 		return false, err
 	}
-	work := limited
+	detached, span := telemetry.Job(detached, j.kind, j.traceparent)
+	defer func() {
+		span.End(result(err))
+		if err == nil {
+			for _, count := range *j.counts {
+				count()
+			}
+		}
+	}()
+	work, end := context.WithDeadline(detached, due)
+	defer end()
 	if slices.Contains(renewed, j.kind) {
 		held, stop := context.WithCancelCause(detached)
 		defer stop(nil)
@@ -103,10 +131,13 @@ func (j job) transact(ctx context.Context, db *pgxpool.Pool, fn func(pgx.Tx) err
 
 // A single autocommitted statement releases the row lock before execution.
 func claim(ctx context.Context, db *pgxpool.Pool, worker string, lease time.Duration) (job, error) {
-	j := job{worker: worker, lock: new(sync.Mutex)}
+	j := job{worker: worker, lock: new(sync.Mutex), counts: new([]func())}
+	var waited float64
+	var takenOver bool
 	err := db.QueryRow(ctx, `
         WITH candidate AS (
-            SELECT tenant_id, id FROM jobs
+            SELECT tenant_id, id, status='running' AS taken_over,
+                extract(epoch FROM clock_timestamp()-run_at)::float8 AS waited FROM jobs
             WHERE status IN ('pending','running')
               AND coalesce(lease_until,run_at) <= statement_timestamp()
             ORDER BY coalesce(lease_until,run_at), tenant_id, id
@@ -116,7 +147,11 @@ func claim(ctx context.Context, db *pgxpool.Pool, worker string, lease time.Dura
             lease_until=clock_timestamp() + $2::bigint * interval '1 microsecond',
             generation=j.generation+1
         FROM candidate c WHERE (j.tenant_id,j.id)=(c.tenant_id,c.id)
-        RETURNING j.tenant_id,j.id,j.kind,j.generation`, worker, lease.Microseconds()).Scan(&j.tenant, &j.id, &j.kind, &j.generation)
+        RETURNING j.tenant_id,j.id,j.kind,j.generation,j.traceparent,c.waited,c.taken_over`, worker, lease.Microseconds()).
+		Scan(&j.tenant, &j.id, &j.kind, &j.generation, &j.traceparent, &waited, &takenOver)
+	if err == nil {
+		telemetry.Claimed(j.kind, time.Duration(waited*float64(time.Second)), takenOver)
+	}
 	return j, err
 }
 
