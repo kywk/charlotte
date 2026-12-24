@@ -9,7 +9,7 @@ require (
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-logr/logr v1.4.4
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/kywk/rudy v0.1.2
+	github.com/kywk/rudy v0.2.0
 	github.com/prometheus/client_golang v1.25.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0

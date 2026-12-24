@@ -68,8 +68,8 @@ github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/kywk/corgi/sdks/go v0.1.0 h1:QZuwRE8PVr5P9PAUy3K9KtTh3BChgNQIZv5GXZDMdXw=
 github.com/kywk/corgi/sdks/go v0.1.0/go.mod h1:bJZXxGHJaKH1RP0m2mgPtyGJjPltQsg70wQIWRmzrxM=
-github.com/kywk/rudy v0.1.2 h1:6LhpXfXWpUbsGElnSpy1yXHcqKiTjBIkHgnyudS18vc=
-github.com/kywk/rudy v0.1.2/go.mod h1:W/FR1CQYKknLE5cL8JTw3tZedrLKqA5/3KS/xVn0lec=
+github.com/kywk/rudy v0.2.0 h1:unPPEhw4sI5KSGrJaW4gW3CQ7rRcGreU7DDFmMISYRU=
+github.com/kywk/rudy v0.2.0/go.mod h1:W/FR1CQYKknLE5cL8JTw3tZedrLKqA5/3KS/xVn0lec=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/openai/openai-go/v3 v3.111.0 h1:RIMqCxOABWIq2ht4QxVELHA/W3YfRGNtJYaRNdStwGI=

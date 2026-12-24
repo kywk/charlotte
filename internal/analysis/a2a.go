@@ -99,7 +99,7 @@ func (c *a2aClient) receipt(result rudy.Result, err error) Receipt {
 	case rudy.StatusFailed, rudy.StatusRejected:
 		r.State = Failed
 	case rudy.StatusCompleted:
-		if c.direct == nil && (err != nil || result.Verification.Reason == corgi.ReasonKeysUnavailable) {
+		if c.direct == nil && (err != nil || result.Verification.Reason == rudy.ReasonKeysUnavailable) {
 			// Finished, but the result could not be read or verified yet. Look again.
 			r.State = Running
 			return r
