@@ -5,6 +5,7 @@ package service
 import (
 	"charlotte/internal/routing"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -60,6 +61,16 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 	confirm := func(token, key string, want int) {
 		c.alice.caseJSON(c.alice.caseRequest(path, key, tag, map[string]string{"token": token, "reason": "合成定位已核對"}), nil, want)
 	}
+	send := func(who client, target, key, tag string, body map[string]string, want int) {
+		t.Helper()
+		who.caseJSON(who.caseRequest(target, key, tag, body), nil, want)
+	}
+	send(c.dev, path, "role", tag, map[string]string{"token": p.Token, "reason": "合成"}, 403)
+	send(c.alice, path, "blank", tag, map[string]string{"token": p.Token, "reason": " "}, 422)
+	send(c.alice, path, "long", tag, map[string]string{"token": p.Token, "reason": strings.Repeat("a", 1001)}, 422)
+	send(c.alice, path, "unknown", tag, map[string]string{"token": p.Token, "reason": "合成", "extra": "x"}, 400)
+	send(c.alice, path, "version", `"999"`, map[string]string{"token": p.Token, "reason": "合成"}, 409)
+	send(c.alice, path, "incident", tag, map[string]string{"token": p.Token, "reason": "合成", "incidentId": "missing"}, 404)
 	confirm(oldToken, "stale", 409)
 	confirm(p.Token, "confirm", 200)
 	confirm(p.Token, "confirm", 200)
@@ -88,6 +99,9 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 	action := path + "/" + list[0].ID
 	version := fmt.Sprintf(`"%d"`, list[0].Version)
 	c.alice.caseJSON(c.alice.caseRequest(action+"/claim", "wrong", version, map[string]string{}), nil, 403)
+	send(c.alice, action+"/cancel", "blank-cancel", version, map[string]string{"reason": " "}, 422)
+	send(c.alice, action+"/cancel", "old-cancel", `"999"`, map[string]string{"reason": "更正"}, 409)
+	send(c.dev, path+"/missing/claim", "missing-claim", version, map[string]string{}, 404)
 	c.alice.caseJSON(c.alice.caseRequest(action+"/cancel", "correct", version, map[string]string{"reason": "更正"}), nil, 200)
 	c.dev.caseJSON(c.dev.caseRequest(action+"/claim", "cancelled", version, map[string]string{}), nil, 409)
 	confirm(p.Token, "reconfirm", 200)
@@ -113,6 +127,15 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 	read()
 	if list[0].State != "claimed" || list[0].ClaimedBy == "" || list[1].State != "cancelled" {
 		t.Fatal(list)
+	}
+	for id, last := range map[string]string{list[0].ID: "page.claimed", list[1].ID: "page.cancelled"} {
+		var trail struct {
+			Items []struct{ Action, Result string }
+		}
+		admin.caseJSON(admin.caseRequest("/audit?resourceId="+id, "", "", nil), &trail, 200)
+		if len(trail.Items) < 2 || trail.Items[0].Action != last {
+			t.Fatalf("trail of %s: %+v", last, trail)
+		}
 	}
 	var detail caseDetail
 	c.alice.caseJSON(c.alice.caseRequest(c.path, "", "", nil), &detail, 200)

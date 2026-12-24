@@ -1,7 +1,6 @@
 package cases
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -36,12 +35,13 @@ const pageSelect = `SELECT p.correct,p.id,$2::text,p.team_id,p.state,p.version,p
  SELECT FROM incident_cases l WHERE l.tenant_id=p.tenant_id AND l.incident_id=p.incident_id AND l.case_id=$2))`
 
 func (s *server) registerPages() {
-	s.handle("GET /api/v1/cases/{id}/pages", pages)
+	s.handle("GET /api/v1/cases/{id}/pages", listPages)
+	s.handle("POST /api/v1/cases/{id}/pages", confirmPage)
+	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/claim", claimPage)
+	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/cancel", cancelPage)
 	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/review", reviewPage)
-	s.handle("POST /api/v1/cases/{id}/pages", pages)
-	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/claim", pages)
-	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/cancel", pages)
 }
+
 func (q *request) pageByID(caseID, id string) (pageRecord, error) {
 	rows, err := q.tx.Query(q.ctx, pageSelect+" AND p.id=$3 FOR UPDATE OF p", q.actor.TenantID, caseID, id)
 	if err != nil {
@@ -49,115 +49,155 @@ func (q *request) pageByID(caseID, id string) (pageRecord, error) {
 	}
 	return pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[pageRecord])
 }
-func pages(q *request) (result, error) {
-	tenant := q.actor.TenantID
-	if !investigation.FaultEnabled(tenant) {
+
+func listPages(q *request) (result, error) {
+	if !investigation.FaultEnabled(q.actor.TenantID) {
 		return result{}, fail(404, "not_found")
 	}
-	write := q.r.Method == "POST"
-	f, err := q.load(q.r.PathValue("id"), write)
+	f, err := q.load(q.r.PathValue("id"), false)
 	if err != nil {
 		return result{}, err
 	}
-	if !write {
-		rows, err := q.tx.Query(q.ctx, pageSelect+" ORDER BY p.confirmed_at DESC LIMIT 100", tenant, f.ID)
-		if err != nil {
-			return result{}, err
-		}
-		all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[pageRecord])
-		return result{200, all, 0}, err
+	rows, err := q.tx.Query(q.ctx, pageSelect+" ORDER BY p.confirmed_at DESC LIMIT 100", q.actor.TenantID, f.ID)
+	if err != nil {
+		return result{}, err
 	}
-	id := q.r.PathValue("pageId")
-	var input struct {
-		Reason   string `json:"reason"`
-		Token    string `json:"token"`
-		Incident string `json:"incidentId"`
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[pageRecord])
+	return result{200, all, 0}, err
+}
+
+type pageInput struct {
+	Reason   string `json:"reason"`
+	Token    string `json:"token"`
+	Incident string `json:"incidentId"`
+}
+
+// beginPage reads the case and the input of a change to its pages. The case is
+// locked before the duty roster, and both stay locked until the change commits.
+func (q *request) beginPage() (file, pageInput, error) {
+	var input pageInput
+	if !investigation.FaultEnabled(q.actor.TenantID) {
+		return file{}, input, fail(404, "not_found")
+	}
+	f, err := q.load(q.r.PathValue("id"), true)
+	if err != nil {
+		return file{}, input, err
 	}
 	if err = q.decode(&input); err != nil {
-		return result{}, err
+		return file{}, input, err
 	}
 	if len(input.Reason) > 1000 {
-		return result{}, fail(422, "reason_required")
+		return file{}, input, fail(422, "reason_required")
 	}
-	if err = q.routingLock(); err != nil {
-		return result{}, err
+	return f, input, q.routingLock()
+}
+
+// openPage is beginPage for a page that nobody has claimed or cancelled.
+func (q *request) openPage() (file, pageInput, pageRecord, error) {
+	f, input, err := q.beginPage()
+	if err != nil {
+		return f, input, pageRecord{}, err
 	}
-	if id == "" {
-		if !slices.Contains(q.actor.Roles, "support") && !slices.Contains(q.actor.Roles, "support_lead") {
-			return result{}, fail(403, "forbidden")
-		}
-		if strings.TrimSpace(input.Reason) == "" {
-			return result{}, fail(422, "reason_required")
-		}
-		p, err := q.preview(f)
-		if err != nil {
-			return result{}, err
-		}
-		if p.Manual || p.Token != input.Token || q.match(f.Version) != nil || !time.Now().Before(p.Until) {
-			return result{}, fail(409, "stale_preview")
-		}
-		if input.Incident != "" {
-			var found string
-			err = q.tx.QueryRow(q.ctx, `SELECT i.id FROM incident_cases l JOIN incidents i ON i.tenant_id=l.tenant_id AND i.id=l.incident_id
-   WHERE l.tenant_id=$1 AND l.case_id=$2 AND i.id=$3 AND i.status<>'fixed' FOR SHARE OF i,l`, tenant, f.ID, input.Incident).Scan(&found)
-			if err != nil {
-				return result{}, err
-			}
-		}
-		var job int64
-		err = q.tx.QueryRow(q.ctx, "INSERT INTO jobs(tenant_id,kind) VALUES($1,'fault_page') RETURNING id", tenant).Scan(&job)
-		if err != nil {
-			return result{}, err
-		}
-		err = q.tx.QueryRow(q.ctx, `INSERT INTO fault_pages(tenant_id,case_id,incident_id,team_id,run_id,revision,target,
- directory_version,job_id,confirmed_by,confirmed_at,reason,minutes)
- VALUES($1,$2,nullif($3,''),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING RETURNING id`,
-			tenant, f.ID, input.Incident, p.Team, f.RunID, p.Revision, p.Target, p.Version, job, q.actor.UserID, q.now, input.Reason, p.Minutes).Scan(&id)
-		if err == pgx.ErrNoRows {
-			return result{}, fail(409, "page_conflict")
-		}
-		if err != nil {
-			return result{}, err
-		}
-	} else {
-		old, err := q.pageByID(f.ID, id)
-		if err != nil {
-			return result{}, err
-		}
-		if q.match(old.Version) != nil || old.State == "claimed" || old.State == "cancelled" {
-			return result{}, fail(409, "page_conflict")
-		}
-		if strings.HasSuffix(q.r.URL.Path, "/claim") {
-			principal, err := routing.Eligible(q.ctx, q.tx, tenant, old.Team, f.TeamID, q.actor.MemberID)
-			if err != nil {
-				return result{}, err
-			}
-			if principal == "" || principal != q.actor.UserID {
-				return result{}, fail(403, "forbidden")
-			}
-			_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET state='claimed',claimed_by=$3,claimed_at=$4,version=version+1 WHERE tenant_id=$1 AND id=$2`, tenant, id, principal, q.now)
-			if err != nil {
-				return result{}, err
-			}
-		} else {
-			if !slices.Contains(q.actor.Roles, "support_lead") && !slices.Contains(q.actor.Roles, "engineering_lead") {
-				return result{}, fail(403, "forbidden")
-			}
-			if strings.TrimSpace(input.Reason) == "" {
-				return result{}, fail(422, "reason_required")
-			}
-			_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET state='cancelled',cancel_reason=$3,version=version+1 WHERE tenant_id=$1 AND id=$2`, tenant, id, input.Reason)
-			if err != nil {
-				return result{}, err
-			}
-		}
+	page, err := q.pageByID(f.ID, q.r.PathValue("pageId"))
+	if err == nil && (q.match(page.Version) != nil || page.State == "claimed" || page.State == "cancelled") {
+		err = fail(409, "page_conflict")
 	}
-	page, err := q.pageByID(f.ID, id)
+	return f, input, page, err
+}
+
+// endPage audits the change under the state it led to and returns the page.
+func (q *request) endPage(caseID, id string) (result, error) {
+	page, err := q.pageByID(caseID, id)
 	if err == nil {
 		_, err = q.tx.Exec(q.ctx, `INSERT INTO audit_events(tenant_id,principal_id,action,result,resource_id)
- VALUES($1,$2,$3,'success',$4)`, tenant, q.actor.UserID, fmt.Sprintf("page.%s", page.State), id)
+ VALUES($1,$2,$3,'success',$4)`, q.actor.TenantID, q.actor.UserID, "page."+page.State, id)
 	}
 	return result{200, page, page.Version}, err
+}
+
+func confirmPage(q *request) (result, error) {
+	f, input, err := q.beginPage()
+	if err != nil {
+		return result{}, err
+	}
+	if !slices.Contains(q.actor.Roles, "support") && !slices.Contains(q.actor.Roles, "support_lead") {
+		return result{}, fail(403, "forbidden")
+	}
+	if strings.TrimSpace(input.Reason) == "" {
+		return result{}, fail(422, "reason_required")
+	}
+	p, err := q.preview(f)
+	if err != nil {
+		return result{}, err
+	}
+	if p.Manual || p.Token != input.Token || q.match(f.Version) != nil || !time.Now().Before(p.Until) {
+		return result{}, fail(409, "stale_preview")
+	}
+	tenant := q.actor.TenantID
+	if input.Incident != "" {
+		var found string
+		err = q.tx.QueryRow(q.ctx, `SELECT i.id FROM incident_cases l JOIN incidents i ON i.tenant_id=l.tenant_id AND i.id=l.incident_id
+   WHERE l.tenant_id=$1 AND l.case_id=$2 AND i.id=$3 AND i.status<>'fixed' FOR SHARE OF i,l`, tenant, f.ID, input.Incident).Scan(&found)
+		if err != nil {
+			return result{}, err
+		}
+	}
+	var job int64
+	err = q.tx.QueryRow(q.ctx, "INSERT INTO jobs(tenant_id,kind) VALUES($1,'fault_page') RETURNING id", tenant).Scan(&job)
+	if err != nil {
+		return result{}, err
+	}
+	var id string
+	err = q.tx.QueryRow(q.ctx, `INSERT INTO fault_pages(tenant_id,case_id,incident_id,team_id,run_id,revision,target,
+ directory_version,job_id,confirmed_by,confirmed_at,reason,minutes)
+ VALUES($1,$2,nullif($3,''),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING RETURNING id`,
+		tenant, f.ID, input.Incident, p.Team, f.RunID, p.Revision, p.Target, p.Version, job, q.actor.UserID, q.now, input.Reason, p.Minutes).Scan(&id)
+	if err == pgx.ErrNoRows {
+		return result{}, fail(409, "page_conflict")
+	}
+	if err != nil {
+		return result{}, err
+	}
+	return q.endPage(f.ID, id)
+}
+
+func claimPage(q *request) (result, error) {
+	f, _, page, err := q.openPage()
+	if err != nil {
+		return result{}, err
+	}
+	principal, err := routing.Eligible(q.ctx, q.tx, q.actor.TenantID, page.Team, f.TeamID, q.actor.MemberID)
+	if err != nil {
+		return result{}, err
+	}
+	if principal == "" || principal != q.actor.UserID {
+		return result{}, fail(403, "forbidden")
+	}
+	_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET state='claimed',claimed_by=$3,claimed_at=$4,version=version+1 WHERE tenant_id=$1 AND id=$2`,
+		q.actor.TenantID, page.ID, principal, q.now)
+	if err != nil {
+		return result{}, err
+	}
+	return q.endPage(f.ID, page.ID)
+}
+
+func cancelPage(q *request) (result, error) {
+	f, input, page, err := q.openPage()
+	if err != nil {
+		return result{}, err
+	}
+	if !slices.Contains(q.actor.Roles, "support_lead") && !slices.Contains(q.actor.Roles, "engineering_lead") {
+		return result{}, fail(403, "forbidden")
+	}
+	if strings.TrimSpace(input.Reason) == "" {
+		return result{}, fail(422, "reason_required")
+	}
+	_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET state='cancelled',cancel_reason=$3,version=version+1 WHERE tenant_id=$1 AND id=$2`,
+		q.actor.TenantID, page.ID, input.Reason)
+	if err != nil {
+		return result{}, err
+	}
+	return q.endPage(f.ID, page.ID)
 }
 
 func reviewPage(q *request) (result, error) {
