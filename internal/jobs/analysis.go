@@ -204,6 +204,12 @@ func (j job) prepare(ctx context.Context, db *pgxpool.Pool, r *analysisRound) (b
 	}
 	evidence, gaps := j.knowledge(ctx, r, plan.Sources)
 	packet, manifest := analysis.BuildPacket(r.symptoms, []string{r.clues.TraceID, r.clues.TracePrefix, r.clues.Reference}, r.report, evidence, gaps, spent.allowed(plan, r.report))
+	if investigation.FaultEnabled(j.tenant) {
+		analysis.Inspect(ctx, analysis.Inspection{Tenant: j.tenant, Case: r.caseID, Run: r.runID, Actor: r.actor, Round: r.number}, &packet, manifest, evidence, func() bool {
+			_, _, ok, err := j.ready(ctx, db, r)
+			return err == nil && ok
+		})
+	}
 	r.packet, r.manifest = &packet, manifest
 	return j.guarded(ctx, db, r, func(tx pgx.Tx) error {
 		return advanced(tx.Exec(ctx, `UPDATE analyses SET packet=$3,manifest=$4

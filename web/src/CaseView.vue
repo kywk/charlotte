@@ -6,6 +6,8 @@ import { HttpError, json } from './api'
 import { useSession } from './session'
 import { actions, fields, incidentList, progress, providerStates, repairs, resource, statuses,
   type Action, type CaseDetail, type Clues, type Incident, type Investigation } from './detail'
+import FaultPanel from './FaultPanel.vue'
+import type { FaultGraph } from './fault'
 import EvidenceView from './EvidenceView.vue'
 import CoverageView from './CoverageView.vue'
 import AttachmentPanel from './AttachmentPanel.vue'
@@ -57,12 +59,16 @@ async function load(signal: AbortSignal) {
       incomplete = true
     }
   }
-  const [run, suggestions, linked] = await Promise.all([
+  const [run, suggestions, linked, graph] = await Promise.all([
     runId ? optional(json<Investigation>(resource(base + '/investigations', runId), { signal })) : undefined,
     optional(incidentList(base + '/incident-suggestions', signal)),
     Promise.all((detail.incidentIds ?? []).map(item => optional(json<Incident>(resource('/incidents', item), { signal })))),
+    runId && detail.record.progress === 'completed' ? optional(json<FaultGraph>(base + '/fault-graph', { signal }).catch(e => {
+      if (e instanceof HttpError && e.status === 404) return undefined
+      throw e
+    })) : undefined,
   ])
-  return { detail, run, incomplete, suggestions: suggestions?.filter(item => !detail.incidentIds?.includes(item.id)),
+  return { detail, run, graph: graph?.runId === runId ? graph : undefined, incomplete, suggestions: suggestions?.filter(item => !detail.incidentIds?.includes(item.id)),
     linked: linked.filter((item): item is Incident => !!item) }
 }
 
@@ -225,6 +231,7 @@ function logReply() {
       <p>承辦　{{ record.ownerId || '待認領' }}　團隊　{{ record.teamId || '未分派' }}　系統　{{ record.systemId || '未指定' }}</p>
       <p>首次回應期限　{{ record.firstReplyDue ? format(record.firstReplyDue) : '已回覆' }}　處理期限　{{ record.resolutionDue ? format(record.resolutionDue) : '已解決' }}</p>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
+      <FaultPanel v-if="data.graph" :graph="data.graph" :engineer="!!engineer" :evidence="data.run?.evidence" />
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
         <button :aria-pressed="tab === 'work'" @click="tab = 'work'">{{ engineer ? '處理、回覆與證據' : '處理與回覆' }}</button>

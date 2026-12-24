@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"charlotte/internal/investigation"
@@ -114,7 +115,7 @@ func BuildPacket(symptoms string, known []string, report investigation.Report, k
 	slices.SortStableFunc(locations, byTime)
 	for _, e := range locations {
 		loc := e.Location
-		if e.Kind != "location" || e.ID == "" || loc == nil || loc.Commit == "" || loc.Digest == "" || len(e.RelatedIDs) != 1 {
+		if strings.HasPrefix(e.Basis, "檢索候選") || e.Kind != "location" || e.ID == "" || loc == nil || loc.Commit == "" || loc.Digest == "" || len(e.RelatedIDs) != 1 {
 			continue
 		}
 		event := eventIDs[e.RelatedIDs[0]]

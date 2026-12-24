@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -427,7 +428,11 @@ func TestFaultGraphC44(t *testing.T) {
 		}
 		sites = append(sites, site)
 	}
-	c := chainStart(t, sites...)
+	base, password := setupLogAPI(t, "all", sites...)
+	alice, dev := caseBrowser(t, base, password, "alice"), caseBrowser(t, base, password, "dev")
+	var d caseDetail
+	alice.caseJSON(alice.caseRequest("/cases", "fault-intake", "", map[string]any{"description": "合成故障定位", "systemId": "portal", "clues": map[string]string{"tracePrefix": "ab12cd", "occurredAt": chainTime}}), &d, 201)
+	c := chainCase{dev, alice, "/cases/" + d.Record.ID, d.Record.RunID}
 	c.wait(t, "candidate_search", "complete")
 	var graph investigation.FaultGraph
 	c.dev.caseJSON(c.dev.caseRequest(c.path+"/fault-graph", "", "", nil), &graph, 200)
@@ -438,5 +443,8 @@ func TestFaultGraphC44(t *testing.T) {
 	c.alice.caseJSON(c.alice.caseRequest(c.path+"/fault-graph", "", "", nil), &safe, 200)
 	if len(safe.Nodes) != 1 || safe.Nodes[0].Service != "驗證" || safe.Nodes[0].Operation != "" || len(safe.Edges) > 0 {
 		t.Fatal(safe)
+	}
+	if os.Getenv("CHARLOTTE_BROWSER") == "1" {
+		workbench(t, "http://"+address(t), base, password, "fault.spec.ts")
 	}
 }

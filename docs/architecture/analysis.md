@@ -85,3 +85,9 @@ Charlotte 先從[獲准的日誌來源](log-sources.md)辨識操作，然後按�
 1. 後端核對送件紀錄、案件修訂、選定候選、原管道及證據版本。其他案件、過期修訂或未提供的證據代號不能支持本案結論。
 2. 逐項驗證引用仍可讀取，已知事實須能由原始調查紀錄查回。模型無法改寫事件、版本、案件狀態或已確認的原因。
 3. 對客服提供可見的摘要及待確認回覆，對工程師提供授權的假設與引用。確認前不得對外發送草稿。未通過核對時保留時間線及缺口。
+
+## 隔離補查與圖的引用
+
+啟用故障定位及既有分析管道後，Worker 另讀部署端 CHARLOTTE_INSPECTIONS JSON 陣列。每筆限 Tenant、Case、Run、Actor、Round、Service、完整 Commit、快照 Digest、唯讀 Root、相對 File、檔案 SHA256、Line、到期時間 Expires（RFC3339）。預設無授權。只對已由 Raggle 和 CodeGraph 確認的當輪位置補查，檢索排名不進入引用。每輪至多一處，先後核對調查權限，結果仍沿用原引用與撤權規則，不能改寫傳播判斷。
+
+[補查器](../../internal/analysis/inspection.go)使用部署端已預載、固定摘要的 Python 映像與 Docker CLI。僅在獨立受控執行環境啟用，勿將宿主 Docker socket 掛入應用或補查容器。以標準輸入送單行，無掛載、外網、日誌、可寫根目錄或自訂指令。限制 1 MiB 檔案、4096 位元組單行、3 秒、64 MiB、半核。只辨識 Java 例外拋出語法，主程序獨立重驗。清理由 --rm 與失敗後定名移除負責。依 inspection cleanup check required 日誌的工作識別核對殘留。停用時移除設定並重啟 Worker。
