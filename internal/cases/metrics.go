@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"charlotte/internal/investigation"
 	"charlotte/internal/sla"
 
 	"github.com/jackc/pgx/v5"
@@ -360,6 +361,24 @@ func readMetrics(q *request) (result, error) {
 	if len(items) > limit {
 		items = items[:limit]
 		page["nextCursor"] = q.metricCursor(offset + int64(limit))
+	}
+	if investigation.FaultEnabled(q.actor.TenantID) {
+		var stats map[string]any
+		err = q.tx.QueryRow(q.ctx, `WITH sent AS (
+ SELECT c.id,c.received_at,p.correct,min(d.sent_at) AS sent_at
+ FROM case_files c JOIN fault_pages p ON p.tenant_id=c.tenant_id AND p.case_id=c.id
+ LEFT JOIN fault_dispatches d ON d.tenant_id=p.tenant_id AND d.page_id=p.id
+ WHERE `+caseScope+` AND ($3='' OR c.system_id=$3) AND ($4='' OR c.team_id=$4)
+ AND c.received_at>=$5 AND c.received_at<$6 GROUP BY c.id,c.received_at,p.id,p.correct),
+ first_correct AS (SELECT id,min(extract(epoch FROM sent_at-received_at)) AS elapsed FROM sent WHERE correct GROUP BY id)
+ SELECT jsonb_build_object('correct',count(*) FILTER(WHERE correct),'wrong',count(*) FILTER(WHERE NOT correct),
+ 'undecided',count(*) FILTER(WHERE correct IS NULL AND sent_at IS NOT NULL),'unsent',count(*) FILTER(WHERE sent_at IS NULL),
+ 'p90Seconds',(SELECT percentile_cont(0.9) WITHIN GROUP(ORDER BY elapsed) FROM first_correct)) FROM sent`,
+			q.actor.TenantID, q.actor.TeamIDs, f.system, f.team, f.from, f.to).Scan(&stats)
+		if err != nil {
+			return result{}, err
+		}
+		page["paging"] = stats
 	}
 	page["items"] = items
 	return result{status: 200, data: page}, nil

@@ -6,5 +6,5 @@ export interface Preview { runId: string; revision: number; version: number; cas
 export interface PageRecord {
   id: string; caseId: string; team: string; state: 'pending'|'waiting'|'manual'|'claimed'|'cancelled'
   version: number; level: number; confirmedAt: string; claimedBy?: string; claimedAt?: string
-  received: boolean; incidentId?: string; sent: boolean
+  correct?: boolean; received: boolean; incidentId?: string; sent: boolean
 }

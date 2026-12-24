@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"charlotte/internal/investigation"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -70,6 +71,11 @@ func (j job) investigate(ctx context.Context, db *pgxpool.Pool) error {
 			}
 		}
 		if progress == "completed" && report.SelectedID != "" {
+			if len(report.Faults) > 0 {
+				for _, candidate := range report.Faults[len(report.Faults)-1].Candidates {
+					j.committed(func() { telemetry.FaultConfidence(candidate.Confidence) })
+				}
+			}
 			if progress, err = j.startAnalysis(ctx, tx, run.id); err != nil {
 				return err
 			}

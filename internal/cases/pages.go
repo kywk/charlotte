@@ -12,6 +12,7 @@ import (
 )
 
 type pageRecord struct {
+	Correct   *bool      `json:"correct,omitempty"`
 	ID        string     `json:"id"`
 	CaseID    string     `json:"caseId"`
 	Team      string     `json:"team"`
@@ -26,7 +27,7 @@ type pageRecord struct {
 	Received  bool       `json:"received"`
 }
 
-const pageSelect = `SELECT p.id,$2::text,p.team_id,p.state,p.version,p.level,p.confirmed_at,
+const pageSelect = `SELECT p.correct,p.id,$2::text,p.team_id,p.state,p.version,p.level,p.confirmed_at,
  coalesce(p.claimed_by,''),p.claimed_at,coalesce(p.incident_id,''),
  EXISTS(SELECT FROM fault_dispatches d WHERE d.tenant_id=p.tenant_id AND d.page_id=p.id),
  EXISTS(SELECT FROM fault_dispatches d JOIN notifications n ON n.tenant_id=d.tenant_id AND n.id=d.notification_id
@@ -36,6 +37,7 @@ const pageSelect = `SELECT p.id,$2::text,p.team_id,p.state,p.version,p.level,p.c
 
 func (s *server) registerPages() {
 	s.handle("GET /api/v1/cases/{id}/pages", pages)
+	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/review", reviewPage)
 	s.handle("POST /api/v1/cases/{id}/pages", pages)
 	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/claim", pages)
 	s.handle("POST /api/v1/cases/{id}/pages/{pageId}/cancel", pages)
@@ -156,4 +158,33 @@ func pages(q *request) (result, error) {
  VALUES($1,$2,$3,'success',$4)`, tenant, q.actor.UserID, fmt.Sprintf("page.%s", page.State), id)
 	}
 	return result{200, page, page.Version}, err
+}
+
+func reviewPage(q *request) (result, error) {
+	if !investigation.FaultEnabled(q.actor.TenantID) || !slices.Contains(q.actor.Roles, "engineering_lead") {
+		return result{}, fail(403, "forbidden")
+	}
+	var input struct {
+		Correct *bool `json:"correct"`
+	}
+	if err := q.decode(&input); err != nil {
+		return result{}, err
+	}
+	if input.Correct == nil {
+		return result{}, fail(422, "verdict_required")
+	}
+	f, err := q.load(q.r.PathValue("id"), true)
+	if err != nil {
+		return result{}, err
+	}
+	p, err := q.pageByID(f.ID, q.r.PathValue("pageId"))
+	if err != nil {
+		return result{}, err
+	}
+	if p.Correct != nil || !p.Sent || q.match(p.Version) != nil {
+		return result{}, fail(409, "page_conflict")
+	}
+	_, err = q.tx.Exec(q.ctx, `UPDATE fault_pages SET correct=$3,reviewed_by=$4,reviewed_at=$5,version=version+1
+ WHERE tenant_id=$1 AND id=$2`, q.actor.TenantID, p.ID, *input.Correct, q.actor.UserID, q.now)
+	return result{200, map[string]string{"caseId": f.ID, "id": p.ID}, p.Version + 1}, err
 }

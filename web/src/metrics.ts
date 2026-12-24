@@ -5,7 +5,7 @@ export interface Metric {
   cases: number; incidents: number; eligible: number; onTime: number
   handlingMinutes?: number; reopened?: number; resolved?: number
 }
-export interface MetricPage { items: Metric[]; nextCursor?: string; from: string; to: string; timeZone: string }
+export interface MetricPage { paging?: { correct:number; wrong:number; undecided:number; unsent:number; p90Seconds:number|null }; items: Metric[]; nextCursor?: string; from: string; to: string; timeZone: string }
 export const punctuality = { on_time: '按時', late: '逾期', not_due: '未到期' }
 export interface MetricCase {
   caseId: string; number: string; bucket: string; systemId?: string; teamId: string; receivedAt: string

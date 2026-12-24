@@ -23,6 +23,7 @@ import (
 
 	"charlotte/internal/identity"
 	"charlotte/internal/investigation"
+	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -287,6 +288,9 @@ func (s *server) handle(pattern string, run handler) {
 				identity.Problem(w, 503, "unavailable")
 			}
 			return
+		}
+		if page, ok := res.data.(pageRecord); ok && page.State == "claimed" && page.ClaimedAt != nil {
+			telemetry.PageElapsed("claimed", page.ClaimedAt.Sub(page.Confirmed))
 		}
 		if q.send != nil {
 			q.send(w)

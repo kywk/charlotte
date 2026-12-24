@@ -110,3 +110,23 @@ func statusClass(status int) string {
 	}
 	return strconv.Itoa(status/100) + "xx"
 }
+
+var (
+	faultCandidates = counter("fault_candidates_total", "Rule candidates by confidence.", "confidence")
+	pageElapsed     = histogram("page_elapsed_seconds", "Seconds since human confirmation.", waits, "stage")
+)
+
+func FaultConfidence(confidence string) {
+	switch confidence {
+	case "high", "medium", "low":
+	default:
+		confidence = other
+	}
+	faultCandidates.WithLabelValues(confidence).Inc()
+}
+func PageElapsed(stage string, elapsed time.Duration) {
+	if stage != "sent" && stage != "claimed" {
+		stage = other
+	}
+	pageElapsed.WithLabelValues(stage).Observe(max(0, elapsed.Seconds()))
+}

@@ -30,7 +30,7 @@ async function load(signal: AbortSignal) {
   const query = { systemId, teamId, bucket, from, to }
   const spans = byBucket(rows)
   const keys = axis([...spans.keys()], bucket, new Date(from), new Date(to), timeZone)
-  return { query, timeZone, spans, keys, labels: keys.map(key => label(key, bucket)), all: total(spans.values()) }
+  return { paging: page.paging, query, timeZone, spans, keys, labels: keys.map(key => label(key, bucket)), all: total(spans.values()) }
 }
 const { data, busy, error, run } = useResource(load)
 const { data: scope, error: scopeError } = useResource(async signal => {
@@ -105,6 +105,11 @@ async function show(key: string) {
     <p v-if="busy" role="status">正在計算…</p>
   </section>
   <div v-if="data" :class="{ stale: busy }">
+    <section v-if="data.paging">
+      <h2>值班通報</h2>
+      <p>正確 {{ data.paging.correct }} · 錯派 {{ data.paging.wrong }} · 未裁定 {{ data.paging.undecided }} · 未投遞 {{ data.paging.unsent }}</p>
+      <p>受理至首次正確通報 P90　{{ data.paging.p90Seconds == null ? '尚無已裁定資料' : Math.round(data.paging.p90Seconds)+' 秒' }}</p>
+    </section>
     <section aria-label="期間合計">
       <dl class="tiles">
         <div><dt>案件</dt><dd>{{ data.all.cases.toLocaleString() }} 件</dd></div>

@@ -25,6 +25,9 @@ const timer = setInterval(() => {
   if (active.value && !document.hidden) void reload()
 }, 5000)
 onUnmounted(() => clearInterval(timer))
+function review(p: PageRecord, correct: boolean) {
+  void save(path.value+'/'+encodeURIComponent(p.id)+'/review', {correct}, p.version, clear)
+}
 function clear() { reason.value = '' }
 function confirm() {
   const r = preview.value
@@ -63,7 +66,13 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
         <ElButton type="primary" :disabled="busy || !reason || preview.revision !== revision || preview.runId !== run" @click="confirm">確認通知值班人員</ElButton>
       </template>
       <p v-for="p in data.pages.filter(p=>p!==active)" :key="p.id">{{ p.team }} · {{ states[p.state] }}
-        {{ p.claimedBy }} {{ new Date(p.claimedAt ?? p.confirmedAt).toLocaleString('zh-TW') }}</p>
+        {{ p.claimedBy }} {{ new Date(p.claimedAt ?? p.confirmedAt).toLocaleString('zh-TW') }}
+        <template v-if="p.sent && p.correct == null && session.user?.roles.includes('engineering_lead')">
+          <ElButton :disabled="busy" @click="review(p,true)">裁定正確</ElButton>
+          <ElButton :disabled="busy" @click="review(p,false)">裁定錯派</ElButton>
+        </template>
+        <span v-else-if="p.correct != null">{{ p.correct ? '已裁定正確' : '已裁定錯派' }}</span>
+      </p>
     </template>
   </section>
 </template>

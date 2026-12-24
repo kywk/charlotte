@@ -1,0 +1,32 @@
+apiVersion: husky/v1
+kind: Plugin
+metadata:
+  name: charlotte-evidence
+  displayName: Charlotte 發版取證
+  category: integration
+  version: "1.0.0"
+runtime:
+  imageId: charlotte-python-3137
+  command: ["/usr/local/bin/python3", "-I", "-B", "-c"]
+  args:
+    - 'import json,sys; json.dump(dict(job=sys.argv[1]),open("/husky/output/job.json","x"))'
+    - "${parameters.job}"
+  timeoutSeconds: 20
+  cpuMillis: 250
+  memoryMiB: 64
+  scratchMiB: 4
+inputs:
+  source: none
+  artifacts: none
+  upstream: []
+parameters:
+  job:
+    type: string
+    label: 核准工作參照
+    default: "synthetic"
+    overridable: false
+completion:
+  successExitCodes: [0]
+outputs:
+  - {name: reference, path: job.json, mediaType: application/json, required: true}
+connections: []

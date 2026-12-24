@@ -743,6 +743,24 @@ paths:
         '409': {description: stale_preview 或 page_conflict}
         '422': {description: reason_required}
         default: {$ref: '#/components/responses/Error'}
+  /cases/{id}/pages/{pageId}/review:
+    post:
+      operationId: reviewPage
+      summary: 工程主管裁定已投遞通報的團隊是否正確
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: pageId, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [correct], properties: {correct: {type: boolean}}}
+      responses:
+        '200': {description: 裁定成功}
+        '409': {description: page_conflict}
+        default: {$ref: '#/components/responses/Error'}
   /cases/{id}/pages/{pageId}/claim:
     post:
       operationId: claimPage
@@ -4418,6 +4436,14 @@ components:
       required:
       - items
       properties:
+        paging:
+          type: object
+          properties:
+            correct: {type: integer}
+            wrong: {type: integer}
+            undecided: {type: integer}
+            unsent: {type: integer}
+            p90Seconds: {type: [number, 'null']}
         items:
           type: array
           items:

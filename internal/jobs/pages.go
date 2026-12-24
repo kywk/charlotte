@@ -8,6 +8,7 @@ import (
 
 	"charlotte/internal/investigation"
 	"charlotte/internal/routing"
+	"charlotte/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -106,6 +107,7 @@ func (j job) page(ctx context.Context, db *pgxpool.Pool) error {
 		if err != nil {
 			return err
 		}
+		j.committed(func() { telemetry.PageElapsed("sent", now.Sub(confirmed)) })
 		return j.again(ctx, tx, time.Until(next))
 	})
 }

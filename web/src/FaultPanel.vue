@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import FaultSpace from './FaultSpace.vue'
 import type { FaultGraph } from './fault'
 import type { Evidence } from './detail'
 
 const props = defineProps<{ graph: FaultGraph; evidence?: Evidence[]; engineer: boolean }>()
 const selected = shallowRef('')
 const list = shallowRef(false)
+const spatial = shallowRef(false)
 const expanded = shallowRef(false)
 const roles: Record<string,string> = { report:'回報', relay:'轉傳', suspect:'疑似來源', segment:'逾時區段',
   rejected:'拒絕', success:'成功', excluded:'已排除', unknown:'未知' }
@@ -29,14 +31,16 @@ watch(() => props.graph.runId, () => { selected.value = '' })
     <div class="bar">
       <h2>故障定位 <small>初步研判</small></h2>
       <div v-if="engineer" class="modes">
-        <button :aria-pressed="!list" @click="list = false">呼叫圖</button>
-        <button :aria-pressed="list" @click="list = true">清單</button>
+        <button :aria-pressed="!list && !spatial" @click="list = false; spatial = false">呼叫圖</button>
+        <button :aria-pressed="spatial" @click="list = false; spatial = true">3D</button>
+        <button :aria-pressed="list" @click="list = true; spatial = false">清單</button>
         <button v-if="!list" :aria-pressed="expanded" @click="expanded = !expanded">{{ expanded ? '聚焦失敗分支' : '展開所有嘗試' }}</button>
       </div>
     </div>
     <p v-if="graph.candidates.length > 1">有多個候選，請核對各分支與反證。</p>
     <div class="layout">
-      <div class="calls" :class="{ list }">
+      <FaultSpace v-if="spatial && engineer && focus" class="calls" :nodes="shown" :edges="graph.edges" :selected="focus.id" @select="selected = $event" />
+      <div v-else class="calls" :class="{ list }">
         <div v-for="n in shown" :key="n.id" class="step">
           <small v-if="engineer && !list" class="parents">
             <span v-for="edge in graph.edges.filter(e => e.to === n.id && ['call','async'].includes(e.kind))" :key="edge.from">

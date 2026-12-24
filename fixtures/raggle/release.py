@@ -52,9 +52,11 @@ def checkout(base, service, run):
 
 
 def replay(base, writers, deployers, reader, url):
+    versions = {}
     for service in SERVICES:
         web = service == "web"
         policy = checkout(base, service, "one")
+        versions[service] = policy["commit"]
         policy.update(environment="test", consumer="charlotte-replay", project="demo", workspace="desk",
                       embedding=dict(model="demo", dimensions=4, base_url=url))
         target = "web:feature/claims%2Findex" if web else service + ":POST /demo/widgets/search"
@@ -128,6 +130,16 @@ def replay(base, writers, deployers, reader, url):
             job("record", **(deployment | {"start": end}))
             assert job("check", at=end, operation=target)["commit"] == old["commit"]
         print(service, "passed", flush=True)
+    if len(sys.argv) > 1:
+        binding = dict(tenant="TestFaultReleaseC60", team="desk", system="portal", environment="test",
+                       services=list(SERVICES), consumer="charlotte-replay", project="demo", workspace="desk",
+                       dsn=reader, bundleRoot=str(base / "store/demo"))
+        config = base / "binding.json"
+        config.write_text(json.dumps([binding]))
+        subprocess.run(sys.argv[1:], check=True, env={**os.environ,
+                       "CHARLOTTE_KNOWLEDGE_CONFIG": str(config),
+                       "CHARLOTTE_KNOWLEDGE_ADAPTER": str(Path("adapters/knowledge.py").resolve()),
+                       "CHARLOTTE_TEST_COMMITS": json.dumps(versions)})
 
 
 def main():

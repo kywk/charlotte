@@ -106,6 +106,17 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 		t.Fatal("claim changed case owner")
 	}
 
+	c.dev.caseJSON(c.dev.caseRequest(path+"/"+list[0].ID+"/review", "review", fmt.Sprintf(`"%d"`, list[0].Version), map[string]bool{"correct": true}), nil, 200)
+	var stats struct {
+		Paging struct {
+			Correct, Undecided int
+			P90Seconds         *float64
+		}
+	}
+	c.dev.caseJSON(c.dev.caseRequest("/metrics", "", "", nil), &stats, 200)
+	if stats.Paging.Correct != 1 || stats.Paging.Undecided != 1 || stats.Paging.P90Seconds == nil {
+		t.Fatal(stats)
+	}
 	incident := linkIncident(t, c.dev, []string{detail.Record.ID})
 	body := map[string]string{"token": p.Token, "reason": "共用異常", "incidentId": incident.ID}
 	c.alice.caseJSON(c.alice.caseRequest(path, "common", tag, body), nil, 200)
@@ -136,4 +147,28 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 		}
 		return false
 	})
+}
+
+func TestFaultRecoveryC59(t *testing.T) {
+	t.Setenv("CHARLOTTE_FAULT_TENANTS", "")
+	base, password := setupCaseAPI(t, "api")
+	alice := caseBrowser(t, base, password, "alice")
+	old := alice.createCase()
+	path := "/cases/" + old.Record.ID
+	alice.caseJSON(alice.caseRequest(path+"/fault-graph", "", "", nil), nil, 404)
+
+	enabled, _ := start(t, "api", 200, "CHARLOTTE_ORIGIN=http://127.0.0.1", "CHARLOTTE_FAULT_TENANTS="+t.Name())
+	reader := caseBrowser(t, enabled, password, "alice")
+	var graph struct {
+		Revision int
+		Nodes    []any
+		Gaps     []string
+	}
+	reader.caseJSON(reader.caseRequest(path+"/fault-graph", "", "", nil), &graph, 200)
+	if graph.Revision != 0 || len(graph.Nodes) != 0 || len(graph.Gaps) == 0 {
+		t.Fatal(graph)
+	}
+	if alice.readCase(path).Record != old.Record {
+		t.Fatal("reading an old case changed it")
+	}
 }

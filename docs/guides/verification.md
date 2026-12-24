@@ -92,3 +92,14 @@ git worktree remove "$run"
 ## 回報格式
 
 記錄批次、任務、版本、角色與輸入、命令、預期與實際結果、通過／失敗／略過數、替身範圍及未驗證風險。只保留公開合成資料的摘要。更新[任務表](../tracking/tasks.md)及[交接](../tracking/handoff/start.md)，清理本次專用容器、網路與暫存，必要時依個人規則留下保留或可刪標記。
+
+## 第 8–13 批
+
+延用上方環境，Raggle 改用 cb15913，先執行完整重播，包含故障圖、來源撤權、輪班、通報及停用恢復。另備獨立 Charlotte 空庫遷移至 V13，設定 CHARLOTTE_DATABASE_URL 與 CHARLOTTE_BIN 為該庫及本版執行檔。使用同一組隔離工具和獨立 Raggle 叢集執行以下案例。
+
+```sh
+python3 -B -m unittest fixtures.raggle.husky
+python3 -B -m fixtures.raggle.release go test -count=1 -tags integration,faultrelease ./tests/service -run '^TestFaultReleaseC60$' -v
+```
+
+核對 web、alpha、beta、gamma 各自發布成功。前端回滾後，關閉 AI 與開啟合成模型各報一案，核對四個版本、gamma 拋錯、唯一通報與認領，保存定位、投遞及認領耗時。Husky 使用收集器替身。真實平台、正式模型及值班試點另行驗收。

@@ -461,5 +461,10 @@ func faultFlow(t *testing.T, checkAPI bool) {
 	}
 	if checkAPI {
 		verifyPage(t, c, admin, p.Token)
+		return
 	}
+	disable := admin.caseRequest("/log-sources/"+sites[2].id, "disable-c", `"1"`, map[string]bool{"enabled": false})
+	disable.Method = http.MethodPatch
+	admin.caseJSON(disable, nil, 200)
+	dev.caseJSON(dev.caseRequest(c.path+"/fault-graph", "", "", nil), nil, 404)
 }

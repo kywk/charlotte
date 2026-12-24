@@ -131,8 +131,10 @@ test('偏好讀取失敗不擋住工作，寫入中斷後以同一操作鍵重�
   await expect(page.getByLabel('主題')).toHaveValue('light')
   expect(keys[1]).toBe(keys[0])
   keys.length = 0
+  const saved = page.waitForResponse(r => r.url().endsWith('/api/v1/me/preferences') && r.request().method() === 'PUT')
   await page.getByLabel('主題').selectOption('dark')
   await expect.poll(() => keys.length).toBe(1)
+  expect((await saved).status()).toBe(200)
   await page.reload()
   await expect(page.getByLabel('主題')).toHaveValue('dark')
 })
