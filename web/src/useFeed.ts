@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError, json } from './api'
+import { HttpError, json, outage } from './api'
 import type { Page } from './desk'
 import { useSession } from './session'
 
@@ -34,7 +34,7 @@ export function useFeed<T>(path: string) {
         error.value = '無權讀取資料，請確認目前權限。'
         await session.verify()
       } else {
-        error.value = status === 400 ? '無法套用查詢條件，請確認後重新查詢。' : '暫時無法讀取，請稍後重試。'
+        error.value = status === 400 ? '無法套用查詢條件，請確認後重新查詢。' : outage(cause) + '暫時無法讀取，請稍後重試。'
       }
     } finally {
       if (!signal.aborted) busy.value = false

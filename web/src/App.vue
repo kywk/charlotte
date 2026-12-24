@@ -19,6 +19,11 @@ const systemDark = shallowRef(media.matches)
 media.addEventListener('change', event => { systemDark.value = event.matches })
 const dark = computed(() => prefs.theme === 'dark' || prefs.theme === 'system' && systemDark.value)
 const leaving = shallowRef(false)
+const offline = shallowRef(!navigator.onLine)
+function connectivity() {
+  offline.value = !navigator.onLine
+  if (!offline.value) refresh()
+}
 useRouteFocus()
 const menu = shallowRef(false)
 const menuButton = useTemplateRef('menuButton')
@@ -74,11 +79,15 @@ function refresh() {
 let timer: number
 onMounted(() => {
   window.addEventListener('focus', refresh)
+  window.addEventListener('online', connectivity)
+  window.addEventListener('offline', connectivity)
   document.addEventListener('visibilitychange', refresh)
   timer = window.setInterval(refresh, 30000)
 })
 onUnmounted(() => {
   window.removeEventListener('focus', refresh)
+  window.removeEventListener('online', connectivity)
+  window.removeEventListener('offline', connectivity)
   document.removeEventListener('visibilitychange', refresh)
   clearInterval(timer)
 })
@@ -122,6 +131,9 @@ onUnmounted(() => {
       </div>
     </nav>
     <main id="main" :key="identity" tabindex="-1">
+      <p v-if="offline" role="alert">目前離線。畫面上的輸入會保留，恢復連線後再送出。</p>
+      <p v-else-if="session.unverified" role="alert">暫時無法確認登入狀態，資料可能不是最新。
+        <ElButton :aria-busy="session.checking" @click="session.verify()">再次確認</ElButton></p>
       <p v-if="prefs.error" role="alert">{{ prefs.error }}
         <ElButton :disabled="prefs.busy" @click="prefs.retry()">重試</ElButton></p>
       <section v-if="denied" role="alert">

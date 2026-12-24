@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef } from 'vue'
-import { HttpError } from './api'
+import { HttpError, outage } from './api'
 import { useSession } from './session'
 
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
@@ -25,8 +25,8 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
         await session.verify()
       } else {
         error.value = [409, 412].includes(status)
-          ? '成員資料已更新，請重新載入後確認。'
-          : '操作未完成，請重新載入以確認最新狀態。'
+          ? '資料已更新，請重新載入後確認。'
+          : outage(cause) + '操作未完成，請重新載入以確認最新狀態。'
       }
     } finally {
       busy.value = false

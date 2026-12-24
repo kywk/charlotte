@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, shallowRef, triggerRef } from 'vue'
 import { ElButton } from 'element-plus'
-import { HttpError } from './api'
+import { HttpError, outage } from './api'
 import { write } from './desk'
 import { channels, deliveryStates, noticeKinds, outcomes, time, type Delivery } from './ops'
 import { useFeed } from './useFeed'
@@ -35,7 +35,7 @@ async function retry(item: Delivery) {
   } catch (cause) {
     const status = cause instanceof HttpError ? cause.status : 0
     failed.value = status === 409 ? '這筆投遞的狀態已變更，請重新查詢。'
-      : status === 403 ? '目前的權限不能重試投遞。' : '無法確認是否已排入重試，請重新查詢。'
+      : status === 403 ? '目前的權限不能重試投遞。' : outage(cause) + '無法確認是否已排入重試，請重新查詢。'
   } finally {
     retrying.value = ''
   }

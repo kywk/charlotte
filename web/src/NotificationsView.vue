@@ -2,7 +2,7 @@
 import { computed, shallowRef, triggerRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
-import { HttpError } from './api'
+import { HttpError, outage } from './api'
 import { useNotices } from './notices'
 import { noticeKinds, time, type Notice } from './ops'
 import { useFeed } from './useFeed'
@@ -28,7 +28,7 @@ async function mark(item: Notice) {
     triggerRef(rows)
   } catch (cause) {
     failed.value = cause instanceof HttpError && cause.status === 404
-      ? '這則通知已無法存取，請重新載入。' : '尚未標為已讀，請重試。'
+      ? '這則通知已無法存取，請重新載入。' : outage(cause) + '尚未標為已讀，請重試。'
   }
 }
 

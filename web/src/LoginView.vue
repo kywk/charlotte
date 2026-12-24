@@ -2,7 +2,7 @@
 import { reactive, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
-import { api, type Login } from './api'
+import { api, outage, type Login } from './api'
 import { useSession } from './session'
 
 const session = useSession()
@@ -18,8 +18,8 @@ async function login() {
   try {
     session.set(await api[method.value](form))
     await router.replace('/')
-  } catch {
-    session.notice = '登入失敗，請確認租戶、帳號與密碼，或聯絡管理員。'
+  } catch (cause) {
+    session.notice = outage(cause) ? outage(cause) + '請稍後再登入。' : '登入失敗，請確認租戶、帳號與密碼，或聯絡管理員。'
   } finally {
     form.password = ''
     busy.value = false

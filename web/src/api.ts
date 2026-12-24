@@ -28,6 +28,13 @@ export class HttpError extends Error {
   constructor(readonly status: number, readonly code = '') { super(String(status)) }
 }
 
+/** Words for a request that got no usable answer, or nothing when the server did answer it. */
+export function outage(cause: unknown) {
+  if (cause instanceof HttpError) return [502, 503, 504].includes(cause.status) ? '服務暫時無法使用。' : ''
+  if (cause instanceof DOMException && cause.name === 'TimeoutError') return '等候回應逾時。'
+  return cause instanceof TypeError ? '無法連線到伺服器，請檢查網路。' : ''
+}
+
 export async function request(path: string, init: RequestInit = {}, timeout = 15000) {
   const response = await fetch('/api/v1' + path, {
     credentials: 'same-origin', cache: 'no-store',
