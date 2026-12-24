@@ -117,7 +117,7 @@ async function openCitation(id: string) {
     <div v-for="{ item, nodes, inferred } in links" :key="item.id" class="edge">
       <div class="nodes" :class="{ inferred }">
         <button v-for="node in nodes" :key="node.id" :aria-pressed="selected?.id === node.id"
-          @click="focusEvent(node)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
+          @click="openCitation(node.id)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
       </div>
       <div v-if="item.kind === 'link' && item.basis">{{ item.summary }}</div>
       <div>{{ inferred ? '推測路徑，待查證' : '關聯依據' }} · {{ item.basis || item.summary }}</div>
@@ -125,7 +125,7 @@ async function openCitation(id: string) {
     </div>
     <div class="isolated">
       <button v-for="node in isolated" :key="node.id" :aria-pressed="selected?.id === node.id"
-        @click="focusEvent(node)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
+        @click="openCitation(node.id)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
     </div>
     <h2 id="timeline" tabindex="-1">事件時間線</h2>
     <label>篩選服務

@@ -211,7 +211,7 @@ function logReply() {
   <div class="detail">
     <div class="bar">
       <RouterLink to="/">返回工作台</RouterLink>
-      <ElButton :disabled="busy" @click="reload()">重新載入</ElButton>
+      <ElButton :aria-disabled="busy" @click="reload()">重新載入</ElButton>
     </div>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -412,7 +412,7 @@ summary { cursor: pointer; color: var(--accent); }
 @media (max-width: 960px) {
   .hidden { display: none; }
   .tabs { display: flex; margin-bottom: 12px; }
-  button { flex: 1; font: inherit; padding: 10px; border: 0; color: inherit; background: var(--panel); }
-  button[aria-pressed=true] { color: var(--accent); border-bottom: 3px solid; }
+  .tabs button { flex: 1; font: inherit; padding: 10px; border: 0; color: inherit; background: var(--panel); }
+  .tabs button[aria-pressed=true] { color: var(--accent); border-bottom: 3px solid; }
 }
 </style>

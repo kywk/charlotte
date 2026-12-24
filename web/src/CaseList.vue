@@ -118,7 +118,8 @@ void run(async signal => {
   await load(signal)
   if (desk.lastCase) {
     await nextTick()
-    if (document.activeElement === document.body) document.getElementById('case-' + desk.lastCase)?.focus()
+    const untouched = [document.body, document.querySelector('main h1')].includes(document.activeElement as HTMLElement)
+    if (untouched) document.getElementById('case-' + desk.lastCase)?.focus()
   }
 })
 </script>
@@ -170,7 +171,7 @@ void run(async signal => {
     </div>
     <div role="status"><div v-for="result in results" :key="result">{{ result }}</div></div>
     <p v-if="error" role="alert">{{ error }} <ElButton @click="search()">重新載入</ElButton></p>
-    <div class="scroll" tabindex="0" aria-label="案件清單">
+    <div class="scroll" tabindex="0" role="region" aria-label="案件清單">
       <table>
         <thead><tr><th>選取</th><th>案號／摘要</th><th>優先級</th><th>承辦</th><th>案件處理</th><th>自動調查</th><th>期限</th></tr></thead>
         <tbody>

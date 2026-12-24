@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { onScopeDispose, shallowRef } from 'vue'
 import { HttpError, json } from './api'
 import { useSession } from './session'
+import { keepFocus } from './focus'
 
 import { progress, statuses } from './detail'
 import type { Attachment } from './attachments'
@@ -60,6 +61,7 @@ export function useOperation(messages: Partial<Record<string, string>> = {}) {
   const error = shallowRef('')
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     if (busy.value || controller.signal.aborted) return
+    const refocus = keepFocus()
     busy.value = true
     error.value = ''
     try {
@@ -82,6 +84,7 @@ export function useOperation(messages: Partial<Record<string, string>> = {}) {
       }
     } finally {
       busy.value = false
+      void refocus()
     }
   }
   return { busy, error, run }

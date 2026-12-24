@@ -66,7 +66,7 @@ test('主管由統計回查明細，加總與統計一致並可前往案件', as
 
 test('篩選期間、區間與團隊，沒有案件時說明尚無可計算', async ({ browser }) => {
   const page = await as(browser, tenant, 'alice')
-  await page.goto('/metrics')
+  await page.goto('/statistics')
   const totals = page.getByRole('region', { name: '期間合計' })
   await expect(totals).toContainText('223 件')
   await page.getByRole('combobox', { name: '區間' }).selectOption('month')

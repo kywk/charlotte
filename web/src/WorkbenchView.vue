@@ -49,5 +49,5 @@ const { data, error, run } = useResource(async signal => {
 
 <style scoped>
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 24px; }
-select { display: block; width: 100%; margin-top: 10px; padding: 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; }
+select { display: block; width: 100%; margin-top: 10px; padding: 11px; border: 1px solid var(--muted); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; }
 </style>

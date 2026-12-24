@@ -158,7 +158,7 @@ test('沒有權限的人看不到管理項目', async ({ browser }) => {
   const page = await as(browser, tenant, 'bob')
   for (const name of ['統計', '站點設定', '投遞紀錄', '稽核紀錄', '成員管理'])
     await expect(page.getByRole('link', { name })).toHaveCount(0)
-  for (const [path, name] of [['/settings', '站點設定'], ['/deliveries', '投遞紀錄'], ['/audit', '稽核紀錄'], ['/metrics', '統計']]) {
+  for (const [path, name] of [['/settings', '站點設定'], ['/deliveries', '投遞紀錄'], ['/audit', '稽核紀錄'], ['/statistics', '統計']]) {
     await page.goto(path!)
     await expect(page.getByRole('alert')).toContainText('無權讀取' + name)
   }

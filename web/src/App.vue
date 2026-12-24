@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { api, roleNames } from './api'
 import { useDesk } from './desk'
+import { useRouteFocus } from './focus'
 import NoticeLink from './NoticeLink.vue'
 import { useSession } from './session'
 
@@ -13,6 +14,20 @@ const route = useRoute()
 const router = useRouter()
 const dark = shallowRef(false)
 const leaving = shallowRef(false)
+useRouteFocus()
+const menu = shallowRef(false)
+const menuButton = useTemplateRef('menuButton')
+// The case pages sit under the case list without being that link's own page.
+const inCase = computed(() => route.path.startsWith('/cases/') && route.path !== '/cases/new' ? { 'aria-current': 'true' as const } : {})
+watch(() => route.fullPath, () => { menu.value = false })
+function closeMenu() {
+  if (!menu.value) return
+  menu.value = false
+  menuButton.value?.focus()
+}
+function skip() {
+  document.querySelector('main')?.focus()
+}
 const identity = computed(() => JSON.stringify(session.user))
 const canManageSources = computed(() => session.canManage && session.user?.roles.includes('admin'))
 const pageNames = { knowledge: '知識庫', metrics: '統計', settings: '站點設定', deliveries: '投遞紀錄', audit: '稽核紀錄' }
@@ -61,6 +76,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <a class="skip" href="#main" @click.prevent="skip">跳到主要內容</a>
   <header>
     <strong class="brand"><span aria-hidden="true"></span>Charlotte</strong>
     <div v-if="session.user" class="account">
@@ -71,24 +87,28 @@ onUnmounted(() => {
     <ElButton v-if="session.user" plain @click="logout">登出</ElButton>
   </header>
   <div v-if="session.user" class="workspace">
-    <nav aria-label="主要導覽">
-      <RouterLink to="/">工作台</RouterLink>
-      <template v-if="session.canRead">
-        <RouterLink v-if="session.canWrite" to="/cases/new">新增報案</RouterLink>
-        <RouterLink to="/cases">案件中心</RouterLink>
-        <RouterLink to="/incidents">系統異常</RouterLink>
-      </template>
-      <RouterLink v-if="session.pages.knowledge" to="/knowledge">知識庫</RouterLink>
-      <RouterLink v-if="session.pages.metrics" to="/metrics">統計</RouterLink>
-      <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
-      <RouterLink v-if="session.canManage" to="/analysis-provider">分析管道</RouterLink>
-      <RouterLink v-if="canManageSources" to="/log-sources">日誌來源管理</RouterLink>
-      <RouterLink v-if="session.pages.settings" to="/settings">站點設定</RouterLink>
-      <RouterLink v-if="session.pages.deliveries" to="/deliveries">投遞紀錄</RouterLink>
-      <RouterLink v-if="session.pages.audit" to="/audit">稽核紀錄</RouterLink>
-      <ElButton text :loading="session.checking" @click="session.verify()">重新驗證</ElButton>
+    <nav aria-label="主要導覽" @keydown.esc="closeMenu">
+      <button ref="menuButton" type="button" class="menu" :aria-expanded="menu" aria-controls="nav-links"
+        @click="menu = !menu">選單</button>
+      <RouterLink v-if="session.canWrite" to="/cases/new" class="intake">新增報案</RouterLink>
+      <div id="nav-links" class="links" :class="{ open: menu }" @click="menu = false">
+        <RouterLink to="/">工作台</RouterLink>
+        <template v-if="session.canRead">
+          <RouterLink to="/cases" v-bind="inCase">案件中心</RouterLink>
+          <RouterLink to="/incidents">系統異常</RouterLink>
+        </template>
+        <RouterLink v-if="session.pages.knowledge" to="/knowledge">知識庫</RouterLink>
+        <RouterLink v-if="session.pages.metrics" to="/statistics">統計</RouterLink>
+        <RouterLink v-if="session.canManage" to="/members">成員管理</RouterLink>
+        <RouterLink v-if="session.canManage" to="/analysis-provider">分析管道</RouterLink>
+        <RouterLink v-if="canManageSources" to="/log-sources">日誌來源管理</RouterLink>
+        <RouterLink v-if="session.pages.settings" to="/settings">站點設定</RouterLink>
+        <RouterLink v-if="session.pages.deliveries" to="/deliveries">投遞紀錄</RouterLink>
+        <RouterLink v-if="session.pages.audit" to="/audit">稽核紀錄</RouterLink>
+        <ElButton text :aria-busy="session.checking" @click="session.verify()">重新驗證</ElButton>
+      </div>
     </nav>
-    <main :key="identity">
+    <main id="main" :key="identity" tabindex="-1">
       <section v-if="denied" role="alert">
         <h1>無權讀取{{ subject }}</h1>
         <RouterLink to="/">返回工作台</RouterLink>
@@ -96,5 +116,5 @@ onUnmounted(() => {
       <RouterView v-else-if="route.path !== '/login'" />
     </main>
   </div>
-  <main v-else-if="!leaving && route.path === '/login'"><RouterView /></main>
+  <main v-else-if="!leaving && route.path === '/login'" id="main" tabindex="-1"><RouterView /></main>
 </template>
