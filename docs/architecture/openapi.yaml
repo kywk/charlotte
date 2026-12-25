@@ -2216,6 +2216,12 @@ components:
       properties:
         runId: {type: string}
         revision: {type: integer}
+        supportPath:
+          description: 客服聯絡用的核准業務名稱，從回報端依呼叫順序到疑似來源。僅在每一段呼叫及反向錯誤傳播均可核對時提供。
+          type: array
+          minItems: 2
+          maxItems: 16
+          items: {type: string, minLength: 1}
         nodes: {type: array, items: {type: object, required: [id, outcome, role]}}
         edges: {type: array, items: {type: object, required: [from, to, kind, basis, evidenceIds]}}
         candidates: {type: array, items: {type: object, required: [targetAttemptId, confidence, role, ruleVersion]}}
@@ -3068,6 +3074,9 @@ components:
         summary:
           type: string
           minLength: 1
+        aiAssisted:
+          type: boolean
+          description: 只有採用經引用重驗的模型研判時為真。
         possibleSystem:
           type: string
           minLength: 1

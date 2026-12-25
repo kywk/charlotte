@@ -204,7 +204,7 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	if f.expired(p.Settings, "analysis", q.now) || latest.expired {
 		latest = round{state: latest.state, expired: latest.state != ""}
 	}
-	latest.describe(data)
+	latest.describe(data, ref.Progress)
 	if purged || f.expired(p.Settings, "evidence", q.now) {
 		// Conclusions cannot be checked without their evidence, so neither is shown.
 		data["nextStep"] = "調查證據已過保存期限，僅保留案件處理歷程。"
@@ -257,7 +257,7 @@ func (q *request) projectRun(id, runID string) (result, error) {
 			data["nextStep"] = "沒有可查詢的入口，請確認系統與來源設定。"
 		}
 	}
-	latest.describe(data)
+	latest.describe(data, ref.Progress)
 	// Runs after the last transaction, with only what could be verified for this read.
 	q.project = func(extra []investigation.Evidence, gaps []string) {
 		evidence := slices.Concat(report.Evidence, extra)

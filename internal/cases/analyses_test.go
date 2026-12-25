@@ -49,7 +49,7 @@ func TestSupportAssessmentHidesReferences(t *testing.T) {
 		}
 	}
 	view := data["assessment"].(map[string]any)
-	if view["summary"] != "初步研判，仍待查證。依 調查紀錄 判斷 portal 送出失敗。" || view["possibleSystem"] != "portal" || view["preliminary"] != true ||
+	if view["aiAssisted"] != true || view["summary"] != "初步研判，仍待查證。依 調查紀錄 判斷 portal 送出失敗。" || view["possibleSystem"] != "portal" || view["preliminary"] != true ||
 		!slices.Equal(view["questions"].([]string), []string{"調查紀錄 之後 portal 是否顯示案號？"}) {
 		t.Fatalf("assessment: %+v", view)
 	}
@@ -90,5 +90,18 @@ func TestInsufficientHypothesisNamesNoSystem(t *testing.T) {
 	r.apply(data, evidence, false)
 	if view := data["assessment"].(map[string]any); view["possibleSystem"] != nil {
 		t.Fatalf("named a system without evidence: %+v", view)
+	}
+}
+
+func TestAwaitingAnalysisResponse(t *testing.T) {
+	r := round{state: analysis.Unknown}
+	data := map[string]any{}
+	r.describe(data, "analyzing")
+	if data["providerState"] != analysis.Unknown || !strings.Contains(data["nextStep"].(string), "等待 AI 回應") {
+		t.Fatal(data)
+	}
+	r.describe(data, "completed")
+	if !strings.Contains(data["nextStep"].(string), "不會自動重送") {
+		t.Fatal(data)
 	}
 }

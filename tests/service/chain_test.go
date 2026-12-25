@@ -423,8 +423,13 @@ func TestFaultPagesC54C56(t *testing.T) {
 	faultFlow(t, true)
 }
 func faultFlow(t *testing.T, checkAPI bool) {
-	t.Setenv("CHARLOTTE_FAULT_TENANTS", t.Name())
-	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"`+t.Name()+`":{"c":"驗證"}}`)
+	other := t.Name() + "-other"
+	t.Setenv("CHARLOTTE_FAULT_TENANTS", t.Name()+","+other)
+	labels := `{"c":"驗證"}`
+	if !checkAPI {
+		labels = `{"a":"受理","b":"申請","c":"驗證"}`
+	}
+	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"`+t.Name()+`":`+labels+`}`)
 	var sites []*chainSite
 	for i, name := range []string{"a", "b", "c", "d"} {
 		site := chainEntry(name)
@@ -444,10 +449,27 @@ func faultFlow(t *testing.T, checkAPI bool) {
 	if len(graph.Nodes) != 4 || len(graph.Candidates) != 1 || graph.Candidates[0].Confidence != "high" {
 		t.Fatalf("%+v", graph)
 	}
-	var safe investigation.FaultGraph
+	var safe struct {
+		investigation.FaultGraph
+		SupportPath []string `json:"supportPath"`
+	}
 	c.alice.caseJSON(c.alice.caseRequest(c.path+"/fault-graph", "", "", nil), &safe, 200)
-	if len(safe.Nodes) != 1 || safe.Nodes[0].Service != "驗證" || safe.Nodes[0].Operation != "" || len(safe.Edges) > 0 {
+	if checkAPI && (len(safe.Nodes) != 1 || safe.Nodes[0].Service != "驗證" || safe.SupportPath != nil) ||
+		!checkAPI && !slices.Equal(safe.SupportPath, []string{"受理", "申請", "驗證"}) ||
+		len(safe.Edges) > 0 || slices.ContainsFunc(safe.Nodes, func(n investigation.CallNode) bool { return n.Operation != "" }) {
 		t.Fatal(safe)
+	}
+	if !checkAPI {
+		// Both tenants enable fault routing and use the same member and team IDs.
+		foreign := browser(t, base)
+		foreign.request("POST", "/auth/login", 200, map[string]string{
+			"tenant": other, "username": "alice", "password": seedTenantCases(t, database(t), other),
+		})
+		eve := caseBrowser(t, base, password, "eve")
+		for _, suffix := range []string{"/fault-graph", "/routing"} {
+			eve.request("GET", c.path+suffix, 404, nil)
+			foreign.request("GET", c.path+suffix, 404, nil)
+		}
 	}
 	admin := caseBrowser(t, base, password, "admin")
 	setupDuty(t, admin)
@@ -470,4 +492,5 @@ func faultFlow(t *testing.T, checkAPI bool) {
 	disable.Method = http.MethodPatch
 	admin.caseJSON(disable, nil, 200)
 	dev.caseJSON(dev.caseRequest(c.path+"/fault-graph", "", "", nil), nil, 404)
+	alice.caseJSON(alice.caseRequest(c.path+"/fault-graph", "", "", nil), nil, 404)
 }

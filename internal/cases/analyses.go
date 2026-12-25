@@ -28,13 +28,18 @@ func (q *request) latestRound(run string) (round, error) {
 	return r, err
 }
 
-func (r round) describe(data map[string]any) {
+func (r round) describe(data map[string]any, progress string) {
 	if r.state == "" {
 		return
 	}
 	data["providerState"] = r.state
 	switch r.state {
 	case analysis.Unknown:
+		// A send is durably marked unknown before the provider responds.
+		if progress == "analyzing" && !r.expired {
+			data["nextStep"] = "正在等待 AI 回應，尚未取得分析結果。"
+			return
+		}
 		data["nextStep"] = "無法確認分析服務是否已受理，系統不會自動重送。可先依現有時間線處理。"
 	case analysis.Failed:
 		data["nextStep"] = "分析未能完成，可沿用現有時間線與缺口交接。"
@@ -97,7 +102,7 @@ func (r round) assessment(a analysis.Analysis) map[string]any {
 	for _, step := range a.NextSteps {
 		steps = append(steps, r.plain(step))
 	}
-	view := map[string]any{"preliminary": true, "summary": "初步研判，仍待查證。" + r.plain(a.Summary),
+	view := map[string]any{"preliminary": true, "aiAssisted": true, "summary": "初步研判，仍待查證。" + r.plain(a.Summary),
 		"nextSteps": steps, "suggestedReply": r.plain(a.SuggestedReply)}
 	if len(a.Questions) > 0 {
 		questions := make([]string, 0, len(a.Questions))

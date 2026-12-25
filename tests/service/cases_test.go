@@ -30,7 +30,11 @@ func setupCaseAPI(t *testing.T, mode string) (base string, password string) {
 
 func seedCases(t *testing.T, db *pgxpool.Pool) string {
 	t.Helper()
-	tenant := t.Name()
+	return seedTenantCases(t, db, t.Name())
+}
+
+func seedTenantCases(t *testing.T, db *pgxpool.Pool, tenant string) string {
+	t.Helper()
 	password := rand.Text()
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	must(t, err)
