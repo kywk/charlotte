@@ -556,3 +556,37 @@ func TestAnalysisC27(t *testing.T) {
 		t.Errorf("%d analysis rounds, want %d", rounds, total)
 	}
 }
+
+func TestDirectResultLookup(t *testing.T) {
+	portal, gateway := failedSubmit()
+	a := &agentDouble{mode: analysis.ModeA2A, omitInitialArtifacts: true}
+	lab := newAnalysisLab(t, "all", []*logDouble{portal, gateway}, a)
+	lab.use(a)
+	c := lab.openFailed()
+	lab.idle()
+	r := lab.read(lab.dev, c)
+	if len(a.received()) != 1 || a.gets.Load() != 1 || r.Analysis == nil {
+		t.Fatalf("sends %d, gets %d, analysis %v", len(a.received()), a.gets.Load(), r.Analysis != nil)
+	}
+	r.state(t, "completed")
+}
+
+func TestDirectResultRevoked(t *testing.T) {
+	portal, gateway := failedSubmit()
+	a := &agentDouble{mode: analysis.ModeA2A, omitInitialArtifacts: true}
+	lab := newAnalysisLab(t, "all", []*logDouble{portal, gateway}, a)
+	release := make(chan struct{})
+	a.answer(func(_ int, p analysis.Packet) turn { return turn{reply: verdict(p), hold: release} })
+	lab.use(a)
+	c := lab.openFailed()
+	func() {
+		defer close(release)
+		lab.delivered(a, 1)
+		lab.settings(map[string]any{"provider": nil})
+	}()
+	lab.idle()
+	r := lab.read(lab.dev, c)
+	if len(a.received()) != 1 || a.gets.Load() != 0 || r.Analysis != nil {
+		t.Fatalf("sends %d, gets %d, analysis %v", len(a.received()), a.gets.Load(), r.Analysis != nil)
+	}
+}

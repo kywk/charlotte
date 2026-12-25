@@ -135,6 +135,9 @@ const (
 type Request struct {
 	MessageID string
 	Packet    Packet
+
+	// Recheck the round before reading omitted direct-agent artifacts. Nil denies lookup.
+	AllowResultLookup func(context.Context) bool `json:"-"`
 }
 
 type Receipt struct {

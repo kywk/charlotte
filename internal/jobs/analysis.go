@@ -222,12 +222,16 @@ func (j job) dispatch(ctx context.Context, db *pgxpool.Pool, r *analysisRound) e
 	if err != nil {
 		return j.end(ctx, db, r, analysis.Failed, "not_authorized", nil)
 	}
-	timeout := time.Duration(r.provider.TimeoutMs) * time.Millisecond
+	var storedDeadline time.Time
 	// Commit unknown first: a crash from here on must never lead to a second send.
 	ok, err := j.guarded(ctx, db, r, func(tx pgx.Tx) error {
-		err := advanced(tx.Exec(ctx, `UPDATE analyses SET state='unknown',sent_at=clock_timestamp(),
+		err := tx.QueryRow(ctx, `UPDATE analyses SET state='unknown',sent_at=clock_timestamp(),
    deadline=clock_timestamp()+$3::bigint*interval '1 millisecond'
- WHERE tenant_id=$1 AND job_id=$2 AND state='pending' AND packet IS NOT NULL`, j.tenant, j.id, r.provider.TimeoutMs))
+ WHERE tenant_id=$1 AND job_id=$2 AND state='pending' AND packet IS NOT NULL
+ RETURNING deadline`, j.tenant, j.id, r.provider.TimeoutMs).Scan(&storedDeadline)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errDispatched
+		}
 		if err != nil {
 			return err
 		}
@@ -239,8 +243,20 @@ func (j job) dispatch(ctx context.Context, db *pgxpool.Pool, r *analysisRound) e
 	}
 	r.state = analysis.Unknown
 	traced, span := telemetry.ModelRequest(ctx, r.provider.Mode)
-	sending, cancel := context.WithTimeout(traced, timeout)
-	receipt, err := client.Send(sending, analysis.Request{MessageID: r.message, Packet: *r.packet})
+	// Direct sends and their optional Get share the earlier of the local
+	// timeout and the persisted deadline, including time spent committing.
+	deadline := time.Now().Add(time.Duration(r.provider.TimeoutMs) * time.Millisecond)
+	if r.provider.Mode == analysis.ModeA2A && storedDeadline.Before(deadline) {
+		deadline = storedDeadline
+	}
+	sending, cancel := context.WithDeadline(traced, deadline)
+	receipt, err := client.Send(sending, analysis.Request{
+		MessageID: r.message, Packet: *r.packet,
+		AllowResultLookup: func(ctx context.Context) bool {
+			ok, err := j.analyzable(ctx, db, r)
+			return err == nil && ok
+		},
+	})
 	cancel()
 	switch {
 	case errors.Is(err, analysis.ErrNotAccepted):

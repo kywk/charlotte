@@ -97,6 +97,9 @@ type agentDouble struct {
 	down      atomic.Bool
 	requests  atomic.Int32
 
+	omitInitialArtifacts bool
+	gets                 atomic.Int32
+
 	mu      sync.Mutex
 	plan    planner
 	sent    []delivery
@@ -269,6 +272,9 @@ func (a *agentDouble) message(t *testing.T, w http.ResponseWriter, r *http.Reque
 	reply := task.json("TASK_STATE_WORKING")
 	if a.mode == analysis.ModeA2A {
 		reply = task.json("TASK_STATE_COMPLETED")
+		if a.omitInitialArtifacts {
+			delete(reply, "artifacts")
+		}
 	}
 	json.NewEncoder(w).Encode(map[string]any{"task": reply})
 }
@@ -298,6 +304,7 @@ func (a *agentDouble) recover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *agentDouble) task(w http.ResponseWriter, r *http.Request) {
+	a.gets.Add(1)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, task := range a.tasks {

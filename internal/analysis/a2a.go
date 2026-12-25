@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -54,7 +55,32 @@ func (c *a2aClient) Send(ctx context.Context, req Request) (Receipt, error) {
 	if result.Status == rudy.StatusNotSent || result.Status == rudy.StatusRejected && result.TaskID == "" {
 		return Receipt{}, ErrNotAccepted
 	}
+	// An immediate completion can precede publication of its artifacts.
+	// Never turn a failed lookup back into a running (pollable) task.
+	if err == nil && c.direct != nil && omittedArtifacts(result) &&
+		req.AllowResultLookup != nil && ctx.Err() == nil && req.AllowResultLookup(ctx) && ctx.Err() == nil {
+		// Disable Rudy's read retries only for this lookup, not discovery or Resume.
+		source := c.source
+		source.MaxReadRetries = new(int)
+		once, openErr := agent.New(source)
+		if openErr != nil {
+			return c.receipt(result, err), nil
+		}
+		latest, lookupErr := once.Get(ctx, *result.Task)
+		if lookupErr == nil && ctx.Err() == nil && latest.TaskID == result.TaskID && latest.Status == rudy.StatusCompleted {
+			return c.receipt(latest, nil), nil
+		}
+	}
 	return c.receipt(result, err), nil
+}
+
+func omittedArtifacts(result rudy.Result) bool {
+	if result.Status != rudy.StatusCompleted || result.TaskID == "" || result.Task == nil || result.Task.TaskID != result.TaskID {
+		return false
+	}
+	// Rudy preserves the JSON array and normalizes null to absent.
+	raw := bytes.TrimSpace(result.RawOutput)
+	return len(raw) == 0 || raw[0] == '[' && bytes.Equal(bytes.TrimSpace(raw[1:]), []byte("]"))
 }
 
 // Resume rebuilds the original target. Authorize has already matched the

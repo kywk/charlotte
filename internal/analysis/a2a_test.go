@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const cardPath = "/.well-known/agent-card.json"
@@ -309,5 +310,70 @@ func TestA2AFreshClientRecovery(t *testing.T) {
 	done, err := openSite(t, site).Resume(t.Context(), "mm-1", wait.TaskID)
 	if err != nil || done.State != Completed || string(done.Raw) != "{}" || sends.Load() != 1 || gets.Load() != 1 {
 		t.Fatal(done, err, sends.Load(), gets.Load())
+	}
+}
+
+func TestDirectResultLookup(t *testing.T) {
+	const complete = `{"id":"job","status":{"state":"TASK_STATE_COMPLETED"}`
+	const valid = complete + `,"artifacts":[{"parts":[{"data":{"ok":true}}]}]}`
+	const empty = complete + `}`
+	for _, tc := range []struct {
+		name, initial, next string
+		want                State
+		gets                int32
+	}{
+		{"missing", empty, valid, Completed, 1},
+		{"null", complete + `,"artifacts":null}`, valid, Completed, 1},
+		{"empty", complete + `,"artifacts":[ ]}`, valid, Completed, 1},
+		{"still empty", empty, empty, Failed, 1},
+		{"unavailable", empty, "", Failed, 1},
+		{"working", empty, `{"id":"job","status":{"state":"TASK_STATE_WORKING"}}`, Failed, 1},
+		{"other task", empty, strings.Replace(valid, "job", "other", 1), Failed, 1},
+		{"invalid", empty, complete + `,"artifacts":[{"parts":[{"text":"oops"}]}]}`, Failed, 1},
+		{"expired", empty, valid, Failed, 0},
+		{"revoked", empty, valid, Failed, 0},
+		{"no id", `{"status":{"state":"TASK_STATE_COMPLETED"}}`, valid, Unknown, 0},
+		{"already present", valid, "", Completed, 0},
+		{"invalid present", complete + `,"artifacts":[{"parts":[{"text":"oops"}]}]}`, valid, Failed, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sends, gets atomic.Int32
+			c := testAgent(t, "HTTP+JSON", func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method + " " + r.URL.Path {
+				case "POST /agent/message:send":
+					sends.Add(1)
+					fmt.Fprintf(w, `{"task":%s}`, tc.initial)
+				case "GET /agent/tasks/job":
+					gets.Add(1)
+					if tc.next == "" {
+						w.WriteHeader(503)
+						return
+					}
+					fmt.Fprint(w, tc.next)
+				default:
+					t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+				}
+			})
+			timeout := 5 * time.Second
+			if tc.name == "expired" {
+				timeout = 500 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), timeout)
+			defer cancel()
+			req := agentRequest()
+			req.AllowResultLookup = func(check context.Context) bool {
+				if check != ctx {
+					t.Error("lookup changed the send context")
+				}
+				if tc.name == "expired" {
+					<-check.Done()
+				}
+				return tc.name != "revoked"
+			}
+			r, err := c.Send(ctx, req)
+			if err != nil || r.State != tc.want || sends.Load() != 1 || gets.Load() != tc.gets || r.State == Completed && string(r.Raw) != `{"ok":true}` {
+				t.Fatalf("state %s, err %v, raw %s, sends %d, gets %d", r.State, err, r.Raw, sends.Load(), gets.Load())
+			}
+		})
 	}
 }
