@@ -56,7 +56,16 @@ file.onReset(() => {
 
 const detail = computed(() => data.value?.detail)
 const assessment = computed(() => data.value?.run?.assessment ?? detail.value?.assessment)
-const stalled = computed(() => ['unknown', 'failed', 'cancelled'].includes(data.value?.run?.providerState ?? ''))
+const waitingForAI = computed(() => current.value === 'analyzing' && data.value?.run?.providerState === 'unknown')
+const suggestion = computed(() => assessment.value?.aiAssisted ? assessment.value.nextSteps[0] : undefined)
+const contact = computed(() => {
+  const path = data.value?.graph?.supportPath
+  if (engineer.value || !path || path.length < 2) return ''
+  const calls = path.slice(1).map((name, i) => path[i] + '呼叫' + name).join('，')
+  const check = suggestion.value || '請協助查明原因並回報處理結果。'
+  return `${record.value?.number}｜${calls}。${path.at(-1)}回傳錯誤，根因待查。${check}`
+})
+const stalled = computed(() => !waitingForAI.value && ['unknown', 'failed', 'cancelled'].includes(data.value?.run?.providerState ?? ''))
 const eventNames: Record<string, string> = {
   ...actions, reply: '實際回覆', received: '受理', supplement: '補件',
   select_candidate: '確認候選', retry_sources: '重試缺漏來源',
@@ -122,7 +131,7 @@ async function goTo(target: string) {
         <b :class="{ critical:record.priority==='P1' }">{{ record.priority }}</b>
         <b>{{ statuses[record.status] }}</b>
         <span>自動調查　{{ progress[current] }}</span>
-        <span v-if="data.run?.providerState">AI 分析　{{ providerStates[data.run.providerState] }}</span>
+        <span v-if="data.run?.providerState">AI 分析　{{ waitingForAI ? '等待回應' : providerStates[data.run.providerState] }}</span>
         <span>版本 {{ record.version }}</span>
       </div>
       <h1>{{ record.summary }}</h1>
@@ -136,9 +145,19 @@ async function goTo(target: string) {
           {{ moment(record.resolutionDue, now) }}（{{ countdown(record.resolutionDue, now) }}）</dd><dd v-else>已解決</dd></div>
       </dl>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
+      <div v-if="running && !stalled" class="checking" role="status">
+        <progress aria-label="調查進行中" />
+        <div>
+          <strong v-if="current === 'searching'">正在查詢日誌，比對這次操作的線索</strong>
+          <strong v-else-if="current === 'verifying'">正在核對事件與可用證據</strong>
+          <strong v-else-if="data.run?.providerState === 'pending'">調查資料已備妥，等待送交 AI</strong>
+          <strong v-else>正在等待 AI 研判可能原因與後續查證建議</strong>
+          <div>{{ error ? '暫時無法更新，請重新載入。' : editing || hasDraft ? '編輯期間暫停自動更新，仍可重新載入。' : '進度會自動更新，無須重複報案。' }}</div>
+        </div>
+      </div>
       <div v-if="data.graph" class="investigation" :class="{ routed:data.graph.revision }">
-        <FaultPanel :graph="data.graph" :engineer="engineer" :evidence="data.run?.evidence" />
-        <PagePanel v-if="data.graph.revision" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
+        <FaultPanel :contact="contact" :suggestion="suggestion" :graph="data.graph" :engineer="engineer" :evidence="data.run?.evidence" />
+        <PagePanel v-if="data.graph.revision" :case-version="record.version" :contact="contact" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
       </div>
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
@@ -254,6 +273,9 @@ async function goTo(target: string) {
 dd { margin:0; }
 .late { color:var(--danger); font-weight:600; }
 h1 { margin:10px 0 12px; }
+.checking { display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding:16px; margin-bottom:16px; background:var(--tint); border-radius:8px; }
+.checking progress { width:90px; accent-color:var(--accent); }
+.checking strong { color:var(--accent); }
 .investigation { display:grid; gap:16px; margin-bottom:16px; align-items:start; grid-template-columns:minmax(0,1fr); }
 @media(min-width:1140px){.routed { grid-template-columns:minmax(0,1fr) minmax(312px,29%); }}
 .tabs { display: none; }

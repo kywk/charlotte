@@ -15,14 +15,20 @@ async function load(base: string, signal: AbortSignal) {
       incomplete = true
     }
   }
-  const [run, suggestions, linked, graph] = await Promise.all([
-    runId ? optional(json<Investigation>(resource(base + '/investigations', runId), { signal })) : undefined,
-    optional(incidentList(base + '/incident-suggestions', signal)),
-    Promise.all((detail.incidentIds ?? []).map(item => optional(json<Incident>(resource('/incidents', item), { signal })))),
-    runId && detail.record.progress === 'completed' ? optional(json<FaultGraph>(base + '/fault-graph', { signal }).catch(cause => {
+  const runRequest = runId ? optional(json<Investigation>(resource(base + '/investigations', runId), { signal })) : undefined
+  // The worker may finish between the case read and the investigation read.
+  async function readGraph() {
+    if (!runId || (detail.record.progress !== 'completed' && (await runRequest)?.run.progress !== 'completed')) return
+    return optional(json<FaultGraph>(base + '/fault-graph', { signal }).catch(cause => {
       if (cause instanceof HttpError && cause.status === 404) return undefined
       throw cause
-    })) : undefined,
+    }))
+  }
+  const [run, suggestions, linked, graph] = await Promise.all([
+    runRequest,
+    optional(incidentList(base + '/incident-suggestions', signal)),
+    Promise.all((detail.incidentIds ?? []).map(item => optional(json<Incident>(resource('/incidents', item), { signal })))),
+    readGraph(),
   ])
   return {
     detail, run, graph: graph?.runId === runId ? graph : undefined, incomplete,

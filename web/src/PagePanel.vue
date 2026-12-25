@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, shallowRef } from 'vue'
+import { computed, onUnmounted, shallowRef, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 import { ElButton } from 'element-plus'
 import { json } from './api'
@@ -8,7 +8,7 @@ import { useDetail } from './useDetail'
 import type { PageRecord, Preview } from './routing'
 import type { Incident } from './detail'
 
-const props = defineProps<{ path: string; number: string; run: string; revision: number; incidents: Incident[] }>()
+const props = defineProps<{ caseVersion: number; contact?: string; path: string; number: string; run: string; revision: number; incidents: Incident[] }>()
 const session = useSession()
 const reason = shallowRef('')
 const incident = shallowRef('')
@@ -16,10 +16,13 @@ const path = computed(() => props.path + '/pages')
 const staff = computed(() => session.user?.roles.some(r => ['support','support_lead'].includes(r)))
 const lead = computed(() => session.user?.roles.some(r => ['support_lead','engineering_lead'].includes(r)))
 const engineering = computed(() => session.user?.roles.some(r => ['engineer','engineering_lead'].includes(r)))
-const { data, busy, error, notice, save, reload, refresh } = useDetail(() => path.value + props.run + props.revision, async signal => {
+// Claiming the case changes the preview token, but keeps the same investigation draft.
+const investigation = computed(() => [path.value, props.run, props.revision].join('/'))
+watch(investigation, () => { reason.value = ''; incident.value = '' })
+const { data, busy, error, notice, save, reload, refresh } = useDetail(() => investigation.value + '/' + props.caseVersion, async signal => {
   const [route, pages] = await Promise.all([json<Preview>(props.path + '/routing',{signal}),json<PageRecord[]>(path.value,{signal})])
   return { route, pages }
-}, () => { reason.value = ''; incident.value = '' }, {409:'通報或班表已變更，請更新狀態後再核對。'})
+}, refused => { if (refused) { reason.value = ''; incident.value = '' } }, {409:'通報或班表已變更，請更新狀態後再核對。'})
 const active = computed(() => data.value?.pages.find(p => ['pending','manual','waiting'].includes(p.state)))
 const preview = computed(() => data.value?.route)
 const timer = setInterval(() => {
@@ -67,6 +70,7 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
         <label v-if="incidents.length">共用異常<select v-model="incident"><option value="">只通報本案</option>
           <option v-for="item in incidents.filter(i=>i.status!=='fixed')" :key="item.id" :value="item.id">{{ item.title }}</option>
         </select></label>
+        <ElButton v-if="contact && contact.length <= 300" :disabled="busy || !!reason" @click="reason = contact">帶入聯絡說明</ElButton>
         <label>通報理由<textarea v-model.trim="reason" rows="2" maxlength="300" placeholder="說明已核對的線索及需要協助的事項"></textarea></label>
         <ElButton type="primary" :disabled="busy || !reason || preview.revision !== revision || preview.runId !== run" @click="confirm">確認通知值班人員</ElButton>
       </template>

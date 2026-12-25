@@ -30,6 +30,7 @@ export type Clues = Partial<Record<keyof typeof fields, string>>
 interface Assessment {
   summary: string
   preliminary: boolean
+  aiAssisted?: boolean
   possibleSystem?: string
   questions?: string[]
   nextSteps: string[]

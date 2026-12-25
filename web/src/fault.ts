@@ -5,6 +5,7 @@ export interface FaultNode {
   attempt?: string; errorCode?: string; statusCode?: string; evidenceIds?: string[]; version?: string
 }
 export interface FaultGraph {
+  supportPath?: string[]
   runId: string; revision: number; nodes: FaultNode[]; gaps: string[]; coverage: Coverage[]
   edges: { from: string; to: string; kind: string; basis: string; evidenceIds: string[] }[]
   candidates: { targetAttemptId: string; role: string; confidence: string; ruleVersion: string

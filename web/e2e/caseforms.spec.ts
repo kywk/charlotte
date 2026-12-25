@@ -139,3 +139,26 @@ test('調查換版後，原候選與來源缺口須重新確認', async ({ page 
   await expect(page.getByLabel('缺漏來源')).toHaveValue('')
   await expect(page.getByLabel('重試原因')).toHaveValue('')
 })
+
+test('AI 送件中先顯示等待，調查完成後停止等待並提示無法確認受理', async ({ page }) => {
+  await login(page, tenant, 'alice')
+  const { record } = await send(page, '/cases', { description: '合成等待分析' })
+  let finished = false
+  await page.route('**/api/v1/cases/' + record.id, async route => {
+    const response = await route.fetch(), detail = await response.json()
+    Object.assign(detail.record, { runId: 'round', progress: finished ? 'completed' : 'analyzing' })
+    await route.fulfill({ response, json: detail })
+  })
+  await page.route('**/investigations/round', route => route.fulfill({ json: {
+    run: { id: 'round', caseId: record.id, revision: 1, progress: finished ? 'completed' : 'analyzing' },
+    providerState: 'unknown', nextStep: '核對進度', coverage: [], candidates: [],
+  } }))
+  await page.goto('/cases/' + record.id)
+  const progress = page.getByRole('progressbar', { name: '調查進行中' })
+  await expect(progress).toBeVisible()
+  await expect(page.locator('.case-meta')).toContainText('等待回應')
+  await expect(page.getByRole('group', { name: '分析未完成的後續處理' })).toHaveCount(0)
+  finished = true
+  await expect(progress).toHaveCount(0, { timeout: 12000 })
+  await expect(page.locator('.case-meta')).toContainText('無法確認受理')
+})

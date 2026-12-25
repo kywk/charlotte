@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import ContactBrief from './case/ContactBrief.vue'
 import UiIcon from './UiIcon.vue'
 import FaultSpace from './FaultSpace.vue'
 import type { FaultGraph } from './fault'
 import type { Evidence } from './detail'
 
-const props = defineProps<{ graph: FaultGraph; evidence?: Evidence[]; engineer: boolean }>()
+const props = defineProps<{ contact?: string; suggestion?: string; graph: FaultGraph; evidence?: Evidence[]; engineer: boolean }>()
 const selected = shallowRef('')
 const list = shallowRef(false)
 const spatial = shallowRef(false)
@@ -51,7 +52,8 @@ watch(() => props.graph.runId, () => { selected.value = '' })
     </div>
     <p v-else-if="graph.candidates.length">多個候選信心相同，請先核對各分支與反證。</p>
     <p v-else-if="!graph.gaps.length">暫無足夠證據判斷故障來源。</p>
-    <div v-if="!engineer || list" class="calls">
+    <ContactBrief v-if="!engineer && contact && graph.supportPath" :key="contact" :path="graph.supportPath" :text="contact" :suggestion="suggestion" />
+    <div v-else-if="!engineer || list" class="calls">
       <component :is="engineer ? 'button' : 'div'" v-for="n in shown.filter(item => engineer || item.id !== primary?.id)" :key="n.id"
         :aria-pressed="engineer ? selected === n.id : undefined" @click="engineer && (selected = n.id)">
         <span>{{ n.service || '未知服務' }} · {{ roles[n.role] }} {{ labels(n.id) }}</span>
