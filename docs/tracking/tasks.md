@@ -103,3 +103,4 @@
 | CH-55 | Codex，2026-12-25 | [第 14 批工作台改版](devlog/ch-55.md) | [部署端試點及 CH-43 第 4 階段](handoff/start.md) |
 | CH-56 | Claude，2026-12-25 | [量測、變更與重構](devlog/ch-56.md) | [部署端試點及 CH-43 第 4 階段](handoff/start.md) |
 | CH-34 發布預檢 | Codex，2026-12-26 | [V13 離線檢查與合成測試](handoff/start.md#發布預檢) | 候選包驗收與 CH-43 |
+| CH-56 延伸 | Codex，2026-12-27 | [清單、統計與鍵盤回歸](devlog/ch-56.md#清單與統計回歸) | 候選包驗收與 CH-43 |

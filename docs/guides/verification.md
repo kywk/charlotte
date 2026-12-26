@@ -2,6 +2,19 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
+## 清單與統計回歸
+
+先執行 [README 快速驗證](../../README.md#本機快速驗證)。前端時間與分類測試在 Playwright 的 Node 環境執行，版面案例攔截 API 並讀取正式建置。設定 `SCREENSHOTS` 為隔離副本下 `.local/screens` 的絕對路徑即可核對各尺寸。
+
+另用空庫遷移至 V13，設定下方整合驗收所需的 `CHARLOTTE_DATABASE_URL`、`CHARLOTTE_BIN`、`CHARLOTTE_BROWSER=1` 與 Chrome。建置內嵌執行檔後，在副本根目錄依序執行。
+
+```sh
+go test -run '^$' -bench '^BenchmarkWorked$' -benchmem -cpu=1 -count=3 -benchtime=300ms ./internal/sla
+go test -count=1 -tags integration -parallel 1 -v ./tests/service -run '^Test(C37|MetricDates|AuditTrail|MetricsWorkbench|ContinuityWorkbench|AccessibilityWorkbench|OperationsWorkbench)$'
+```
+
+工時基準只測預設全天候日曆，記錄各跨度中位數與配置次數。C37 從明細核對彙整，清單另驗跨頁認領、數量故障重試與慢查詢。這些局部結果不代表完整矩陣或試點 P90。
+
 ## 第 16 批多人報案與共同異常
 
 依下方隔離副本與空庫方式準備 V13、內嵌前端和 Chrome，設定 CHARLOTTE_DATABASE_URL、CHARLOTTE_BIN、CHARLOTTE_BROWSER=1。使用合成資料重播 C64–C66，通報測試另涵蓋 C54–C56。
@@ -73,7 +86,7 @@ git worktree add --detach "$run" HEAD
 (cd "$run" && bash deploy/check.sh)
 ```
 
-[驗收腳本](../../deploy/check.sh) 先檢查實體路徑、工具版本及既有資料庫狀態，再以 [db.sh](../../deploy/db.sh) 啟動 PostgreSQL，執行 Flyway migrate 和 validate。接著執行 npm ci、Vue 型別檢查與建置、Go 建置，以及 `go test -count=1 -tags=integration -v ./...`。測試開啟實際服務，`CHARLOTTE_BROWSER=1` 會對 C29、案件工作台及三角色調查流程執行 Playwright。單獨執行 `go test ./...` 只會跑單元測試。
+[驗收腳本](../../deploy/check.sh) 先檢查實體路徑、工具版本及既有資料庫狀態，再以 [db.sh](../../deploy/db.sh) 啟動 PostgreSQL，執行 Flyway migrate 和 validate。接著執行 npm ci、Vue 型別檢查與建置、Go 建置，以及 `go test -count=1 -tags=integration -v ./...`。測試開啟實際服務，`CHARLOTTE_BROWSER=1` 會對 C29、案件工作台及三角色調查流程執行 Playwright。單獨執行 `go test ./...` 會跑預設測試與合成評測，不含標記 `integration` 的服務驗收。
 
 | 檢查 | 觀察結果 |
 |---|---|
