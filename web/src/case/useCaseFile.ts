@@ -24,14 +24,15 @@ async function load(base: string, signal: AbortSignal) {
       throw cause
     }))
   }
-  const [run, suggestions, linked, graph] = await Promise.all([
+  const [run, suggestions, linked, graph, similar] = await Promise.all([
     runRequest,
     optional(incidentList(base + '/incident-suggestions', signal)),
     Promise.all((detail.incidentIds ?? []).map(item => optional(json<Incident>(resource('/incidents', item), { signal })))),
     readGraph(),
+    optional(json<{ count: number }>(base + '/similar', { signal })),
   ])
   return {
-    detail, run, graph: graph?.runId === runId ? graph : undefined, incomplete,
+    detail, run, similar, graph: graph?.runId === runId ? graph : undefined, incomplete,
     suggestions: suggestions?.filter(item => !detail.incidentIds?.includes(item.id)),
     linked: linked.filter((item): item is Incident => !!item),
   }

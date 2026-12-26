@@ -27,6 +27,7 @@ type incidentPage struct {
 }
 
 func (s *server) registerIncidents() {
+	s.handle("GET /api/v1/cases/{id}/similar", similarReports)
 	s.handle("GET /api/v1/incidents", listIncidents)
 	s.handle("GET /api/v1/cases/{id}/incident-suggestions", listIncidents)
 	s.handle("POST /api/v1/incidents", createIncident)

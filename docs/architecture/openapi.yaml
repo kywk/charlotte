@@ -1400,6 +1400,25 @@ paths:
               description: 資源目前的帶引號版本
         default:
           $ref: '#/components/responses/Error'
+  /cases/{id}/similar:
+    get:
+      operationId: similarReports
+      summary: 近 15 分鐘同系統與錯誤碼的其他可見未解案件
+      tags: [cases]
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 相似報案統計
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count]
+                properties:
+                  count: {type: integer, minimum: 0}
+        '404':
+          description: 案件不存在或不可見
   /cases/{id}/incident-suggestions:
     get:
       operationId: suggestIncidents

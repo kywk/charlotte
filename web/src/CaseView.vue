@@ -149,6 +149,10 @@ async function goTo(target: string) {
           {{ moment(record.resolutionDue, now) }}（{{ countdown(record.resolutionDue, now) }}）</dd><dd v-else>已解決</dd></div>
       </dl>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
+      <aside v-if="data.similar?.count" aria-label="相似報案">
+        <strong>近 15 分鐘另有 {{ data.similar.count }} 件相似報案</strong>
+        <p>同一系統、相同錯誤碼，僅統計可見且尚未解決的案件。請核對是否為同一故障。</p>
+      </aside>
       <InvestigationHistory v-if="data.run" :run="data.run" :received-at="record.receivedAt"
         :running="running && !stalled" :waiting="waitingForAI" :paused="editing || hasDraft"
         :failed-refresh="!!error" :show-next="data.run.nextStep !== detail.nextStep" />
