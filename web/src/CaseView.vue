@@ -60,6 +60,18 @@ file.onReset(() => {
 const detail = computed(() => data.value?.detail)
 const assessment = computed(() => data.value?.run?.assessment ?? detail.value?.assessment)
 const waitingForAI = computed(() => current.value === 'analyzing' && data.value?.run?.providerState === 'unknown')
+const guidance = computed(() => {
+  const value = data.value
+  if (!value || value.incomplete || !replying.value || record.value?.status === 'resolved') return
+  if (value.linked.length) {
+    if (value.linked.every(i => i.status === 'fixed')) return '維運團隊已回報修復。請先核對原操作結果，若仍有異常，請提供發生時間與錯誤代碼，方便我們追查。'
+    if (value.linked.some(i => i.status === 'investigating')) return '維運團隊正在查證相關異常。請先保留操作時間與錯誤訊息，目前尚無確定的恢復時間。'
+    return '您的報案已與相關異常一併追蹤。我們會再核對這次操作是否成功，目前還無法確認已恢復。'
+  }
+  if (value.similar?.count) return '我們已記錄您的問題，正在核對是否與其他報案有關。請先保留畫面訊息，避免重複送出。'
+  if (running.value) return '系統正在核對操作紀錄，請先保留畫面與操作時間。'
+  if (current.value === 'waiting_clues' || current.value === 'insufficient') return '請問您大約幾點操作？畫面有顯示錯誤代碼或追蹤碼嗎？請勿提供密碼或驗證碼。'
+})
 const suggestion = computed(() => assessment.value?.aiAssisted ? assessment.value.nextSteps[0] : undefined)
 const contact = computed(() => {
   const path = data.value?.graph?.supportPath
@@ -90,8 +102,8 @@ const visibility = () => { hidden.value = document.hidden }
 document.addEventListener('visibilitychange', visibility)
 onScopeDispose(() => document.removeEventListener('visibilitychange', visibility))
 watch([data, busy, hasDraft, editing, hidden], (_, __, cleanup) => {
-  if (!hidden.value && !editing.value && !busy.value && !hasDraft.value && !error.value && running.value) {
-    const timer = window.setTimeout(refresh, 5000)
+  if (!hidden.value && !editing.value && !busy.value && !hasDraft.value && !error.value && (running.value || data.value?.linked.some(i => i.status !== 'fixed'))) {
+    const timer = window.setTimeout(refresh, running.value ? 5000 : 30000)
     cleanup(() => window.clearTimeout(timer))
   }
 }, { immediate: true })
@@ -168,6 +180,11 @@ async function goTo(target: string) {
       <AskCaller v-if="canInvestigate && canReply && !running && current !== 'awaiting_candidate'"
         :waiting="current === 'waiting_clues' || current === 'insufficient'" :clues="detail.intake?.clues"
         :questions="assessment?.questions" :draft="supplement.draft" :busy="busy" @submit="supplement.submit" />
+      <aside v-if="guidance" aria-label="客服即時應對">
+        <strong>系統建議話術 · 請先核對再回覆</strong>
+        <p>{{ guidance }}</p>
+        <ElButton :disabled="busy || !!reply.draft.body.trim()" @click="useSuggestion(guidance)">帶入應對話術</ElButton>
+      </aside>
       <RepairPanel v-if="data.run" :file="file" />
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
