@@ -61,6 +61,12 @@ func (q *request) event(f file, from, action, reason, note string) error {
 	snapshot := map[string]any{"ownerId": f.OwnerID, "teamId": f.TeamID, "priority": f.Priority, "periodStart": f.Start,
 		"policyVersion": f.PolicyVersion, "firstDue": f.FirstDue, "resolutionDue": f.ResolutionDue, "waitingSince": f.Waiting,
 		"firstReplyAt": f.FirstReplyAt, "resolvedAt": f.ResolvedAt, "revision": f.Revision}
+	if action == "repair_check" {
+		snapshot["repairBaseline"] = f.repairBaseline
+	}
+	if action == "analysis_feedback" {
+		snapshot["feedback"] = f.feedback
+	}
 	if action == "received" || action == "reopen" {
 		// The case row keeps only the latest calendar, but metrics replay every round.
 		snapshot["calendar"] = f.Calendar

@@ -43,6 +43,9 @@ export function useCaseFile(id: () => string) {
   const path = computed(() => resource('/cases', id()))
   const resets: ((refused?: boolean) => void)[] = []
   const file = useDetail(id, async signal => load(path.value, signal), refused => resets.forEach(reset => reset(refused)), {
+    invalid_retest: '請提供未使用的完整追蹤碼，重測時間須晚於原操作且不可在未來。',
+    missing_baseline: '原始故障已無法核對，請重新載入並確認調查範圍。',
+    missing_prediction: '目前無可核對的原始研判，請重新載入。',
     reason_required: '站點規定這個動作須填理由，請填寫後再送出。',
     invalid_article: '請填寫所有欄位。標題 200 字、其他欄位各 4,000 字以內。',
     invalid_audience: '找不到指定的團隊，請核對團隊代碼。',

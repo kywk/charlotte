@@ -111,7 +111,19 @@ export interface Analysis {
   questions?: string[]
   suggestedReply: string
 }
+export type CauseVerdict = 'matched' | 'different' | 'uncertain'
+export interface Repair {
+  canRetest?: boolean
+  status: 'not_started' | 'checking' | 'observed_ok' | 'observed_error' | 'inconclusive'
+  baselineRunId?: string
+  baselineRound?: number
+  predictedSystem?: string
+  hypothesis?: string
+  feedback?: { baselineRunId: string; baselineRound: number; system: string; cause: string; verdict: CauseVerdict }
+  systemMatch?: boolean
+}
 export interface Investigation {
+  repair?: Repair
   coverage: Coverage[]
   evidence?: Evidence[]
   gaps?: string[]

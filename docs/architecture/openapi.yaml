@@ -701,6 +701,60 @@ paths:
               description: 資源目前的帶引號版本
         default:
           $ref: '#/components/responses/Error'
+  /cases/{id}/repair-checks:
+    post:
+      operationId: startRepairCheck
+      summary: 以修復後的新操作建立調查版本
+      tags: [cases]
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,128}$'}
+      - $ref: '#/components/parameters/Idempotency'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairInput'
+      responses:
+        '202':
+          description: 最新調查版本，案件狀態不變
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRef'
+        default:
+          $ref: '#/components/responses/Error'
+  /cases/{id}/analysis-feedback:
+    post:
+      operationId: recordAnalysisFeedback
+      summary: 記錄工程人員對原始 AI 初判的核對結果
+      tags: [cases]
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,128}$'}
+      - $ref: '#/components/parameters/Idempotency'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisFeedback'
+      responses:
+        '200':
+          description: 最新調查版本，案件狀態不變
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRef'
+        default:
+          $ref: '#/components/responses/Error'
   /cases/{id}/investigations:
     get:
       operationId: listRuns
@@ -3236,6 +3290,38 @@ components:
       oneOf:
       - $ref: '#/components/schemas/Analysis'
       - $ref: '#/components/schemas/Followup'
+    RepairInput:
+      type: object
+      additionalProperties: false
+      required: [traceId, occurredAt]
+      properties:
+        traceId: {type: string, pattern: '^[A-Za-z0-9._-]{1,128}$', description: 新操作的完整追蹤碼}
+        occurredAt: {type: string, format: date-time, description: 晚於原案事件且不晚於現在}
+    AnalysisFeedback:
+      type: object
+      additionalProperties: false
+      required: [baselineRunId, baselineRound, system, cause, verdict]
+      properties:
+        baselineRound: {type: integer, minimum: 1}
+        baselineRunId: {type: string, minLength: 1}
+        system: {type: string, minLength: 1, maxLength: 128}
+        cause: {type: string, minLength: 1, maxLength: 500}
+        verdict: {type: string, enum: [matched, different, uncertain], description: 人工比對根因}
+    RepairView:
+      type: object
+      additionalProperties: false
+      description: 客服僅取得重測狀態。工程欄位隨證據權限與保存期限重驗。
+      required: [status]
+      properties:
+        status: {type: string, enum: [not_started, checking, observed_ok, observed_error, inconclusive]}
+        baselineRound: {type: integer, minimum: 1}
+        baselineRunId: {type: string}
+        canRetest: {type: boolean, description: 原案有錯誤或逾時事件，寫入仍需驗證案件權限}
+        predictedSystem: {type: string}
+        hypothesis: {type: string}
+        feedback:
+          $ref: '#/components/schemas/AnalysisFeedback'
+        systemMatch: {type: boolean, description: 人工填寫的系統名稱與原首選是否相同}
     Run:
       type: object
       additionalProperties: false
@@ -3245,6 +3331,8 @@ components:
       - coverage
       - nextStep
       properties:
+        repair:
+          $ref: '#/components/schemas/RepairView'
         run:
           $ref: '#/components/schemas/RunRef'
         candidates:

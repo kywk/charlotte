@@ -151,9 +151,21 @@ test('AI 送件中先顯示等待，調查完成後停止等待並提示無法�
   })
   await page.route('**/investigations/round', route => route.fulfill({ json: {
     run: { id: 'round', caseId: record.id, revision: 1, progress: finished ? 'completed' : 'analyzing' },
-    providerState: 'unknown', nextStep: '核對進度', coverage: [], candidates: [],
+    providerState: 'unknown', nextStep: finished ? '請核對既有紀錄' : '正在等待 AI 回應',
+    selectedId: 'first', candidates: [{ id: 'first', at: record.receivedAt, offsetSeconds: 0 }],
+    coverage: [
+      { phase: 'candidate_search', coverage: 'complete', candidateCount: 1, canAutoSelect: true },
+      { phase: 'downstream', coverage: 'partial', candidateCount: 1, canAutoSelect: false,
+        sources: [{ sourceId: 'private-log-a', status: 'timeout', hits: null }] },
+    ],
   } }))
   await page.goto('/cases/' + record.id)
+  const history = page.getByRole('region', { name: '盤查歷程' })
+  await expect(history.getByRole('listitem')).toHaveText([
+    /^受理/, '入口日誌已查完，已確認操作', '下游日誌部分來源未查完', 'AI 研判等待回應',
+  ])
+  await expect(page.locator('body')).not.toContainText('private-log-a')
+  await expect(history).toContainText('正在等待 AI 回應')
   const progress = page.getByRole('progressbar', { name: '調查進行中' })
   await expect(progress).toBeVisible()
   await expect(page.locator('.case-meta')).toContainText('等待回應')
@@ -161,4 +173,36 @@ test('AI 送件中先顯示等待，調查完成後停止等待並提示無法�
   finished = true
   await expect(progress).toHaveCount(0, { timeout: 12000 })
   await expect(page.locator('.case-meta')).toContainText('無法確認受理')
+  await expect(history).toContainText('無法確認受理')
+  await expect(history).toContainText('請核對既有紀錄')
+  await expect(history).not.toContainText('等待回應')
+})
+
+test('盤查歷程只標示目前可用的初判，撤回查證資料後不沿用舊版結果', async ({ page }) => {
+  await login(page, tenant, 'alice')
+  const { record } = await send(page, '/cases', { description: '合成研判可見性' })
+  let visible = true
+  await page.route('**/api/v1/cases/' + record.id, async route => {
+    const response = await route.fetch(), detail = await response.json()
+    Object.assign(detail.record, { runId: 'review', progress: 'completed' })
+    await route.fulfill({ response, json: detail })
+  })
+  await page.route('**/investigations/review', route => route.fulfill({ json: {
+    run: { id: 'review', caseId: record.id, revision: 2, progress: 'completed' },
+    providerState: 'completed', candidates: [],
+    coverage: visible ? [{ phase: 'candidate_search', coverage: 'complete', candidateCount: 1 }] : [],
+    nextStep: visible ? '請查證初判' : '來源範圍已變更，請重新調查。',
+    assessment: visible ? { preliminary: true, aiAssisted: true, summary: '合成初判', nextSteps: [] } : undefined,
+  } }))
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/cases/' + record.id)
+  const history = page.getByRole('region', { name: '盤查歷程' })
+  await expect(history).toContainText('已取得初判，仍待查證')
+  await expect(history).toContainText('1 筆候選')
+  visible = false
+  await page.getByRole('button', { name: '重新載入', exact: true }).click()
+  await expect(history).toContainText('來源範圍已變更')
+  await expect(history).toContainText('無可顯示的初判')
+  await expect(history).not.toContainText(/入口日誌|已取得初判/)
+  await expect(page.getByText('合成初判')).toHaveCount(0)
 })

@@ -2,6 +2,18 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
+## 第 15 批研判與修復驗證
+
+依[評測說明](../../tests/evaluation/README.md)重播合成答案並確認反例會被拒絕。C62–C63 沿用下方隔離副本、V13 空庫、內嵌前端執行檔、CHARLOTTE_DATABASE_URL、CHARLOTTE_BIN 與 CHARLOTTE_BROWSER=1。使用 Chrome 時設定 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome。
+
+```sh
+go test -count=1 -v ./tests/evaluation
+go test -race -count=1 ./internal/cases -run TestRetestRequiresFreshPositiveEvidence
+go test -tags integration -count=1 -parallel 1 -v ./tests/service -run '^Test(CaseFormsWorkbench|RepairCheck|RepairWorkbench)$'
+```
+
+確認錯誤追蹤碼、重複操作、跨團隊、過期版本與分析輪次均受控。回訪前以工程師身分核對原始初判、重測及原因，再以客服身分確認未取得技術回饋。真實模型盲測與主管裁定另外記錄。
+
 ## 第 1–7 批完整重播
 
 沿用下節的空庫、工具與隔離條件。使用 Bloodhound `81598e5`、[versions.sh](../../deploy/versions.sh) 指定的 Raggle commit 的隔離工作樹，設定 `BLOODHOUND_CHECKOUT` 和 `RAGGLE_CHECKOUT` 為實體絕對路徑。準備 Python 3.12 以上、Raggle CLI 與套件、CodeGraph、JDK 21，並依 Raggle 鎖檔安裝 Nuxt 擷取器。用獨立的 PostgreSQL 16 測試叢集提供 pgvector 及 pg_trgm，將可建立測試資料庫及角色的連線設定放入 `RAGGLE_TEST_DSN`。禁止連向共用環境。

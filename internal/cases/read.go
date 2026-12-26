@@ -12,6 +12,8 @@ import (
 )
 
 type file struct {
+	repairBaseline string
+	feedback       *repairFeedback
 	State
 	ID, Summary, SystemID, RunID, Progress            string
 	Number, Version, Revision, PolicyVersion          int64

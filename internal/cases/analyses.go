@@ -12,6 +12,7 @@ import (
 
 // round is the newest delivery of one revision. Its result still holds aliases.
 type round struct {
+	number   int
 	state    analysis.State
 	manifest analysis.Manifest
 	result   *analysis.Analysis
@@ -20,8 +21,8 @@ type round struct {
 
 func (q *request) latestRound(run string) (round, error) {
 	var r round
-	err := q.tx.QueryRow(q.ctx, `SELECT state,coalesce(manifest,'{}'::jsonb),result,purged_at IS NOT NULL FROM analyses
- WHERE tenant_id=$1 AND run_id=$2 ORDER BY round DESC LIMIT 1`, q.actor.TenantID, run).Scan(&r.state, &r.manifest, &r.result, &r.expired)
+	err := q.tx.QueryRow(q.ctx, `SELECT round,state,coalesce(manifest,'{}'::jsonb),result,purged_at IS NOT NULL FROM analyses
+ WHERE tenant_id=$1 AND run_id=$2 ORDER BY round DESC LIMIT 1`, q.actor.TenantID, run).Scan(&r.number, &r.state, &r.manifest, &r.result, &r.expired)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return round{}, nil
 	}

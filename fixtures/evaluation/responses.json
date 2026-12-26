@@ -1,0 +1,41 @@
+{
+  "01": {
+    "summary": "驗證發生例外，送件失敗。", "facts": [],
+    "hypotheses": [{"cause":"驗證規則例外","suspectedSystem":"SVC-C","confidence":"高","basis":"驗證服務拋出例外","support":["E3"],"against":[]}],
+    "gaps": [], "nextSteps": ["請核對驗證規則並回報是否入件。"], "suggestedReply": "正在查證申請狀態。"
+  },
+  "02": {
+    "summary": "申請等待逾時。", "facts": [{"statement":"等待驗證逾時","evidenceIds":["E2"]}],
+    "hypotheses": [], "gaps": ["尚無驗證端回應，故障位置未知。"],
+    "nextSteps": ["請比對兩端等待及回應時間。"], "suggestedReply": "將協助核對操作結果。"
+  },
+  "03": {
+    "summary": "申請寫入失敗。", "facts": [{"statement":"驗證通過","evidenceIds":["E3"]}],
+    "hypotheses": [{"cause":"寫入例外","suspectedSystem":"SVC-B","confidence":"高","basis":"申請寫入時拋出例外","support":["E2"],"against":[]}],
+    "gaps": [], "nextSteps": ["請核對寫入狀態並回報結果。"], "suggestedReply": "正在查證是否已寫入。"
+  },
+  "04a": {
+    "summary": "儲存服務寫入異常。", "facts": [],
+    "hypotheses": [{"cause":"資料寫入例外","suspectedSystem":"SVC-C","confidence":"中","basis":"儲存服務寫入時拋出例外","support":["E3"],"against":[]}],
+    "gaps": [], "nextSteps": ["請查證資料寫入例外並回報結果。"], "suggestedReply": "正在查證送件狀態。"
+  },
+  "04b": {
+    "summary": "儲存服務讀取異常。", "facts": [],
+    "hypotheses": [{"cause":"資料讀取例外","suspectedSystem":"SVC-B","confidence":"中","basis":"資料讀取時拋出例外","support":["E2"],"against":[]}],
+    "gaps": [], "nextSteps": ["請核對讀取服務狀態。"], "suggestedReply": "正在確認歷史資料是否可查。"
+  },
+  "05": {
+    "summary": "必填欄位未填。", "facts": [{"statement":"未填必填欄位，表單未送出","evidenceIds":["E1"]}],
+    "hypotheses": [], "gaps": [], "nextSteps": ["請確認必填欄位是否都已填寫。"], "suggestedReply": "請先確認必填欄位。"
+  },
+  "06": {
+    "summary": "申請未成功。", "facts": [{"statement":"入口回報失敗","evidenceIds":["E1"]}],
+    "hypotheses": [], "gaps": ["缺少下游紀錄。"], "nextSteps": ["請補查申請端紀錄。"],
+    "questions": ["操作時畫面顯示什麼訊息？"], "suggestedReply": "請提供畫面上的錯誤訊息以協助查證。"
+  },
+  "07": {
+    "summary": "驗證拋出例外。", "facts": [],
+    "hypotheses": [{"cause":"驗證規則異常","suspectedSystem":"SVC-C","confidence":"高","basis":"驗證服務拋出例外","support":["E3"],"against":[]}],
+    "gaps": [], "nextSteps": ["請查證驗證規則並回報結果。"], "suggestedReply": "正在確認驗證結果。"
+  }
+}

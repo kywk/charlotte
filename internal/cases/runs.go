@@ -108,10 +108,17 @@ func (q *request) confirm(f *file, previous, candidate, reason string) (result, 
 		return result{}, fail(422, "unknown_candidate")
 	}
 	// Reuse the exact entry observations the operator saw, never an unrelated revision.
+	// A repair check keeps the original intake intact. When resolving
+	// ambiguity, carry the selected revision's clues, not the intake trace.
+	original := f.Intake.Clues
+	if err = q.tx.QueryRow(q.ctx, `SELECT clues FROM investigations WHERE tenant_id=$1 AND case_id=$2 AND id=$3 AND purged_at IS NULL`, q.actor.TenantID, f.ID, previous).Scan(&f.Intake.Clues); err != nil {
+		return result{}, err
+	}
 	report.Downstream = nil
 	if err = q.startRun(f, candidate, &report); err != nil {
 		return result{}, err
 	}
+	f.Intake.Clues = original
 	if err = q.save(f, f.Status, "select_candidate", reason, ""); err != nil {
 		return result{}, err
 	}
@@ -210,12 +217,6 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		data["nextStep"] = "調查證據已過保存期限，僅保留案件處理歷程。"
 		return result{status: 200, data: data}, nil
 	}
-	if len(report.Coverage) == 0 {
-		if ref.Progress == "completed" {
-			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"
-		}
-		return result{status: 200, data: data}, nil
-	}
 	current, err := q.runScope(f)
 	if err != nil {
 		return result{}, err
@@ -225,6 +226,21 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		return result{status: 200, data: data}, nil
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
+	if ref.ID == f.RunID {
+		repair, err := q.repairProjection(f, report, engineering, !f.expired(p.Settings, "analysis", q.now))
+		if err != nil {
+			return result{}, err
+		}
+		if repair != nil {
+			data["repair"] = repair
+		}
+	}
+	if len(report.Coverage) == 0 {
+		if ref.Progress == "completed" {
+			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"
+		}
+		return result{status: 200, data: data}, nil
+	}
 	analyzed := latest.usable() && ref.Progress == "completed" && ref.ID == f.RunID && report.SelectedID != ""
 	if engineering {
 		if report.SelectedID != "" && slices.Contains([]string{"verifying", "analyzing", "completed"}, ref.Progress) {

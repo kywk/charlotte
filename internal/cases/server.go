@@ -58,6 +58,8 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool) {
 	s.handle("POST /api/v1/cases/{id}/actions", changeCase)
 	s.handle("POST /api/v1/cases/{id}/replies", changeCase)
 	s.handle("POST /api/v1/cases/batch-assign", batchAssign)
+	s.handle("POST /api/v1/cases/{id}/repair-checks", repairCheck)
+	s.handle("POST /api/v1/cases/{id}/analysis-feedback", analysisFeedback)
 	s.handle("POST /api/v1/cases/{id}/investigations", supplement)
 	s.handle("GET /api/v1/cases/{id}/investigations", investigations)
 	s.handle("GET /api/v1/cases/{id}/investigations/{runId}", investigations)

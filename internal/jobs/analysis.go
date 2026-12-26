@@ -69,7 +69,11 @@ func (j job) analyze(ctx context.Context, db *pgxpool.Pool) error {
 	r := &analysisRound{}
 	err := db.QueryRow(ctx, `SELECT a.case_id,a.run_id,a.actor_id,a.round,a.provider,a.message_id,a.state,a.packet,
    coalesce(a.manifest,'{}'::jsonb),coalesce(a.task_id,''),coalesce(a.context_id,''),
-   coalesce(nullif(c.intake->>'description',''),c.summary),c.received_at,i.clues,i.scope,coalesce(i.report,'{}'::jsonb)
+   CASE WHEN (SELECT action FROM case_events e WHERE e.tenant_id=c.tenant_id AND e.case_id=c.id
+     AND e.action IN ('received','reopen','supplement','repair_check') AND (e.details->>'revision')::bigint<=i.revision
+     ORDER BY e.version DESC LIMIT 1)='repair_check'
+   THEN '修復後重測。僅核對本次操作的結果與缺口，單次成功不能推論全面恢復。'
+   ELSE coalesce(nullif(c.intake->>'description',''),c.summary) END,c.received_at,i.clues,i.scope,coalesce(i.report,'{}'::jsonb)
  FROM analyses a JOIN investigations i ON (i.tenant_id,i.id)=(a.tenant_id,a.run_id)
  JOIN case_files c ON (c.tenant_id,c.id)=(a.tenant_id,a.case_id)
  WHERE a.tenant_id=$1 AND a.job_id=$2 AND a.finished_at IS NULL`, j.tenant, j.id).

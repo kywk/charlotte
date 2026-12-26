@@ -18,6 +18,8 @@
 | `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、確認候選及讀取歷次修訂。完整追蹤碼可直接查詢，前綴或錯誤碼需附事發時間。指定 candidateId 必須帶目前的 previousRunId 和 reason，不能同時補線索。 |
 | `POST /cases/{id}/investigations/{runId}/retry` | 工程人員傳入 reason 及選填的 sourceIds，省略時補查全部缺漏來源。回 202，沿用原調查修訂與查詢額度。 |
 | `GET /cases/{id}/fault-graph` | 依角色取得故障候選及信心，工程師可核對授權節點與傳播關係。 |
+| `POST /cases/{id}/repair-checks` | 新追蹤碼與重測時間啟動同案新版本，回 202。讀取最新版調查的 repair.status。 |
+| `POST /cases/{id}/analysis-feedback` | 依原始調查識別碼與分析輪次記錄系統、原因與人工判斷，回 200。兩個操作均須案件版本、操作鍵、案件讀寫與證據權限。 |
 | `GET /cases/{id}/routing` | 預覽當班團隊、角色、有效期與升級時程。manual 為真時改由人工協調。 |
 | `GET /routing/directory`、`PUT /routing/directory`、`PUT /routing/rotations` | 管理責任規則及輪班，兩者共用目錄修訂。 |
 | `GET /cases/{id}/pages`、`POST /cases/{id}/pages` | 查閱通報或由客服帶預覽 token、理由與案件版本確認站內通知。 |
