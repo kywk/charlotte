@@ -34,10 +34,11 @@ func Default() Calendar {
 
 type slot struct{ start, end time.Duration }
 type schedule struct {
-	zone     *time.Location
-	week     [7][]slot
-	holidays map[string]bool
-	targets  map[string]Target
+	continuous bool
+	zone       *time.Location
+	week       [7][]slot
+	holidays   map[string]bool
+	targets    map[string]Target
 }
 
 func (c Calendar) Validate() error {
@@ -45,7 +46,20 @@ func (c Calendar) Validate() error {
 	return err
 }
 
+// The common calendar is immutable and shared. Default still gives callers
+// their own slices. PauseOnWaiting is applied by callers, never by compile.
+var standard = Default()
+var standardSchedule, standardError = standard.build()
+
 func (c Calendar) compile() (*schedule, error) {
+	if c.TimeZone == standard.TimeZone && slices.Equal(c.Holidays, standard.Holidays) &&
+		slices.Equal(c.WeeklySlots, standard.WeeklySlots) && slices.Equal(c.Targets, standard.Targets) {
+		return standardSchedule, standardError
+	}
+	return c.build()
+}
+
+func (c Calendar) build() (*schedule, error) {
 	zone, err := time.LoadLocation(c.TimeZone)
 	if err != nil || c.TimeZone == "" || c.TimeZone == "Local" {
 		return nil, fmt.Errorf("invalid timeZone %q", c.TimeZone)
@@ -61,7 +75,11 @@ func (c Calendar) compile() (*schedule, error) {
 		}
 		s.week[day] = append(s.week[day], w)
 	}
+	s.continuous = len(c.Holidays) == 0 && zone == time.UTC
 	for day, windows := range s.week {
+		if len(windows) != 1 || windows[0] != (slot{0, 24 * time.Hour}) {
+			s.continuous = false
+		}
 		slices.SortFunc(windows, func(a, b slot) int { return cmp.Compare(a.start, b.start) })
 		for i := 1; i < len(windows); i++ {
 			if windows[i].start < windows[i-1].end {
@@ -162,6 +180,19 @@ func (c Calendar) Worked(from, to time.Time, waits []Interval) time.Duration {
 
 // working reports false when the total does not fit a duration.
 func (s *schedule) working(from, to time.Time) (time.Duration, bool) {
+	from, to = from.Round(0), to.Round(0)
+	if !to.After(from) {
+		return 0, true
+	}
+	// An uninterrupted UTC week covers every instant. Preserve the iterator's year bounds
+	// and overflow signal even for timestamps outside the normal case range.
+	if s.continuous && from.UTC().Year() >= 0 && to.UTC().Year() <= 9999 {
+		elapsed := to.Sub(from)
+		if !from.Add(elapsed).Equal(to) {
+			return 0, false
+		}
+		return elapsed, true
+	}
 	var total time.Duration
 	for a, b := range s.windows(from) {
 		if !a.Before(to) {
@@ -208,7 +239,7 @@ func (s *schedule) windows(start time.Time) iter.Seq2[time.Time, time.Time] {
 			if _, change := cursor.ZoneBounds(); change.After(cursor) && change.Before(limit) {
 				limit = change
 			}
-			if !s.holidays[cursor.Format(time.DateOnly)] {
+			if len(s.holidays) == 0 || !s.holidays[cursor.Format(time.DateOnly)] {
 				for _, w := range s.week[cursor.Weekday()] {
 					a, b := midnight.Add(w.start), midnight.Add(w.end)
 					if a.Before(cursor) {

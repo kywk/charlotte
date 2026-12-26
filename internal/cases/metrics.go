@@ -3,6 +3,7 @@ package cases
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -250,9 +251,9 @@ func (f metricFilter) key(t time.Time) string {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 }
 
-// metricCases is the only place that evaluates cases, so the totals and their
+// eachMetricCase is the only place that evaluates cases, so the totals and their
 // details cannot disagree. A limit of 0 reads the whole range.
-func (q *request) metricCases(f metricFilter, before int64, limit int) ([]metricCase, error) {
+func (q *request) eachMetricCase(f metricFilter, before int64, limit int, visit func(metricCase)) error {
 	rows, err := q.tx.Query(q.ctx, `SELECT c.id,c.number,coalesce(c.system_id,''),c.team_id,c.received_at,
  c.period_start,c.calendar,c.first_due,c.resolution_due,c.waiting_since,c.first_reply_at,c.resolved_at,
  ARRAY(SELECT incident_id FROM incident_cases l WHERE (l.tenant_id,l.case_id)=(c.tenant_id,c.id) ORDER BY incident_id),
@@ -262,21 +263,23 @@ func (q *request) metricCases(f metricFilter, before int64, limit int) ([]metric
  AND c.received_at>=$5 AND c.received_at<$6 AND ($7::bigint=0 OR c.number<$7)
  ORDER BY c.number DESC LIMIT nullif($8::bigint,0)`, q.actor.TenantID, q.actor.TeamIDs, f.system, f.team, f.from, f.to, before, limit)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (metricCase, error) {
+	defer rows.Close()
+	for rows.Next() {
 		var c metricCase
 		var r caseRound
 		var history []caseMoment
-		err := row.Scan(&c.CaseID, &c.number, &c.SystemID, &c.TeamID, &c.ReceivedAt, &r.PeriodStart, &r.Calendar,
+		err := rows.Scan(&c.CaseID, &c.number, &c.SystemID, &c.TeamID, &c.ReceivedAt, &r.PeriodStart, &r.Calendar,
 			&r.FirstDue, &r.ResolutionDue, &r.WaitingSince, &r.FirstReplyAt, &r.ResolvedAt, &c.IncidentIDs, &history)
 		if err != nil {
-			return c, err
+			return err
 		}
-		c.Number, c.Bucket = fmt.Sprintf("CS-%06d", c.number), f.key(c.ReceivedAt)
+		c.Bucket = f.key(c.ReceivedAt)
 		c.measure(rounds(history, r), q.now)
-		return c, nil
-	})
+		visit(c)
+	}
+	return rows.Err()
 }
 
 func listMetricCases(q *request) (result, error) {
@@ -288,7 +291,11 @@ func listMetricCases(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	items, err := q.metricCases(f, before, limit+1)
+	items := make([]metricCase, 0, limit+1)
+	err = q.eachMetricCase(f, before, limit+1, func(c metricCase) {
+		c.Number = fmt.Sprintf("CS-%06d", c.number)
+		items = append(items, c)
+	})
 	if err != nil {
 		return result{}, err
 	}
@@ -301,38 +308,41 @@ func listMetricCases(q *request) (result, error) {
 	return result{status: 200, data: page}, nil
 }
 
-// summarize returns two rows for every bucket that has cases, oldest first.
-func summarize(cases []metricCase) []metric {
-	type pair struct {
-		first, resolution metric
-		minutes           int64
-		resolved          int
-		reopened          int
-		incidents         map[string]bool
+// Keep only the two measures and distinct incident IDs per bucket, even
+// when the requested date range contains many thousands of cases.
+type metricBuckets map[string]*metricPair
+
+type metricPair struct {
+	first, resolution metric
+	minutes           int64
+	resolved          int
+	reopened          int
+	incidents         map[string]bool
+}
+
+func (buckets metricBuckets) add(c metricCase) {
+	b := buckets[c.Bucket]
+	if b == nil {
+		b = &metricPair{first: metric{Bucket: c.Bucket, Measure: "first_reply"},
+			resolution: metric{Bucket: c.Bucket, Measure: "resolution"}, incidents: map[string]bool{}}
+		b.resolution.HandlingMinutes, b.resolution.Resolved, b.resolution.Reopened = &b.minutes, &b.resolved, &b.reopened
+		buckets[c.Bucket] = b
 	}
-	buckets := map[string]*pair{}
-	var keys []string
-	for _, c := range cases {
-		b := buckets[c.Bucket]
-		if b == nil {
-			b = &pair{first: metric{Bucket: c.Bucket, Measure: "first_reply"},
-				resolution: metric{Bucket: c.Bucket, Measure: "resolution"}, incidents: map[string]bool{}}
-			b.resolution.HandlingMinutes, b.resolution.Resolved, b.resolution.Reopened = &b.minutes, &b.resolved, &b.reopened
-			buckets[c.Bucket] = b
-			keys = append(keys, c.Bucket)
-		}
-		b.first.count(c.FirstReply)
-		b.resolution.count(c.Resolution)
-		b.reopened += c.Reopened
-		if c.HandlingMinutes != nil {
-			b.minutes += *c.HandlingMinutes
-			b.resolved++
-		}
-		for _, id := range c.IncidentIDs {
-			b.incidents[id] = true
-		}
+	b.first.count(c.FirstReply)
+	b.resolution.count(c.Resolution)
+	b.reopened += c.Reopened
+	if c.HandlingMinutes != nil {
+		b.minutes += *c.HandlingMinutes
+		b.resolved++
 	}
-	slices.Sort(keys)
+	for _, id := range c.IncidentIDs {
+		b.incidents[id] = true
+	}
+}
+
+// Each bucket emits first reply then resolution, oldest bucket first.
+func (buckets metricBuckets) items() []metric {
+	keys := slices.Sorted(maps.Keys(buckets))
 	items := make([]metric, 0, 2*len(keys))
 	for _, key := range keys {
 		b := buckets[key]
@@ -351,11 +361,11 @@ func readMetrics(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	cases, err := q.metricCases(f, 0, 0)
-	if err != nil {
+	buckets := metricBuckets{}
+	if err := q.eachMetricCase(f, 0, 0, buckets.add); err != nil {
 		return result{}, err
 	}
-	items := summarize(cases)
+	items := buckets.items()
 	items = items[min(int(offset), len(items)):]
 	page := map[string]any{"from": f.from.UTC(), "to": f.to.UTC(), "timeZone": f.zone.String()}
 	if len(items) > limit {

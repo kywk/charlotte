@@ -148,3 +148,43 @@ func TestWorked(t *testing.T) {
 		}
 	}
 }
+
+func TestContinuousWork(t *testing.T) {
+	from := instant("2026-01-01T00:00:00Z")
+	to := from.Add(365*24*time.Hour + time.Nanosecond)
+	pauses := []Interval{{from, from.Add(time.Hour)}, {to.Add(-time.Minute), to}}
+	c := Default()
+	want := to.Sub(from) - 61*time.Minute
+	if got := c.Worked(from, to, pauses); got != want {
+		t.Fatalf("worked %v, want %v", got, want)
+	}
+	c.Holidays = []string{"2026-02-02"}
+	if got := c.Worked(from, to, pauses); got != want-24*time.Hour {
+		t.Fatalf("holiday ignored: %v", got)
+	}
+	c = Default()
+	c.WeeklySlots[0] = "Sun 01:00-24:00"
+	if got := c.Worked(from, from.Add(7*24*time.Hour), nil); got != 167*time.Hour {
+		t.Fatalf("short Sunday ignored: %v", got)
+	}
+	c = Default()
+	c.Targets[0].FirstMinutes = -1
+	if c.Worked(from, to, nil) != 0 {
+		t.Fatal("invalid target accepted")
+	}
+}
+
+func BenchmarkWorked(b *testing.B) {
+	for _, span := range []time.Duration{time.Hour, 30 * 24 * time.Hour, 365 * 24 * time.Hour} {
+		b.Run(span.String(), func(b *testing.B) {
+			c := Default()
+			from := instant("2026-01-01T00:00:00Z")
+			to := from.Add(span)
+			for b.Loop() {
+				if c.Worked(from, to, nil) != span {
+					b.Fatal("wrong duration")
+				}
+			}
+		})
+	}
+}

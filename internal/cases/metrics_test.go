@@ -55,3 +55,32 @@ func TestPunctuality(t *testing.T) {
 		}
 	}
 }
+
+func TestMetricSummary(t *testing.T) {
+	minutes := int64(0)
+	rows := []metricCase{
+		{Bucket: "2026-02", FirstReply: late, Resolution: notDue, IncidentIDs: []string{"a"}},
+		{Bucket: "2026-01", FirstReply: onTime, Resolution: late, IncidentIDs: []string{"a", "b"}, HandlingMinutes: &minutes, Reopened: 2},
+		{Bucket: "2026-01", FirstReply: late, Resolution: notDue, IncidentIDs: []string{"a"}},
+	}
+	buckets := metricBuckets{}
+	for _, row := range rows {
+		buckets.add(row)
+	}
+	got := buckets.items()
+	if len(got) != 4 || got[0].Bucket != "2026-01" || got[2].Bucket != "2026-02" {
+		t.Fatalf("bucket order: %+v", got)
+	}
+	first, resolution := got[0], got[1]
+	if first.Measure != "first_reply" || first.Cases != 2 || first.Eligible != 2 || first.OnTime != 1 ||
+		first.Incidents != 2 || first.Resolved != nil || got[2].Incidents != 1 {
+		t.Fatalf("first reply: %+v", got)
+	}
+	if resolution.Measure != "resolution" || resolution.Eligible != 1 || resolution.OnTime != 0 ||
+		resolution.Incidents != 2 || *resolution.Reopened != 2 || *resolution.Resolved != 1 || *resolution.HandlingMinutes != 0 {
+		t.Fatalf("resolution: %+v", got)
+	}
+	if empty := (metricBuckets{}).items(); empty == nil || len(empty) != 0 {
+		t.Fatalf("empty response must encode as []")
+	}
+}
