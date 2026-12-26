@@ -259,7 +259,12 @@ h3, legend { margin: 20px 0 4px; padding: 0; font-size: 15px; font-weight: 700; 
 .desk .check { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-weight: 400; }
 .check input { flex: none; width: 18px; height: 18px; }
 .desk [aria-invalid=true] { border-color: var(--danger); }
+/* Keep the focused matrix between the workbench header and the save bar. */
 .scroll { overflow: auto; }
+@media (min-width: 761px) {
+  .scroll { max-height: 50dvh; scroll-margin-block: 12px; }
+  thead th { position: sticky; top: 0; background: var(--soft); z-index: 1; }
+}
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; }
 th:first-child { text-align: left; white-space: nowrap; }
