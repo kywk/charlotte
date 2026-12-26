@@ -26,6 +26,7 @@ type Clues struct {
 	TraceID      string `json:"traceId,omitempty"`
 	TracePrefix  string `json:"tracePrefix,omitempty"`
 	ErrorCode    string `json:"errorCode,omitempty"`
+	CallerAnswer string `json:"callerAnswer,omitempty"`
 	Message      string `json:"message,omitempty"`
 	OccurredAt   string `json:"occurredAt,omitempty"`
 	OriginalTime string `json:"originalTime,omitempty"`
@@ -77,7 +78,7 @@ func validateIntake(in Intake, create bool) error {
 	if create && in.Description == "" && c == (Clues{}) {
 		return fail(422, "invalid_intake")
 	}
-	for _, v := range []string{in.Description, in.Contact, in.ExternalRef, c.TraceID, c.ErrorCode, c.Message, c.OriginalTime, c.TimeZone, c.Screen, c.Reference, c.Service} {
+	for _, v := range []string{in.Description, in.Contact, in.ExternalRef, c.TraceID, c.ErrorCode, c.Message, c.CallerAnswer, c.OriginalTime, c.TimeZone, c.Screen, c.Reference, c.Service} {
 		if v != "" && strings.TrimSpace(v) == "" {
 			return fail(422, "invalid_intake")
 		}

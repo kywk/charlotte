@@ -19,7 +19,7 @@ export const actions = {
   close: '結案', reopen: '重開', note: '記錄處理', reprioritize: '調整優先級',
 }
 export const fields = {
-  traceId: '完整追蹤碼', tracePrefix: '追蹤碼前綴（6 或 8 碼）', errorCode: '錯誤碼', message: '錯誤訊息',
+  traceId: '完整追蹤碼', tracePrefix: '追蹤碼前綴（6 或 8 碼）', errorCode: '錯誤碼', message: '錯誤訊息', callerAnswer: '來電者補充',
   occurredAt: '事發時間', originalTime: '原始時間', timeZone: '時區', screen: '操作畫面', reference: '參考編號', service: '服務',
 }
 export const repairs = { open: '已登記', investigating: '調查中', mitigated: '已緩解', fixed: '已修復' }

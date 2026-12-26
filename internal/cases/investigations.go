@@ -78,7 +78,7 @@ func supplement(q *request) (result, error) {
 		c.OriginalTime, c.TimeZone = add.OriginalTime, add.TimeZone
 	}
 	f.Intake.Clues = Clues{TraceID: cmp.Or(add.TraceID, c.TraceID), TracePrefix: cmp.Or(add.TracePrefix, c.TracePrefix),
-		ErrorCode: cmp.Or(add.ErrorCode, c.ErrorCode), Message: cmp.Or(add.Message, c.Message), OccurredAt: cmp.Or(add.OccurredAt, c.OccurredAt),
+		ErrorCode: cmp.Or(add.ErrorCode, c.ErrorCode), CallerAnswer: cmp.Or(add.CallerAnswer, c.CallerAnswer), Message: cmp.Or(add.Message, c.Message), OccurredAt: cmp.Or(add.OccurredAt, c.OccurredAt),
 		OriginalTime: cmp.Or(add.OriginalTime, c.OriginalTime), TimeZone: cmp.Or(add.TimeZone, c.TimeZone),
 		Screen: cmp.Or(add.Screen, c.Screen), Reference: cmp.Or(add.Reference, c.Reference), Service: cmp.Or(add.Service, c.Service)}
 	if err = validateIntake(f.Intake, true); err != nil {

@@ -2477,6 +2477,9 @@ components:
         errorCode:
           type: string
           minLength: 1
+        callerAnswer:
+          type: string
+          description: 來電者補充的操作資訊，遮罩後納入研判。
         message:
           type: string
           minLength: 1

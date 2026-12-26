@@ -206,3 +206,17 @@ test('盤查歷程只標示目前可用的初判，撤回查證資料後不沿�
   await expect(history).not.toContainText(/入口日誌|已取得初判/)
   await expect(page.getByText('合成初判')).toHaveCount(0)
 })
+
+test('描述受理後以時間與錯誤碼接續同案調查', async ({ page }) => {
+  await login(page, tenant, 'alice')
+  const { record } = await send(page, '/cases', { description: '線上申請無法送出' })
+  await page.goto('/cases/' + record.id)
+  const ask = page.getByRole('region', { name: '詢問報案人' })
+  const submit = ask.getByRole('button', { name: '確認補件並繼續調查' })
+  await ask.getByLabel('畫面上的錯誤代碼是什麼？').fill('E-17')
+  await expect(submit).toBeDisabled()
+  await ask.getByLabel('大約在什麼時間操作？').fill('2026-01-02T10:15')
+  await submit.click()
+  await expect(page.locator('.case-meta')).toContainText('搜尋中')
+  await expect(ask).toHaveCount(0)
+})

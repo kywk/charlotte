@@ -18,6 +18,7 @@ import InvestigationHistory from './case/InvestigationHistory.vue'
 import RepairPanel from './case/RepairPanel.vue'
 import ReplyForm from './case/ReplyForm.vue'
 import RetryForm from './case/RetryForm.vue'
+import AskCaller from './case/AskCaller.vue'
 import SupplementForm from './case/SupplementForm.vue'
 import { useCaseAction } from './case/useCaseAction'
 import { useCaseFile } from './case/useCaseFile'
@@ -155,6 +156,9 @@ async function goTo(target: string) {
         <FaultPanel :contact="contact" :suggestion="suggestion" :graph="data.graph" :engineer="engineer" :evidence="data.run?.evidence" />
         <PagePanel v-if="data.graph.revision" :case-version="record.version" :contact="contact" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
       </div>
+      <AskCaller v-if="canInvestigate && canReply && !running && current !== 'awaiting_candidate'"
+        :waiting="current === 'waiting_clues' || current === 'insufficient'" :clues="detail.intake?.clues"
+        :questions="assessment?.questions" :draft="supplement.draft" :busy="busy" @submit="supplement.submit" />
       <RepairPanel v-if="data.run" :file="file" />
       <div class="tabs">
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
@@ -170,7 +174,7 @@ async function goTo(target: string) {
               <ElButton v-if="canInvestigate && !running" @click="goTo('supplement')">補充線索重新調查</ElButton>
               <ElButton v-if="active && canReply" @click="goTo('reply')">前往客服回覆</ElButton>
             </div>
-            <p v-for="q in assessment?.questions" :key="q">待補問　{{ q }}</p>
+            <p v-for="q in canInvestigate && canReply && !running && current !== 'awaiting_candidate' ? [] : assessment?.questions" :key="q">待補問　{{ q }}</p>
             <template v-if="assessment">
               <h2>{{ assessment.preliminary ? '初步研判' : '研判摘要' }}</h2>
               <p>{{ assessment.summary }}</p>
