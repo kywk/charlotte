@@ -7,6 +7,7 @@ import { emptyFilters, priorities, progress, statuses, useDesk, useOperation, wr
   type BatchResult, type Page, type Summary } from './desk'
 import { useSession } from './session'
 import { formFilters, usePreferences, type Column } from './preferences'
+import UiIcon from './UiIcon.vue'
 import ViewsPanel from './ViewsPanel.vue'
 
 const props = defineProps<{ teams: Choice[] }>()
@@ -32,10 +33,10 @@ function claimable(row: Summary) {
 }
 // The server lists and counts these, so that a to-do is never missed for being on a later page.
 const views = [
-  { key: '', name: '全部' }, { key: 'mine', name: '我的待辦' }, { key: 'unclaimed', name: '待認領' },
-  { key: 'urgent', name: '緊急' }, { key: 'soon', name: '即將逾期', title: '一小時內到期，不含暫停計時的案件' },
-  { key: 'overdue', name: '已逾期' }, { key: 'reply', name: '待回覆' },
-]
+  { key: '', icon: 'home', name: '全部' }, { key: 'mine', icon: 'check', name: '我的待辦' }, { key: 'unclaimed', icon: 'cases', name: '待認領' },
+  { key: 'urgent', icon: 'bolt', name: '緊急' }, { key: 'soon', icon: 'time', name: '即將逾期', title: '一小時內到期，不含暫停計時的案件' },
+  { key: 'overdue', icon: 'alert', name: '已逾期' }, { key: 'reply', icon: 'reply', name: '待回覆' },
+] as const
 const counts = shallowRef<Record<string, number>>()
 const uncounted = shallowRef(false)
 let counting = new AbortController()
@@ -179,14 +180,16 @@ void run(async signal => {
 </script>
 
 <template>
-  <section class="desk">
-    <h2>案件清單</h2>
+  <section class="desk case-list">
     <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">回到上次案件 {{ desk.lastNumber }}</RouterLink>
     <div class="tools tabs">
-      <ElButton v-for="view in views" :key="view.key" :disabled="busy" :aria-pressed="desk.quick === view.key" :title="view.title"
-        @click="choose(view.key)">{{ view.name }} <b>{{ counts?.[view.key || 'all'] ?? '–' }}</b></ElButton>
+      <button v-for="view in views" :data-filter="view.key" :key="view.key" :disabled="busy" :aria-pressed="desk.quick === view.key" :title="'title' in view ? view.title : undefined"
+        @click="choose(view.key)">
+        <span><UiIcon :name="view.icon" />{{ view.name }}</span><b>{{ counts?.[view.key || 'all'] ?? '–' }}</b>
+      </button>
       <small v-if="uncounted" class="partial">數量暫時無法讀取</small>
     </div>
+    <h2>案件清單</h2>
     <form autocomplete="off" @submit.prevent="search()">
       <fieldset :disabled="busy">
         <div class="query">
@@ -293,17 +296,33 @@ td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
   td.c-progress::before { content: '自動調查　'; color: var(--muted); }
 }
 summary { cursor:pointer; color:var(--accent); margin-top:14px; }
-.tabs { border-bottom:1px solid var(--line); gap:4px; padding-bottom:12px; }
-.tabs .el-button { padding:0 11px; border:0; background:transparent; color:var(--muted); }
-.tabs b { display:inline-block; min-width:2ch; margin-left:5px; font-variant-numeric:tabular-nums; }
-.tabs .el-button:hover, .tabs .el-button[aria-pressed=true] { background:var(--tint); color:var(--accent); }
+.case-list { container-type: inline-size; }
+.tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 0 0 24px; }
+.tabs button {
+  display: grid; gap: 6px; text-align: left; font: inherit; font-weight: 550; padding: 12px;
+  border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+}
+.tabs span { display: flex; gap: 6px; align-items: center; }
+.tabs b { color: var(--el-text-color-primary); font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+.tabs button:is(:hover,[aria-pressed=true]) { background: var(--tint); color: var(--accent); border-color: currentColor; }
+.tabs button[aria-pressed=true] { box-shadow: inset 0 0 0 1px; }
+.tabs button[aria-pressed=true] b { color: inherit; }
+:is([data-filter=urgent],[data-filter=overdue]) svg { color: var(--danger); }
+[data-filter=soon] svg { color: var(--warn); }
+@container (max-width: 830px) {
+  .tabs { grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .tabs button { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 8px; }
+  .tabs b { font-size: 18px; }
+  .tabs span { font-size: 13px; }
+  .tabs svg { width: 16px; }
+}
 .query { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
 .query label { flex:1 1 110px; margin:0; min-width:0; font-size:14px; }
 .query label:first-child { flex:2 1 190px; }
 .query .el-button { margin:0; height:40px; }
 .query :is(input,select) {height:40px}
 .desk :deep(.views) { margin:10px 0; }
-.partial { margin-left:auto; color:var(--muted); font-weight:400; }
+.partial { grid-column: 1 / -1; color:var(--muted); font-weight:400; }
 .empty { color:var(--muted); text-align:center; margin:36px 0; }
 th { background:var(--soft); color:var(--muted); }
 td { padding-block:14px; }
@@ -312,5 +331,5 @@ td { padding-block:14px; }
 .warn .priority { background:color-mix(in srgb,var(--danger) 9%,var(--panel)); }
 [data-state=new] { color:var(--accent); background:var(--tint)!important; }
 tr:hover td {background:var(--soft)}
-@media(max-width:760px){.query label:first-child{flex-basis:100%}.tabs .el-button{padding:0 8px}}
+@media(max-width:760px){.query label:first-child{flex-basis:100%}}
 </style>

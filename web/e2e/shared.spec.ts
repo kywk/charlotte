@@ -55,6 +55,7 @@ test('三件報案共用一次通報，維運認領修復後由客服逐案回�
   await scene(impact, '06　另有兩件同碼報案，先交維運核對共同故障')
   const path = new URL(page.url()).pathname
   async function switchTo(user: string) {
+    await page.getByRole('button', { name: '更多功能' }).click()
     await button('登出').click()
     await login(page, tenant, user)
     await page.goto(path)
@@ -75,6 +76,7 @@ test('三件報案共用一次通報，維運認領修復後由客服逐案回�
   await expect(duty).toContainText('已有共用通報')
   await expect(duty).toContainText('已送出', { timeout: 15000 })
   await scene(duty, '10　已通知值班團隊，後續案件追蹤同一筆通報')
+  await page.getByRole('button', { name: '更多功能' }).click()
   await button('登出').click()
   await login(page, tenant, 'dev')
   await page.getByRole('link', { name: /^通知/ }).click()

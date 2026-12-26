@@ -15,7 +15,7 @@ const checked = shallowRef(false)
 const dialog = useTemplateRef('dialog')
 let saved = false
 
-const { data, busy, error, notice, reload, save } = useDetail(() => 'settings',
+const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() => 'settings',
   signal => json<PolicyView>('/settings', { signal }), () => { form.value = undefined }, {
     400: '有欄位不符合規則，輸入內容已保留。請核對後再儲存。',
     invalid_calendar: '工作日曆或期限目標不符合規則，輸入內容已保留。單一目標不可超過 52 週的工作時間。',
@@ -222,7 +222,7 @@ const limits = [
 
       <div class="actions">
         <div v-if="notice || error || conflicts.length" class="messages">
-          <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+          <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
           <p v-if="error" role="alert">{{ error }}</p>
           <div v-if="conflicts.length" role="alert">
             <p>下列欄位已被其他人修改。你的輸入仍保留，儲存後會取代目前的值：</p>
@@ -283,7 +283,7 @@ td .check span { display: none; }
 .messages p { margin: 0; }
 .messages ul { margin: 4px 0; padding-left: 20px; }
 :is(input, select, textarea) { scroll-margin-bottom: 120px; }
-dialog { max-width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; }
+dialog { max-width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: inherit; }
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: #0b1722a6; }
 dialog h1 { font-size: 20px; margin-bottom: 12px; }

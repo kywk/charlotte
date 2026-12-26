@@ -1,5 +1,15 @@
 <script setup lang="ts">
 const paths = {
+  bolt: 'M14 2L4 14h7l-1 8 10-13h-7z',
+  time: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+  reply: 'M4 4h16v12h-9l-6 5v-5H4zM8 9h8m-8 4h5',
+  panel: 'M3 4h18v16H3zM9 4v16',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  close: 'M5 5l14 14M19 5 5 19',
+  logout: 'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',
+  more: 'M4 12h.1M12 12h.1M20 12h.1',
+  network: 'M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4M6 16v-3h12v3',
+  audit: 'M4 3h14v7M4 3v18h6M8 7h6M8 11h2M19 15a4 4 0 1 1-8 0 4 4 0 1 1 8 0m-1 3 3 3',
   add: 'M12 5v14M5 12h14',
   home: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   cases: 'M3 6h6l2 2h10v12H3zM3 6V4h6l2 2h8v2',
@@ -21,7 +31,7 @@ defineProps<{ name: keyof typeof paths }>()
 </script>
 
 <template>
-  <svg class="ui-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
     <path :d="paths[name]" />
   </svg>

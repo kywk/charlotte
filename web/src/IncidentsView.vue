@@ -38,7 +38,7 @@ function resetUpdate() {
   Object.assign(update, { dirty: false, status: '', cause: '', progress: '', suggestedReply: '' })
 }
 
-const { data, busy, error, notice, reload, save } = useDetail(() => route.fullPath, load, () => {
+const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() => route.fullPath, load, () => {
   Object.assign(create, { title: '', description: '' })
   Object.assign(link, { ids: '', reason: '' })
   resetUpdate()
@@ -100,7 +100,7 @@ function unlink(caseId: string) {
       <ElButton :disabled="busy" @click="find(); reload()">重新載入</ElButton>
     </div>
     <p v-if="candidateId && engineer && data">待確認案件　<RouterLink :to="'/cases/' + encodeURIComponent(candidateId)">{{ candidateId }}</RouterLink></p>
-    <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+    <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
     <p v-if="error" class="flash" role="alert">{{ error }} <RouterLink v-if="selected" to="/incidents">返回清單</RouterLink></p>
     <p v-if="busy && !data" role="status">正在讀取系統異常…</p>
     <div class="columns">

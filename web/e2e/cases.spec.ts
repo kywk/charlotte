@@ -27,6 +27,7 @@ test('客服接續草稿受理並認領，工程主管從原案登記及關聯�
   const row = page.getByRole('row').filter({ hasText: description })
   await row.getByRole('button', { name: '認領' }).click()
   await expect(row.getByRole('cell', { name: '處理中', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '更多功能' }).click()
   await page.getByRole('button', { name: '登出' }).click()
 
   await login(page, 'dev', password)

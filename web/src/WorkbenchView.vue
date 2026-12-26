@@ -47,6 +47,6 @@ if (session.canRead) void directory.refresh()
 .scope { margin-bottom:20px; justify-content:space-between; }
 h1, label { margin:0; }
 label { color:var(--muted); font-weight:500; font-size:14px; gap:8px; }
-select { padding:8px 12px; min-width:130px; max-width:100%; border:1px solid var(--field); border-radius:7px; background:var(--panel); color:inherit; font:inherit; }
+select { padding:8px 12px; min-width:130px; max-width:100%; border:1px solid var(--field); border-radius:var(--radius-sm); background:var(--panel); color:inherit; font:inherit; }
 @media(max-width:650px){.choices,label {width:100%;justify-content:space-between} select{width:62%}}
 </style>

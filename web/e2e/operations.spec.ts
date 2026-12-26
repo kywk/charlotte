@@ -44,6 +44,7 @@ test('承辦人收到修復通知，標為已讀後前往案件，更新時焦�
   await expect(page.locator('main')).toContainText(number)
   await expect(page.getByRole('link', { name: '通知　1 則未讀' })).toBeVisible()
 
+  await page.getByRole('button', { name: '更多功能' }).click()
   await page.getByRole('button', { name: '登出' }).click()
   await expect(page.getByRole('button', { name: '本機登入' })).toBeVisible()
   let polls = 0

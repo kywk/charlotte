@@ -12,7 +12,7 @@ input:not([type=checkbox]), textarea, select {
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--muted);
-  border-radius: 5px;
+  border-radius: var(--radius-sm); min-height: 40px;
   padding: 7px 9px;
   margin: 4px 0 12px;
 }

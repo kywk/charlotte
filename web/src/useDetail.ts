@@ -10,6 +10,12 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
   const busy = shallowRef(false)
   const error = shallowRef('')
   const notice = shallowRef('')
+  const savedMessage = '已儲存。'
+  watch(notice, (message, _, cleanup) => {
+    if (message !== savedMessage) return
+    const timer = window.setTimeout(() => { notice.value = '' }, 3000)
+    cleanup(() => clearTimeout(timer))
+  }, { flush: 'sync' })
   let controller: AbortController
   let quiet: AbortController | undefined
   const keys = new Map<string, string>()
@@ -88,8 +94,7 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
         if (signal.aborted) return
         keys.delete(signature)
         done(result)
-        const saved = notice.value = '已儲存。'
-        window.setTimeout(() => { if (notice.value === saved) notice.value = '' }, 8000)
+        notice.value = savedMessage
       } catch (cause) {
         if (signal.aborted || !(cause instanceof HttpError) || cause.status !== 412) throw cause
         keys.delete(signature)
@@ -113,5 +118,5 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
     void reload()
   }, { immediate: true })
 
-  return { data, busy, error, notice, reload, refresh, save }
+  return { data, busy, error, notice, savedMessage, reload, refresh, save }
 }

@@ -3,7 +3,7 @@
 .records { position: relative; overflow: auto; max-height: 70vh; margin-bottom: 16px; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
 th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; min-width: 6em; }
-thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted); }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--soft); color: var(--muted); }
 .sub { color: var(--muted); font-size: 14px; font-weight: 400; }
 .warn { color: var(--danger); }
 @media (max-width: 760px) {

@@ -28,7 +28,7 @@ function restore(provider?: Provider) {
   validation.value = ''
 }
 
-const { data, busy, error, notice, reload, save } = useDetail(() => 'provider',
+const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() => 'provider',
   signal => json<Settings>('/settings', { signal }), () => restore(), {
     400: '請核對管道欄位的格式。',
     422: '部署端尚未核准這組設定，輸入內容已保留。請核對各欄位是否與部署端核准的內容一致。',
@@ -67,7 +67,7 @@ function disable() {
 
 <template>
   <h1>分析管道</h1>
-  <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+  <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
   <p v-if="validation || error" role="alert">{{ validation || error }}</p>
   <section aria-labelledby="provider-current">
     <div class="bar">

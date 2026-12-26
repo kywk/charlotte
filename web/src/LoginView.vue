@@ -31,7 +31,12 @@ function enterprise() {
 </script>
 
 <template>
-  <section class="login">
+  <div class="poster">
+    <img src="/brand/login-art.png" alt="">
+    <strong>Charlotte</strong>
+    <span>事件調查工作台</span>
+  </div>
+  <div class="login">
     <h1>登入工作台</h1>
     <p v-if="session.notice" role="alert">{{ session.notice }}</p>
     <label for="tenant">租戶代碼</label>
@@ -50,13 +55,34 @@ function enterprise() {
       <ElButton class="wide" type="primary" native-type="submit" :loading="busy"
         :disabled="!form.tenant || !form.username || !form.password">{{ method === 'ldap' ? 'LDAP 登入' : '本機登入' }}</ElButton>
     </form>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.login { width: min(100%, 420px); margin: 5vh auto; padding: clamp(20px, 3vw, 32px); }
-.wide { width: 100%; margin-top: 20px; height: 42px; }
+.poster {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 32px; color: var(--color-brand-primary); background: var(--color-brand-subtle);
+  font-size: 18px; font-weight: 600; letter-spacing: 2px;
+}
+.poster strong { font: 700 clamp(36px, 4vw, 54px)/1.1 Inter, sans-serif; color: var(--ink); letter-spacing: -.04em; }
+.poster img { width: min(100%, 670px); height: min(46dvh, 430px); object-fit: contain; mix-blend-mode: multiply; }
+.login { align-self: center; width: min(calc(100% - 48px), 400px); margin: 68px auto 40px; --el-component-size: 48px; }
+.login h1 { font-size: 28px; }
+.login :deep(.el-input__wrapper) { border-radius: var(--radius-sm); }
+.wide { width: 100%; margin-top: 20px; height: 48px; }
+.wide.is-plain:not(:disabled) { color: var(--accent); border-color: currentColor; }
 .methods { display: flex; justify-content: center; gap: 24px; }
-.divider { display: flex; gap: 12px; align-items: center; margin-top: 24px; color: var(--muted); font-size: 13px; }
+.methods label { display: flex; align-items: center; gap: 6px; margin-bottom: 0; cursor: pointer; }
+.divider { display: flex; gap: 12px; align-items: center; margin-top: 24px; color: var(--muted); }
 .divider::before,.divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+@media (max-width: 800px) {
+  .poster { padding: 16px; font-size: 14px; gap: 4px; }
+  .poster strong { font-size: 28px; }
+  .poster img { height: 114px; max-width: calc(100vw - 200px); }
+  .login { margin: 24px auto; }
+}
+@media (max-height: 720px) and (max-width: 800px), (max-height: 480px) {
+  .poster { display: none; }
+  .login { margin-top: 64px; }
+}
 </style>

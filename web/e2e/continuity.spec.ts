@@ -31,6 +31,7 @@ test('離開報案頁再回來，未送出的內容仍在，登出後清除', as
   await expect(at).toHaveValue(time)
   await expect(page.getByRole('status').filter({ hasText: '已還原' })).toBeVisible()
 
+  await page.getByRole('button', { name: '更多功能' }).click()
   await page.getByRole('button', { name: '登出' }).click()
   await login(page, tenant, 'alice')
   await navigate(page, '新增報案')

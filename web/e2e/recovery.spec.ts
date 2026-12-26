@@ -146,6 +146,7 @@ test('撤權後清除案件內容', async ({ page }) => {
 
 test('按下登出後立刻離開頁面，工作階段仍會失效', async ({ page }) => {
   await login(page, tenant, 'alice')
+  await page.getByRole('button', { name: '更多功能' }).click()
   // The page unloads in the same task that sends the request.
   await page.evaluate(() => {
     const button = [...document.querySelectorAll('button')].find(item => item.textContent?.trim() === '登出')!

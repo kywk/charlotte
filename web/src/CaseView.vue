@@ -36,7 +36,7 @@ const now = useNow()
 void directory.refresh()
 const id = computed(() => String(route.params.id))
 const file = useCaseFile(() => id.value)
-const { data, busy, error, notice, reload, refresh, save, path, record, active, engineer, running,
+const { data, busy, error, notice, savedMessage, reload, refresh, save, path, record, active, engineer, running,
   canReply, canInvestigate, canPropose, progress: current } = file
 // Each form keeps its input here, because the page below goes away while the case cannot be read.
 const action = useCaseAction(file)
@@ -138,7 +138,7 @@ async function goTo(target: string) {
       <RouterLink to="/"><UiIcon name="back" /> 返回工作台</RouterLink>
       <ElButton :aria-disabled="busy" @click="reload()">重新載入</ElButton>
     </div>
-    <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+    <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
     <p v-if="error" class="flash" role="alert">{{ error }}</p>
     <p v-if="busy && !data" role="status">正在讀取案件…</p>
     <template v-if="data && detail && record && current">
@@ -289,7 +289,7 @@ async function goTo(target: string) {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
-.bar a { text-decoration:none; font-weight:550; }
+.bar a { display:inline-flex; gap:6px; align-items:center; min-height:40px; text-decoration:none; font-weight:550; }
 .case-meta,.facts { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; }
 .case-meta span,dt { color:var(--muted); }
 .case-meta b { padding:2px 9px; border-radius:5px; background:var(--tint); color:var(--accent); }

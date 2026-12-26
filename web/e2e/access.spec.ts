@@ -22,6 +22,7 @@ test('跨租戶切換、拒讀成員與停用後撤銷既有工作階段', async
   await choose(page, '查詢系統', '工程一組')
   await expect(page).toHaveURL(new URL('/', baseURL).href)
   await expect(page.locator('header')).toContainText('east')
+  await page.getByRole('button', { name: '更多功能' }).click()
   await page.getByRole('button', { name: '登出' }).click()
 
   await login(page, 'alex', password)

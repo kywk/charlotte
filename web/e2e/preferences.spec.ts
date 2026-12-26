@@ -44,6 +44,7 @@ test('主題、欄位與篩選在重新登入後套用，換人不沿用', async
   await page.getByRole('button', { name: '設為預設' }).press('Enter')
   await expect(page.getByLabel('儲存的篩選')).toContainText('合成檢視（預設）')
 
+  await page.getByRole('button', { name: '更多功能' }).click()
   await page.getByRole('button', { name: '登出' }).click()
   await expect(theme).toHaveValue('system')
   await expect(dark(page)).toHaveCount(0)
@@ -55,6 +56,7 @@ test('主題、欄位與篩選在重新登入後套用，換人不沿用', async
   await expect(header(page, '期限')).toBeVisible()
   await expect(priority(page)).toHaveValue('')
   await expect(page.getByLabel('儲存的篩選')).toContainText('尚無儲存的篩選')
+  await page.getByRole('button', { name: '更多功能' }).click()
   await page.getByRole('button', { name: '登出' }).click()
   await expect(page.getByRole('button', { name: '本機登入' })).toBeVisible()
 

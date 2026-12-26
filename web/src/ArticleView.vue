@@ -14,7 +14,7 @@ const heading = useTemplateRef('heading')
 const review = reactive({ reason: '', deidentified: false })
 let opened = ''
 
-const { data, busy, error, notice, reload, save } = useDetail(() => id,
+const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() => id,
   signal => json<Article>(resource('/knowledge', id), { signal }),
   () => Object.assign(review, { reason: '', deidentified: false }), {
     self_review: '不能審核自己提出的案例，請由其他審核人員處理。',
@@ -47,7 +47,7 @@ function decide(decision: 'approve' | 'reject' | 'withdraw') {
 
 <template>
   <section aria-label="案例內容">
-    <p v-if="notice" class="flash" role="status">{{ notice }}</p>
+    <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
     <p v-if="busy && !data" role="status">正在讀取案例…</p>
     <template v-if="data">

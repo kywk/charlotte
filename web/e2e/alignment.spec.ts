@@ -1,0 +1,157 @@
+import { focusWalk, inspect } from './inspect'
+import { expect, test } from '@playwright/test'
+import { join } from 'node:path'
+
+// Exercise the production bundle without a server or real accounts.
+test.use({ reducedMotion: 'reduce', colorScheme: 'light' })
+for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768], [1920, 1080], [640, 400], [320, 568]]) {
+  test('Charlotte 導覽、受理與同案回查 ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    const capture = async (scene: string) => {
+      await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), scene).toBeLessThanOrEqual(width)
+      expect(await page.evaluate(inspect, width <= 760), scene).toEqual([])
+      if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'charlotte-' + scene + '-' + width + '.png') })
+    }
+    let signedIn = false
+    const user = { tenantId: 'demo', userId: '林子晴', roles: ['support_lead'], teamIds: ['care'],
+      permissions: ['cases:read', 'cases:write', 'metrics:read'] }
+    const at = new Date().toISOString()
+    const rows = ['申請送出失敗，未收到案號', '查詢進度時畫面逾時', '附件上傳後無法預覽', '收件確認信尚未送達'].map((summary, i) => ({
+      id: String(i), number: 'CS-' + (1042 - i), version: 1, summary, priority: 'P' + (i + 1), ownerId: i === 1 ? '' : user.userId,
+      status: ['working', 'new', 'pending_reply', 'waiting'][i], progress: ['completed', 'searching', 'completed', 'waiting_clues'][i],
+      teamId: 'care', systemId: 'apply', receivedAt: at, updatedAt: at, resolutionDue: new Date(Date.now() + (i + 1) * 2700000).toISOString(),
+    }))
+    await page.route('**/*', async route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const path = url.pathname
+      if (!path.startsWith('/api/v1/')) {
+        const file = req.isNavigationRequest() ? 'index.html' : path
+        return route.fulfill({ path: join('dist', file), headers: { 'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" } })
+      }
+      const api = path.slice(7)
+      if (api === '/auth/login') signedIn = req.postDataJSON().username === 'demo'
+      if (api === '/auth/logout') signedIn = false
+      if (!signedIn && api !== '/auth/logout') return route.fulfill({ status: 401, json: {} })
+      if (api === '/cases' && req.method() === 'POST') {
+        expect(req.postDataJSON().description).toBe(rows[0]!.summary)
+        return route.fulfill({ status: 201, json: { record: rows[0], nextStep: '核對申請紀錄' } })
+      }
+      if (api === '/me/preferences' && req.method() === 'PUT') {
+        return route.fulfill({ json: { ...req.postDataJSON(), version: 2 } })
+      }
+      const data: Record<string, unknown> = {
+        '/auth/login': user, '/me': user, '/auth/logout': {},
+        '/me/preferences': { version: 1, theme: 'light', views: [], columns: ['priority', 'owner', 'status', 'progress', 'due'] },
+        '/systems': { items: [{ id: 'apply', name: '線上申請' }] }, '/teams': { items: [{ id: 'care', name: '客服一組' }] },
+        '/notifications/summary': { unread: 2, older: false }, '/drafts': { items: [] },
+        '/cases': { items: url.searchParams.get('view') === 'urgent' ? rows.slice(0, 1) : rows },
+        '/cases/summary': { all: 4, mine: 3, unclaimed: 1, urgent: 1, soon: 1, overdue: 0, reply: 1 },
+        '/cases/0': { record: rows[0], nextStep: '請先核對申請是否入件，再回覆報案人。', events: [], attachments: [],
+          allowedActions: ['reply'], intake: { description: rows[0]!.summary }, assessment: { summary: '送出時未收到確認，入件結果仍待核對。', preliminary: true, nextSteps: ['核對申請紀錄'] } },
+        '/cases/0/incident-suggestions': { items: [] }, '/cases/0/similar': { count: 0, impacts: [] },
+      }
+      if (!(api in data)) errors.push(api)
+      return route.fulfill({ json: data[api] ?? {} })
+    })
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const drawer = width <= 960
+    const open = async () => { if (drawer) await button('選單').click() }
+    const nav = page.getByRole('navigation', { name: '主要導覽' })
+    await page.goto('http://localhost/login')
+    await page.getByLabel('租戶代碼').waitFor()
+    await capture('login')
+    if (width === 390 || width === 1440) expect(await focusWalk(page)).toEqual([])
+    await page.getByLabel('租戶代碼').fill('demo')
+    await page.getByLabel('帳號', { exact: true }).fill('invalid')
+    const password = page.getByLabel('密碼', { exact: true })
+    await password.fill('synthetic')
+    await button('本機登入').click()
+    await expect(page.getByRole('alert')).toContainText('登入失敗')
+    await expect(password).toHaveValue('')
+    await capture('error')
+    await page.getByLabel('帳號', { exact: true }).fill('demo')
+    await password.fill('synthetic')
+    await button('本機登入').click()
+    const first = page.getByRole('link', { name: 'CS-1042' })
+    await expect(first).toBeVisible()
+    await capture('home')
+    if (width === 390 || width === 1440) {
+      expect(await focusWalk(page)).toEqual([])
+      await page.evaluate(() => window.scrollTo(0, 0))
+    }
+    if (drawer) {
+      await open()
+      await capture('drawer')
+      await page.keyboard.press('Escape')
+      await expect(button('選單')).toBeFocused()
+      await open()
+      await page.mouse.click(width - 10, 200)
+      await expect(nav).toBeHidden()
+    } else {
+      await expect(page.locator('#sidebar')).toHaveCSS('width', width >= 1280 ? '248px' : '68px')
+      if (width >= 1280) await button('收合側欄').click()
+      await capture('rail')
+      await button('更多功能').click()
+      await capture('railmenu')
+      await page.locator('header strong').click()
+      await expect(page.locator('#extra')).toBeHidden()
+      await page.keyboard.press('Tab')
+      await nav.getByLabel('案件中心').focus()
+      await expect(nav.getByText('案件中心')).toBeVisible()
+      await button('展開側欄').click()
+      await page.reload()
+      await expect(page.locator('#sidebar')).toHaveCSS('width', '248px')
+    }
+    await open()
+    await button('更多功能').click()
+    await expect(page.locator('#extra')).not.toContainText('成員管理')
+    await expect(page.locator('#extra')).toContainText('站點設定')
+    await capture('menu')
+    await page.keyboard.press('Escape')
+    await expect(button('更多功能')).toBeFocused()
+    await nav.getByLabel('新增報案').click()
+    await expect(page.getByLabel('操作描述')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '新增報案', exact: true })).toBeFocused()
+    await capture('intake')
+    await page.getByLabel('操作描述').fill(rows[0]!.summary)
+    await button('受理').click()
+    await expect(page.getByRole('heading', { name: /已受理/ })).toBeVisible()
+    await open()
+    await page.getByRole('link', { name: 'Charlotte 首頁' }).click()
+    await page.getByRole('button', { name: /^緊急/ }).click()
+    await expect(page.locator('tbody tr')).toHaveCount(1)
+    await first.click()
+    await expect(page.getByRole('heading', { name: rows[0]!.summary })).toBeVisible()
+    await capture('detail')
+    await open()
+    await button('更多功能').click()
+    await page.getByLabel('外觀設定').selectOption('dark')
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await page.keyboard.press('Escape')
+    if (drawer) await page.keyboard.press('Escape')
+    await capture('dark')
+    await open()
+    await button('更多功能').click()
+    await button('登出').click()
+    await expect(button('本機登入')).toBeVisible()
+    if (width === 1440) {
+      user.roles = ['admin']
+      user.permissions = ['members:manage', 'audit:read']
+      await page.getByLabel('租戶代碼').fill('demo')
+      await page.getByLabel('帳號', { exact: true }).fill('demo')
+      await password.fill('synthetic')
+      await button('本機登入').click()
+      await expect(nav.getByLabel('日誌來源管理')).toBeVisible()
+      await expect(nav.getByLabel('案件中心')).toHaveCount(0)
+      await button('更多功能').click()
+      await expect(page.locator('#extra')).toContainText('成員管理')
+      await expect(page.locator('#extra')).not.toContainText('通知')
+      await capture('admin')
+    }
+    expect(errors).toEqual([])
+  })
+}
