@@ -13,6 +13,7 @@ const route = useRoute()
 const more = shallowRef(false)
 const trigger = useTemplateRef('trigger')
 const panel = useTemplateRef('panel')
+const signout = useTemplateRef('signout')
 const sidebar = useTemplateRef('sidebar')
 const groups = computed(() => [
   { title: '工作區', links: [
@@ -39,6 +40,15 @@ function dismiss(restore = true) {
 function escape() {
   if (more.value) dismiss()
   else emit('close')
+}
+function cycleDrawer(event: KeyboardEvent) {
+  if (!props.drawer || event.ctrlKey || event.altKey || event.metaKey) return
+  const first = sidebar.value?.querySelector('a')
+  const last = signout.value ?? trigger.value
+  if (event.target !== (event.shiftKey ? first : last)) return
+  event.preventDefault()
+  if (event.shiftKey) last?.focus()
+  else first?.focus()
 }
 function outside(event: Event) {
   const target = event.target as Node
@@ -67,7 +77,7 @@ onUnmounted(() => {
 
 <template>
   <div v-if="drawer" class="shade" @click="emit('close')"></div>
-  <aside id="sidebar" ref="sidebar" :class="{ drawer }" @keydown.esc.prevent="escape">
+  <aside id="sidebar" ref="sidebar" :class="{ drawer }" @keydown.tab="cycleDrawer" @keydown.esc.prevent="escape">
     <RouterLink class="brand" to="/" aria-label="Charlotte 首頁" @click="navigate">
       <img src="/brand/mark.svg" width="38" height="38" alt=""><span>Charlotte</span>
     </RouterLink>
@@ -101,7 +111,7 @@ onUnmounted(() => {
       <div class="group">個人</div>
       <RouterLink v-if="session.canRead" to="/notifications" @click="navigate"><UiIcon name="bell" />通知</RouterLink>
       <ThemeSelect label="外觀設定" />
-      <button class="signout" @click="emit('logout')"><UiIcon name="logout" />登出</button>
+      <button ref="signout" class="signout" @click="emit('logout')"><UiIcon name="logout" />登出</button>
     </div>
   </aside>
 </template>

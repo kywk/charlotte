@@ -40,6 +40,11 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
         expect(req.postDataJSON().description).toBe(rows[0]!.summary)
         return route.fulfill({ status: 201, json: { record: rows[0], nextStep: '核對申請紀錄' } })
       }
+      if (api === '/cases/0/replies' && req.method() === 'POST') {
+        if (req.headers()['if-match'] !== `"${rows[0]!.version}"`) return route.fulfill({ status: 412, json: {} })
+        rows[0]!.version++
+        return route.fulfill({ json: {} })
+      }
       if (api === '/me/preferences' && req.method() === 'PUT') {
         return route.fulfill({ json: { ...req.postDataJSON(), version: 2 } })
       }
@@ -61,21 +66,23 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     const drawer = width <= 960
     const open = async () => { if (drawer) await button('選單').click() }
     const nav = page.getByRole('navigation', { name: '主要導覽' })
+    if (width === 1440) await page.clock.install()
     await page.goto('http://localhost/login')
     await page.getByLabel('租戶代碼').waitFor()
     await capture('login')
     if (width === 390 || width === 1440) expect(await focusWalk(page)).toEqual([])
-    await page.getByLabel('租戶代碼').fill('demo')
-    await page.getByLabel('帳號', { exact: true }).fill('invalid')
     const password = page.getByLabel('密碼', { exact: true })
-    await password.fill('synthetic')
-    await button('本機登入').click()
+    const login = async (account: string) => {
+      await page.getByLabel('租戶代碼').fill('demo')
+      await page.getByLabel('帳號', { exact: true }).fill(account)
+      await password.fill('synthetic')
+      await button('本機登入').click()
+    }
+    await login('invalid')
     await expect(page.getByRole('alert')).toContainText('登入失敗')
     await expect(password).toHaveValue('')
     await capture('error')
-    await page.getByLabel('帳號', { exact: true }).fill('demo')
-    await password.fill('synthetic')
-    await button('本機登入').click()
+    await login('demo')
     const first = page.getByRole('link', { name: 'CS-1042' })
     await expect(first).toBeVisible()
     await capture('home')
@@ -86,6 +93,12 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     if (drawer) {
       await open()
       await capture('drawer')
+      const home = page.getByRole('link', { name: 'Charlotte 首頁' })
+      await expect(home).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(button('更多功能')).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(home).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(button('選單')).toBeFocused()
       await open()
@@ -99,11 +112,10 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
       await capture('railmenu')
       await page.locator('header strong').click()
       await expect(page.locator('#extra')).toBeHidden()
-      await page.keyboard.press('Tab')
       await nav.getByLabel('案件中心').focus()
       await expect(nav.getByText('案件中心')).toBeVisible()
       await button('展開側欄').click()
-      await page.reload()
+      if (width === 1024 || width === 1440) await page.reload()
       await expect(page.locator('#sidebar')).toHaveCSS('width', '248px')
     }
     await open()
@@ -127,6 +139,30 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     await first.click()
     await expect(page.getByRole('heading', { name: rows[0]!.summary })).toBeVisible()
     await capture('detail')
+    if (width === 1440) {
+      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)))
+      rows[0]!.version++ // Another operator saved after the detail was loaded.
+      const reply = page.getByLabel('實際回覆內容')
+      const confirmed = page.getByLabel('已實際聯絡並確認回覆內容')
+      await reply.fill('已電話確認申請進度')
+      await button('帶入目前時間').click()
+      await confirmed.check()
+      await button('記錄回覆').click()
+      await expect(confirmed).not.toBeChecked()
+      await page.clock.fastForward(4000)
+      await expect(page.getByRole('status').filter({ hasText: '版本已變更' })).toBeVisible()
+      await expect(reply).toHaveValue('已電話確認申請進度')
+      await confirmed.check()
+      await button('記錄回覆').click()
+      const saved = page.getByRole('status').filter({ hasText: '已儲存。' })
+      await expect(saved).toBeVisible()
+      await page.clock.fastForward(2999)
+      await expect(saved).toBeVisible()
+      await page.clock.fastForward(1)
+      await expect(saved).toBeHidden()
+      await page.clock.resume()
+      await page.evaluate(() => window.scrollTo(0, 0))
+    }
     await open()
     await button('更多功能').click()
     await page.getByLabel('外觀設定').selectOption('dark')
@@ -136,15 +172,19 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     await capture('dark')
     await open()
     await button('更多功能').click()
+    if (width === 390) {
+      await button('登出').focus()
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('link', { name: 'Charlotte 首頁' })).toBeFocused()
+      await expect(page.locator('#extra')).toBeHidden()
+      await button('更多功能').click()
+    }
     await button('登出').click()
     await expect(button('本機登入')).toBeVisible()
     if (width === 1440) {
       user.roles = ['admin']
       user.permissions = ['members:manage', 'audit:read']
-      await page.getByLabel('租戶代碼').fill('demo')
-      await page.getByLabel('帳號', { exact: true }).fill('demo')
-      await password.fill('synthetic')
-      await button('本機登入').click()
+      await login('demo')
       await expect(nav.getByLabel('日誌來源管理')).toBeVisible()
       await expect(nav.getByLabel('案件中心')).toHaveCount(0)
       await button('更多功能').click()
