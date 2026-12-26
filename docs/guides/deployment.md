@@ -9,12 +9,36 @@
 | systemd | `charlotte.service` | `charlotte-api.service` 加上多個 `charlotte-worker@<埠>.service` |
 | Compose | `COMPOSE_PROFILES=single` | `COMPOSE_PROFILES=split`，以 `CHARLOTTE_WORKERS` 指定 Worker 數量 |
 
+## 離線預檢與本機 CI
+
+在乾淨的候選版本隔離副本根目錄執行。只需 Python 3.9 以上及 Bash。
+
+```bash
+python3 -I -B deploy/preflight.py
+```
+
+成功回傳 0 並列出 schema 版本。失敗先修正提示的檔案再重跑。預檢讀取目前副本的公開檔案，檢查 Bash 語法、範本與打包輸入是否存在、三種 systemd 入口、映像摘要、Raggle 釘版格式及遷移序列與就緒檢查的一致性。它不載入環境設定檔、不寫檔、不連網，也不啟動 Docker。調整就緒 SQL 排版時請同步核對預檢比對式。
+
+本機 CI 可在[隔離環境](verification.md)設定好快取、Go 版本與相依套件後執行下列命令。首次取得模組需要網路。評測採合成答案，不呼叫模型。
+
+```bash
+python3 -I -B deploy/preflight.py &&
+  go test -mod=readonly -count=1 ./internal/sla ./internal/retention ./internal/routing ./tests/evaluation
+```
+
+這兩步不會發布。仍須確認候選 commit 與副本一致、工具版本符合、Raggle 物件可讀，再製作發布包。預檢無法確認主機權限、實際設定、映像可取得性或服務連線。正式放行前另做[發布包驗收](#驗收發布包)與私有試點。
+
 ## 製作與核對發布包
 
 在 `~/workspace` 內的工作樹執行，PATH 須有[版本檔](../../.tool-versions)指定的 Go 與 Node。`RAGGLE_CHECKOUT` 指向 [Raggle](https://github.com/kywk/raggle) 的 Git 目錄。發布包固定收錄 [versions.sh](../../deploy/versions.sh) 指定的 commit，不受該目錄目前的分支影響。
 
 ```bash
-export RAGGLE_CHECKOUT=<Raggle 目錄>
+# 預先將 RAGGLE_CHECKOUT 設為 Raggle 的實體絕對路徑
+export RAGGLE_CHECKOUT
+: "${RAGGLE_CHECKOUT:?請設定 Raggle 目錄}"
+set -e
+source deploy/versions.sh
+git -C "$RAGGLE_CHECKOUT" cat-file -e "$RAGGLE_COMMIT:raggle"
 bash deploy/release.sh            # 預設使用目前的 commit，產出於 .local/release
 (cd .local/release && shasum -a 256 -c SHA256SUMS)
 ```
@@ -108,6 +132,18 @@ server {
 }
 ```
 
+## 放行檢查
+
+在主機本機依實際監聽埠執行，兩項都要回傳 HTTP 200 與 `ok`。
+
+```bash
+for probe in livez readyz; do
+  curl --noproxy '*' -fsS --max-time 5 -w ' HTTP %{http_code}\n' "http://127.0.0.1:8080/$probe" || exit 1
+done
+```
+
+`livez` 確認程序能回應，`readyz` 另查資料庫及版本。分離模式逐一查 systemd Worker 實例埠，Compose 則以 `docker compose ps` 核對 Worker 數量及健康狀態。若回 503，先查資料庫及 Flyway 驗證結果，保持流量關閉。確認外部無法讀取探針及指標後，在隔離租戶用合成案驗證受理、Worker 完成及原案可讀。停用外送與付費管道，通報須由人員確認。失敗時保留去識別紀錄並依[回切](#回切)處理。
+
 ## 停止服務
 
 停止時先完成進行中的請求（最多 10 秒），再讓執行中的工作多用一個租約（30 秒）。systemd 與 Compose 都等待 60 秒才強制結束，請勿調低。
@@ -145,20 +181,23 @@ docker compose up -d --wait
 
 還原只接受空的資料庫與空的附件目錄。先在隔離環境完成，核對後再切換。
 
-1. 準備新的空目錄，指定給 `CHARLOTTE_DATA`，只啟動資料庫。
+1. 在隔離主機的發布包 `compose/` 目錄執行。先按安裝步驟備妥設定與全新的空目錄，將新資料根目錄匯出為 `CHARLOTTE_DATA`，將已驗證的備份目錄匯出為 `BACKUP_DIR`。暫用分離模式，只啟動資料庫。
 
    ```bash
+   : "${CHARLOTTE_DATA:?請匯出新目錄}" "${BACKUP_DIR:?請匯出備份目錄}"
+   export COMPOSE_PROFILES=split
    docker compose up -d --wait postgres
    ```
 
 2. 執行還原。原資料庫仍可讀取時，先重新產生權限清單。沒有清單時改用 `--no-grants`，並自行核對備份後撤回的項目。
 
    ```bash
-   export CHARLOTTE_FILES=/srv/charlotte-new/files
-   ../recovery/restore.sh /srv/backup/charlotte-<時間> --grants /srv/backup/grants.tsv
+   export CHARLOTTE_PG_EXEC="docker compose exec -T postgres"
+   export CHARLOTTE_FILES="${CHARLOTTE_DATA:?請匯出新目錄}/files"
+   ../recovery/restore.sh "${BACKUP_DIR:?請匯出備份目錄}" --grants /srv/backup/grants.tsv
    ```
 
-3. 保存畫面上的報告。還原腳本不會啟動任何服務，中途失敗時資料庫維持空白，可直接重試。
+3. 保存畫面上的報告。還原腳本不會啟動服務。若失敗，保持隔離，先核對資料庫及附件。交易提交後仍有筆數檢查與 ANALYZE，失敗時資料庫可能已有資料，附件也可能已清除。保留現場，改用另一組空庫與空目錄重做，勿直接重試或開放流量。
 4. 備份的 schema 較舊時，先執行 `docker compose run --rm migrate`。
 5. **只啟動 API**，以 `docker compose up -d --wait api` 核對案件、附件與權限。單機部署請暫時改用分離模式。
 6. 對照報告與外部系統的紀錄，確認後啟動 Worker。Worker 會立即清除已到期的資料。
@@ -228,3 +267,25 @@ bash deploy/smoke.sh <發布包> compose-versions   # 選用，確認轉接器�
 ```
 
 需要 Chrome 時設定 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`。Docker 位址池用盡時，以 `CHARLOTTE_SMOKE_SUBNET` 指定前兩段空閒網段，例如 `10.214`。systemd 部分在具特權的一次性 Linux 容器內執行。結束後只保留 `~/workspace/tests/charlotte/smoke-*/` 內的日誌。
+
+## 後續改善待辦
+
+目前可進行隔離候選包驗收。P0 未通過前暫緩正式放行，未核准的管道維持關閉，由人員核對並聯絡當班人員。既有工作沿用[任務表](../tracking/tasks.md)，以下列出判定完成所需的證據。私有試點結果只留在部署端。
+
+### P0 正式放行前
+
+- [ ] **通報與外送**　合成回條無法排除錯派或斷線後重送。依 [CH-43 第 4 階段](../tracking/handoff/start.md#ch-43-第-4-階段)取得專用租戶與核准清單，以同一合成案確認撤權後及跨團隊讀取均遭拒，代班、逾期升級與認領都能在原案對帳。逐一驗證擬啟用的直連模型、A2A、Corgi 與多模態辨識，送件後模擬斷線，核對回條與投遞紀錄無重送，經另一人複核才開放。
+- [ ] **資料與入口權限**　[Compose 範本](../../deploy/compose/compose.yaml)共用資料庫初始化、遷移與應用帳號，應用程式可能取得管理權。分離管理、遷移、備份與執行角色，實測執行角色可處理案件，但無法管理角色或連入其他資料庫。依[對外提供服務](#對外提供服務)確認 TLS 有效、外部無法存取三個維運端點、未授權帳號無法讀取機密檔，且掃描不合格的附件遭拒。
+- [ ] **還原一致性**　[還原腳本](../../deploy/restore.sh)在提交後才核對附件筆數，查詢失敗可能清掉已解開的附件，留下缺檔案件。將筆數檢查移入交易，提交結果不明時保留附件。以實際儲存後端演練提交前失敗、提交時斷線與提交後失敗，確認筆數不符會回滾、已提交或結果不明時不刪檔。依[還原程序](#還原)在隔離環境逐案核對附件及最新撤權清單，記錄可容忍的資料損失與復原時間，符合目標後才切換。
+
+### P1 候選包與試點
+
+- [ ] **目標主機與負載**　其他架構的合成結果無法排除主機權限不足或尖峰積壓。依[試點前確認事項](../tracking/handoff/start.md#試點前由部署端確認)，在目標原生 Linux 主機（選用 amd64 時須用該架構實機）完成[發布包驗收](#驗收發布包)、升級及[回切](#回切)。使用 systemd 時驗證強化設定下的事發版本查證與主機工具備份還原，使用 S3 時核對同時點物件。確認代理會中斷過慢的上傳、隔離網路外無法連入 clamd。依[通報試點規格](../requirements/fault-routing.md)記錄尖峰與夜間等待分布、錯派率、P90 認領時間及人工接手結果，逐項比對試點目標。
+
+### P2 預檢自動化
+
+- [ ] **降低格式誤判**　[離線預檢](../../deploy/preflight.py)比對映像與就緒 SQL 文字，排版變動可能誤報。讓預檢與就緒檢查共用一份 schema 清單，將既有七種負例納入固定回歸。驗收時僅改排版須通過，逐一注入 Bash 語法錯誤、映像不符、範本缺失、就緒版本不符、遷移缺號、systemd 角色錯置及 Raggle 釘版異常均須失敗。若導入 CI，分開執行無機密預檢與隔離整合驗收，發布仍由人工決定。
+
+### 本次驗證範圍
+
+[發布預檢紀錄](../tracking/handoff/start.md#發布預檢)涵蓋 V13 靜態檢查與四套件九項合成測試，另已個別驗證七種預檢負例。本輪未打包或安裝，未跑完整整合、瀏覽器、容器、資料庫遷移、實際探針或備份還原，也未接外部知識服務、真實模型或身分提供者，未量測現場負載。合成分數無法推論模型準確率，探針成功也無法證明 Worker 已完成案件。
