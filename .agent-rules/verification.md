@@ -1,7 +1,6 @@
 # 成果驗收
 
-[主規範](../AGENTS.md) · [驗收指南](../docs/guides/verification.md)
+依[批次計畫](../docs/tracking/implementation-plan.md)與[重播指南](../docs/guides/verification.md)驗證。執行前核對[測試與產物路徑](../AGENTS.md)。
 
-按[批次計畫](../docs/tracking/implementation-plan.md)及[合成矩陣](../docs/requirements/acceptance.md)重播，記錄輸入、結果與缺口。第 1–7 批範圍為 C1–C40，含故障定位與通報的最終公開驗收須涵蓋 C1–C60，不得略過。局部驗證須列出實際範圍。文件、契約檢查與產品整合測試分開回報。
-
-所有測試與產物在執行主機真實的 `~/workspace/` 下。需要專案的私有相對目錄時，在該處建立隔離工作副本，再使用副本的 local/ 或 .local/。先核對實體路徑，禁止寫回同步目錄。
+- 完整展示沿用[同案驗收主線](../docs/requirements/acceptance.md#一條跨批次的驗收主線)。完整公開驗收須涵蓋[合成矩陣](../docs/requirements/acceptance.md)全部案例，零略過。
+- 文件、契約與產品整合分開回報。列出輸入、結果、替身、未驗範圍與缺口。合成結果不得代替[私有試點](../docs/requirements/fault-routing.md)。

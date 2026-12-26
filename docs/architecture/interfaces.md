@@ -15,14 +15,15 @@
 | `POST /intake/parse`、`/drafts` | 解析訊息供確認。草稿可新增、查詢、整份替換、捨棄。只有原作者可存取。 |
 | `/cases`、`/cases/summary`、`/cases/{id}` | 建案、清單及詳情。可依案號、摘要、外部編號、角色範圍內的團隊與承辦人、系統、優先級、狀態、進度與受理期間查詢。due 可用 first、resolution、overdue 篩選首次、處理或任一逾期。view 可用 mine、unclaimed、urgent、soon、overdue、reply 列出待辦，可與其他條件並用。summary 以相同條件回傳全部與各待辦的筆數，忽略 view。 |
 | `/cases/{id}/actions`、`/cases/{id}/replies`、`/cases/batch-assign` | 依 allowedActions 操作。回覆另記實際時間、管道與人工確認。主管批次分派以每筆 version 個別回報結果。 |
-| `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、確認候選及讀取歷次修訂。完整追蹤碼可直接查詢，前綴或錯誤碼需附事發時間。指定 candidateId 必須帶目前的 previousRunId 和 reason，不能同時補線索。 |
+| `/cases/{id}/investigations`、`/cases/{id}/investigations/{runId}` | 補件、確認候選及讀取歷次修訂。追問回答使用 `clues.callerAnswer`，保留原錯誤訊息。完整追蹤碼可直接查詢，前綴或錯誤碼需附事發時間。指定 candidateId 必須帶目前的 previousRunId 和 reason，不能同時補線索。 |
 | `POST /cases/{id}/investigations/{runId}/retry` | 工程人員傳入 reason 及選填的 sourceIds，省略時補查全部缺漏來源。回 202，沿用原調查修訂與查詢額度。 |
+| `GET /cases/{id}/similar` | count 為近 15 分鐘同系統同錯誤碼的其他可見未解案件數。impacts 另列本案或相似案件關聯的未修復異常及可見範圍。 |
 | `GET /cases/{id}/fault-graph` | 依角色取得故障候選及信心，工程師可核對授權節點與傳播關係。 |
 | `POST /cases/{id}/repair-checks` | 新追蹤碼與重測時間啟動同案新版本，回 202。讀取最新版調查的 repair.status。 |
 | `POST /cases/{id}/analysis-feedback` | 依原始調查識別碼與分析輪次記錄系統、原因與人工判斷，回 200。兩個操作均須案件版本、操作鍵、案件讀寫與證據權限。 |
 | `GET /cases/{id}/routing` | 預覽當班團隊、角色、有效期與升級時程。manual 為真時改由人工協調。 |
 | `GET /routing/directory`、`PUT /routing/directory`、`PUT /routing/rotations` | 管理責任規則及輪班，兩者共用目錄修訂。 |
-| `GET /cases/{id}/pages`、`POST /cases/{id}/pages` | 查閱通報或由客服帶預覽 token、理由與案件版本確認站內通知。 |
+| `GET /cases/{id}/pages`、`POST /cases/{id}/pages` | 查閱通報或由客服帶預覽 token、理由與案件版本確認站內通知。已有未修復關聯時必填 `incidentId`，同異常同團隊待處理或已認領時不重送。 |
 | `POST /cases/{id}/pages/{pageId}/claim`、`cancel`、`review` | 同一通報下的認領、撤銷及正確性裁定，使用通報版本。見[操作規則](../guides/operations.md#值班通報)。 |
 | `/log-sources`、`/log-sources/{id}`、`POST /log-sources/{id}/test` | 管理員以 `sources:manage` 新增、查閱、PATCH 及停用[授權來源](../guides/operations.md)。連線測試只帶操作鍵和必要的授權表頭，回傳 ok、message 與 elapsedMs。 |
 | `/incidents`、`/incidents/{id}`、`/cases/{id}/incident-suggestions` | 查閱團隊異常及關聯提示。status 可用 active 列出所有未修復的異常。工程角色可登記、更新、透過異常下的 cases 子資源確認或解除關聯。轉為 fixed 時通知關聯案件的承辦人。 |

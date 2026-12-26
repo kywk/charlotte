@@ -2,11 +2,7 @@
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)
 
-第 8–13 批的[發版取證、故障定位與通報流程](fault-routing.md)依租戶啟用，預設關閉。
-
-[AI 分析](analysis.md)依授權證據提供初判與建議回覆。[故障定位](fault-routing.md)依事件與傳播關係找出疑似來源，獨立於模型。責任目錄與班表提供窗口，客服確認後才由 Worker 投遞站內通報。見[同案操作](workbench.md#從客服報案到值班認領)。
-
-本頁描述已確認的[新版需求](../requirements/spec.md)。[重建決策](../adr/0002-rebuild-service.md)允許捨棄舊程式與資料。[第 1 批](../tracking/devlog/phase-1.md)已交付 Go API、Worker、租戶身分與 Vue 登入工作台。[第 2 批](../tracking/devlog/phase-2.md)加入 LDAP、案件受理、工作流程、期限與異常關聯。[第 3 批](../tracking/devlog/phase-3.md)由 Worker 查詢獲准的[多座日誌](log-sources.md)，分開記錄入口和下游完整度。[第 4 批](../tracking/devlog/phase-4.md)接入 Bloodhound 成品與 Raggle，工程師按事件查證事發版本。[第 5 批](../tracking/devlog/phase-5.md)接入三種分析管道、受限補查、引用重驗與唯讀 MCP。[第 6 批](../tracking/devlog/phase-6.md)加入附件辨識、案例知識、通知外送、統計與保存期限。[第 7 批](../tracking/devlog/phase-7.md)補齊九畫面的鍵盤與窄螢幕操作、個人偏好、[正式部署](../guides/deployment.md)、觀測與復原。
+[主規格](../requirements/spec.md)定義產品行為。[AI 分析](analysis.md)依授權證據提供初判與建議回覆。[故障定位與通報](fault-routing.md)依租戶啟用，預設關閉。定位依事件與傳播關係獨立運作，無須等待模型。見[同案操作](workbench.md#從客服報案到值班認領)。
 
 ```mermaid
 flowchart TD
@@ -32,6 +28,14 @@ flowchart TD
   Events --> Evidence["案件證據與缺口"]
   Resolve --> Evidence
   Evidence --> Cases
+  Evidence --> Fault["定位疑似來源與缺口"]
+  Fault --> Route{"有唯一首選與合格當班窗口？"}
+  Route -->|否| Manual["人工協調"]
+  Route -->|是| Preview["客服核對預覽與升級時程"]
+  Preview -->|確認並重驗| Page["Worker 投遞站內通報"]
+  Page -->|未認領| Escalate["按時升級，耗盡轉人工"]
+  Page -->|值班人員認領| Claim["停止升級，客服在原案回查"]
+  Claim --> Cases
   KB["獲准的歷史案例"] -->|僅供參考| Filter["授權與遮罩"]
   Evidence --> Filter
   Filter --> AI["選定的模型或 Agent"]
@@ -53,7 +57,7 @@ Go 後端負責[案件與系統異常](../adr/0001-cases-and-incidents.md)、調
 |---|---|---|
 | 報案 | 受理描述與線索，保留事發時間、時區與受理時間 | 畫面追蹤碼、完整 Trace ID、畫面錯誤碼及說明 |
 | 追蹤 | 查閱案件，指派、補件、記錄處理、回覆、結案及重開 | 人員處理進度與自動調查進度 |
-| 關聯異常 | 讓多筆案件指向同一系統異常 | 共同問題與個別案件的回覆歷程 |
+| 關聯異常 | 提示相似報案，工程確認後共用異常與通報 | 共同問題與個別案件的回覆歷程 |
 | 查證 | 提供候選、調查修訂、證據、分析與缺口 | 客服可見的內容與工程師可查證的來源 |
 | 回覆 | 供人員確認建議回覆並記錄實際說明 | 初步研判、建議回覆與已回覆內容 |
 

@@ -4,11 +4,6 @@
 
 ```text
 ./
-├── .agent-rules/
-│   ├── project-structure.md  # 目錄職責
-│   ├── tech-stack.md  # 技術選型
-│   ├── tracking.md  # 工作追蹤
-│   └── verification.md  # 成果驗收
 ├── adapters/  # Raggle 授權查詢與正式建置驗證
 ├── fixtures/raggle/  # 一次性資料庫與合成服務發布
 ├── cmd/charlotte/  # api、worker、all 入口
@@ -33,15 +28,6 @@
 ├── web/  # Vue 工作台、型別化用戶端、瀏覽器驗收與 Go 內嵌
 │   ├── src/case/  # 案件頁的讀取、操作、回覆、補件與重試
 │   └── e2e/  # Chrome 流程
-├── tests/service/  # 實際程序、合成身分與 HTTP 驗收
-├── docs/
-│   ├── adr/  # 已確認的架構決策
-│   ├── architecture/  # 架構與介面
-│   ├── guides/  # 操作指南
-│   ├── requirements/  # 需求規格
-│   └── tracking/  # 工作追蹤
-│       ├── devlog/  # 開發驗證紀錄
-│       └── handoff/  # 狀態與交接
-├── GLOSSARY.md  # 領域詞彙
-└── AGENTS.md  # 主規範與細則索引
+├── tests/evaluation/  # 研判與值班窗口分開評測
+└── tests/service/  # 實際程序、合成身分與 HTTP 驗收
 ```

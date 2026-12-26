@@ -2,9 +2,7 @@
 
 追蹤入口為本表。[完整規格](../requirements/spec.md) · [合成驗收](../requirements/acceptance.md) · [批次計畫](implementation-plan.md) · [接手前先讀](handoff/start.md)
 
-**核心流程**　[客服報案至值班認領](../architecture/workbench.md#從客服報案到值班認領)涵蓋第 14 批[工作台](devlog/ch-55.md)與[操作連續性](devlog/ch-56.md)改版後的操作。
-
-**目前交付**　[第 7 批發布與復原](devlog/phase-7.md)已驗收，第 8–13 批[故障定位與通報](../requirements/fault-routing.md)見[第 13 批驗收紀錄](devlog/ch-52.md)。另有 CH-43 的最後階段，見[接手前先讀](handoff/start.md)。CH-15 是規格主項，CH-16–CH-18 承接訪談紀錄中的設計工作。CH-01–CH-14 是 Python 原型歷程，程式已移除。
+**目前交付**　[第 16 批多案協作](devlog/ch-63.md)已完成合成驗收。[CH-43 真實服務與部署端試點](handoff/start.md)仍待驗。CH-01–CH-14 是已移除的 Python 原型歷程。
 
 - `ready-for-agent` 可領取，`planned` 待依賴，`active` 已領，`blocked` 有具體阻塞，`done` 已有驗收紀錄。領取後寫執行人、日期與證據連結。
 - 依賴欄使用 CH 編號。依賴完成後才轉可領取。主責表示工作角色，可由同一 Agent 依序完成。提交與驗收按[專案細則](../../.agent-rules/tracking.md)執行。
@@ -63,7 +61,7 @@
 
 ## 客服聯絡說明與修復交接
 
-2026-12-25，Codex 接續 CH-51、CH-56。範圍含[客服調查進度、呼叫經過及交接](../architecture/workbench.md#從客服報案到值班認領)、故障圖客服投影與同案通報。驗證範圍見[交接](handoff/start.md#核心流程驗證)。
+2026-12-25，Codex 接續 CH-51、CH-56。範圍含[客服調查進度、呼叫經過及交接](../architecture/workbench.md#從客服報案到值班認領)、故障圖客服投影與同案通報。驗證範圍見[同案補驗](devlog/ch-56.md#客服同案流程補驗)。
 
 ## 領取與交接
 
