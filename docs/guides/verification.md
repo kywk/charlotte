@@ -2,6 +2,16 @@
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
+## 第 16 批多人報案與共同異常
+
+依下方隔離副本與空庫方式準備 V13、內嵌前端和 Chrome，設定 CHARLOTTE_DATABASE_URL、CHARLOTTE_BIN、CHARLOTTE_BROWSER=1。使用合成資料重播 C64–C66，通報測試另涵蓋 C54–C56。
+
+```sh
+go test -count=1 -tags integration -parallel 1 -v ./tests/service -run '^Test(CaseFormsWorkbench|SimilarReports|FaultPagesC54C56|SharedIncidentWorkbench)$'
+```
+
+只錄製三案交接時，安裝與前端鎖定版 Playwright 相容的 FFmpeg，將 CHARLOTTE_FILM 指向隔離工作樹內的 .local/film 絕對路徑，單跑 TestSharedIncidentWorkbench。錄影模式會延長模擬模型等待時間並在畫面下方加上角色說明。產物 Charlotte.webm 不入版控。
+
 ## 第 15 批研判與修復驗證
 
 依[評測說明](../../tests/evaluation/README.md)重播合成答案並確認反例會被拒絕。C62–C63 沿用下方隔離副本、V13 空庫、內嵌前端執行檔、CHARLOTTE_DATABASE_URL、CHARLOTTE_BIN 與 CHARLOTTE_BROWSER=1。使用 Chrome 時設定 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome。

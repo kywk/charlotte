@@ -430,14 +430,7 @@ func faultFlow(t *testing.T, checkAPI bool) {
 		labels = `{"a":"受理","b":"申請","c":"驗證"}`
 	}
 	t.Setenv("CHARLOTTE_FAULT_LABELS", `{"`+t.Name()+`":`+labels+`}`)
-	var sites []*chainSite
-	for i, name := range []string{"a", "b", "c", "d"} {
-		site := chainEntry(name)
-		for k, v := range map[string]string{"service": name, "eventId": name, "spanId": name, "parentSpanId": []string{"", "a", "b", "a"}[i], "failureKind": []string{"report", "wrapper", "exception", ""}[i], "causeSpanId": []string{"b", "c", "", ""}[i], "operation": name + ":POST /apply", "outcome": []string{"error", "error", "error", "ok"}[i]} {
-			site.event[k] = v
-		}
-		sites = append(sites, site)
-	}
+	sites := sharedFaultSites()
 	base, password := setupLogAPI(t, "all", sites...)
 	alice, dev := caseBrowser(t, base, password, "alice"), caseBrowser(t, base, password, "dev")
 	var d caseDetail
@@ -493,4 +486,16 @@ func faultFlow(t *testing.T, checkAPI bool) {
 	admin.caseJSON(disable, nil, 200)
 	dev.caseJSON(dev.caseRequest(c.path+"/fault-graph", "", "", nil), nil, 404)
 	alice.caseJSON(alice.caseRequest(c.path+"/fault-graph", "", "", nil), nil, 404)
+}
+
+func sharedFaultSites() []*chainSite {
+	var sites []*chainSite
+	for i, name := range []string{"a", "b", "c", "d"} {
+		site := chainEntry(name)
+		for k, v := range map[string]string{"service": name, "eventId": name, "spanId": name, "parentSpanId": []string{"", "a", "b", "a"}[i], "failureKind": []string{"report", "wrapper", "exception", ""}[i], "causeSpanId": []string{"b", "c", "", ""}[i], "operation": name + ":POST /apply", "outcome": []string{"error", "error", "error", "ok"}[i]} {
+			site.event[k] = v
+		}
+		sites = append(sites, site)
+	}
+	return sites
 }
