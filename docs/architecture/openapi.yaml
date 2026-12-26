@@ -872,7 +872,7 @@ paths:
               properties:
                 reason: {type: string}
                 token: {type: string}
-                incidentId: {type: string}
+                incidentId: {type: string, description: 已關聯未修復異常時必填，同異常同團隊已通報或已認領時拒絕重送。}
       responses:
         '200': {description: 通報清單或通報操作結果}
         '409': {description: stale_preview 或 page_conflict}

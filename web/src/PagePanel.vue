@@ -18,11 +18,15 @@ const lead = computed(() => session.user?.roles.some(r => ['support_lead','engin
 const engineering = computed(() => session.user?.roles.some(r => ['engineer','engineering_lead'].includes(r)))
 // Claiming the case changes the preview token, but keeps the same investigation draft.
 const investigation = computed(() => [path.value, props.run, props.revision].join('/'))
-watch(investigation, () => { reason.value = ''; incident.value = '' })
+watch(investigation, () => { reason.value = ''; incident.value = unresolved.value.length === 1 ? unresolved.value[0].id : '' })
 const { data, busy, error, notice, save, reload, refresh } = useDetail(() => investigation.value + '/' + props.caseVersion, async signal => {
   const [route, pages] = await Promise.all([json<Preview>(props.path + '/routing',{signal}),json<PageRecord[]>(path.value,{signal})])
   return { route, pages }
 }, refused => { if (refused) { reason.value = ''; incident.value = '' } }, {409:'通報或班表已變更，請更新狀態後再核對。'})
+const unresolved = computed(() => props.incidents.filter(i => i.status !== 'fixed'))
+watch(unresolved, items => {
+  if (!items.some(i => i.id === incident.value)) incident.value = items.length === 1 ? items[0].id : ''
+}, { immediate: true })
 const active = computed(() => data.value?.pages.find(p => ['pending','manual','waiting'].includes(p.state)))
 const preview = computed(() => data.value?.route)
 const timer = setInterval(() => {
@@ -49,6 +53,7 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
     <div class="bar"><h2><UiIcon name="bell" /> 值班通報</h2><ElButton text :disabled="busy" aria-label="更新通報狀態" title="更新通報狀態" @click="reload()"><UiIcon name="refresh" /></ElButton></div>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <template v-if="preview && data">
+      <p v-if="data.pages.some(p => p.incidentId && p.state !== 'cancelled' && unresolved.some(i => i.id === p.incidentId))">此異常已有共用通報，請追蹤認領狀態，無須重送。</p>
       <template v-if="active">
         <strong class="recipient">{{ active.team }} · {{ states[active.state] }}</strong>
         <p v-if="active.sent">第 {{ active.level + 1 }} 級 · {{ active.received ? '已送達（已讀回條）' : '已送出，尚無已讀回條' }}</p>
@@ -67,12 +72,12 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
           <li v-for="m in preview.minutes" :key="m">{{ m ? m+' 分' : '立即' }}</li>
         </ol>
         <p class="sub">未認領才逐級通知，案件承辦不變。</p>
-        <label v-if="incidents.length">共用異常<select v-model="incident"><option value="">只通報本案</option>
-          <option v-for="item in incidents.filter(i=>i.status!=='fixed')" :key="item.id" :value="item.id">{{ item.title }}</option>
+        <label v-if="unresolved.length">共用異常<select v-model="incident"><option disabled value="">請選擇已核對的異常</option>
+          <option v-for="item in unresolved" :key="item.id" :value="item.id">{{ item.title }}</option>
         </select></label>
         <ElButton v-if="contact && contact.length <= 300" :disabled="busy || !!reason" @click="reason = contact">帶入聯絡說明</ElButton>
         <label>通報理由<textarea v-model.trim="reason" rows="2" maxlength="300" placeholder="說明已核對的線索及需要協助的事項"></textarea></label>
-        <ElButton type="primary" :disabled="busy || !reason || preview.revision !== revision || preview.runId !== run" @click="confirm">確認通知值班人員</ElButton>
+        <ElButton type="primary" :disabled="busy || !reason || (unresolved.length > 0 && !incident) || preview.revision !== revision || preview.runId !== run" @click="confirm">確認通知值班人員</ElButton>
       </template>
       <p class="history" v-for="p in data.pages.filter(p=>p!==active)" :key="p.id">{{ p.team }} · {{ states[p.state] }}
         {{ p.claimedBy }} {{ new Date(p.claimedAt ?? p.confirmedAt).toLocaleString('zh-TW') }}

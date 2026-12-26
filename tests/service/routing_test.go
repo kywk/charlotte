@@ -154,13 +154,20 @@ func verifyPage(t *testing.T, c chainCase, admin client, oldToken string) {
 	if stats.Paging.Correct != 1 || stats.Paging.Undecided != 1 || stats.Paging.P90Seconds == nil {
 		t.Fatal(stats)
 	}
-	incident := linkIncident(t, c.dev, []string{detail.Record.ID})
+	peer := report(c.alice, "shared-peer", "portal", "E-17")
+	incident := linkIncident(t, c.dev, []string{detail.Record.ID, peer.Record.ID})
+	confirm(p.Token, "omit-incident", 409)
 	body := map[string]string{"token": p.Token, "reason": "共用異常", "incidentId": incident.ID}
 	c.alice.caseJSON(c.alice.caseRequest(path, "common", tag, body), nil, 200)
 	c.alice.caseJSON(c.alice.caseRequest(path, "repeat-common", tag, body), nil, 409)
 	eventually(t, func() bool { read(); return len(list) == 3 && list[0].Sent })
 	db := database(t)
 	shared := list[0].ID
+	var related []page
+	c.alice.caseJSON(c.alice.caseRequest("/cases/"+peer.Record.ID+"/pages", "", "", nil), &related, 200)
+	if len(related) != 1 || related[0].ID != shared {
+		t.Fatal(related)
+	}
 	advance := func(minutes int) {
 		_, err := db.Exec(t.Context(), `WITH due AS (UPDATE fault_pages SET confirmed_at=now()-$3::int*interval '1 minute'
  WHERE tenant_id=$1 AND id=$2 RETURNING job_id) UPDATE jobs SET run_at=now() WHERE tenant_id=$1 AND id IN(SELECT job_id FROM due)`, t.Name(), shared, minutes)

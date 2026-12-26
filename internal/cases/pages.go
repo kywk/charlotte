@@ -137,9 +137,29 @@ func confirmPage(q *request) (result, error) {
 	if input.Incident != "" {
 		var found string
 		err = q.tx.QueryRow(q.ctx, `SELECT i.id FROM incident_cases l JOIN incidents i ON i.tenant_id=l.tenant_id AND i.id=l.incident_id
-   WHERE l.tenant_id=$1 AND l.case_id=$2 AND i.id=$3 AND i.status<>'fixed' FOR SHARE OF i,l`, tenant, f.ID, input.Incident).Scan(&found)
+   WHERE l.tenant_id=$1 AND l.case_id=$2 AND i.id=$3 AND i.status<>'fixed' FOR UPDATE OF i,l`, tenant, f.ID, input.Incident).Scan(&found)
 		if err != nil {
 			return result{}, err
+		}
+		var claimed bool
+		err = q.tx.QueryRow(q.ctx, `SELECT EXISTS(SELECT FROM fault_pages WHERE tenant_id=$1 AND team_id=$2 AND incident_id=$3 AND state='claimed')`, tenant, p.Team, input.Incident).Scan(&claimed)
+		if err != nil {
+			return result{}, err
+		}
+		if claimed {
+			return result{}, fail(409, "page_conflict")
+		}
+	} else {
+		// Never silently switch a case-only preview to a shared notification.
+		var linked bool
+		err = q.tx.QueryRow(q.ctx, `SELECT EXISTS(SELECT FROM incident_cases l JOIN incidents i
+ ON (i.tenant_id,i.id)=(l.tenant_id,l.incident_id)
+ WHERE l.tenant_id=$1 AND l.case_id=$2 AND i.status<>'fixed')`, tenant, f.ID).Scan(&linked)
+		if err != nil {
+			return result{}, err
+		}
+		if linked {
+			return result{}, fail(409, "page_conflict")
 		}
 	}
 	var job int64
