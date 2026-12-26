@@ -46,4 +46,11 @@ export function stamp(at = new Date()) {
 }
 
 /** Date and time to the second, for records. */
-export const exact = (value?: string) => value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '未設定'
+const seconds = new Intl.DateTimeFormat('zh-TW', {
+  year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false,
+})
+export function exact(value?: string) {
+  if (!value) return '未設定'
+  const at = Date.parse(value)
+  return Number.isNaN(at) ? 'Invalid Date' : seconds.format(at)
+}

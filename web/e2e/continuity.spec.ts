@@ -106,6 +106,13 @@ test('較舊的待辦不在第一頁時仍計入並列出，數量失敗不影�
   await expect(page.getByText('數量暫時無法讀取')).toBeVisible()
   await expect(page.getByRole('table').getByRole('link')).toHaveCount(50)
   await expect(page.getByRole('button', { name: '載入更多' })).toBeVisible()
+  await page.unroute('**/api/v1/cases/summary?*')
+  let reads = 0
+  page.on('request', request => { if (/\/api\/v1\/cases\?/.test(request.url())) reads++ })
+  await page.getByRole('button', { name: '重試讀取數量' }).click()
+  await expect(page.getByRole('button', { name: '待認領 51' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('數量暫時無法讀取')).toBeHidden()
+  expect(reads).toBe(0)
 })
 
 test('慢速查詢時保留現有清單，失敗時不冒充新結果', async ({ page }) => {

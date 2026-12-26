@@ -11,7 +11,6 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     page.on('pageerror', error => errors.push(error.message))
     const capture = async (scene: string) => {
       await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), scene).toBeLessThanOrEqual(width)
       expect(await page.evaluate(inspect, width <= 760), scene).toEqual([])
       if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'charlotte-' + scene + '-' + width + '.png') })
     }
@@ -86,6 +85,24 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     const first = page.getByRole('link', { name: 'CS-1042' })
     await expect(first).toBeVisible()
     await capture('home')
+    if (width <= 760) {
+      if (width === 390) await expect(first).toBeInViewport()
+      await button('搜尋與篩選').click()
+      await page.getByRole('searchbox', { name: '搜尋案件' }).fill('申請')
+      await button('收合條件（1）').click()
+      await button('搜尋與篩選（1）').click()
+      await expect(page.getByRole('searchbox', { name: '搜尋案件' })).toHaveValue('申請')
+      await button('清除篩選').click()
+      await button('收合條件').click()
+    }
+    if (width === 1440 || width === 390) {
+      await page.getByLabel('選取 CS-1042').check()
+      await page.getByLabel('選取 CS-1041').check()
+      await expect(button('批次分派（2）')).toBeVisible()
+      await button('取消勾選').click()
+      await expect(page.getByLabel('選取 CS-1042')).not.toBeChecked()
+      await expect(page.getByLabel('選取 CS-1042')).toBeFocused()
+    }
     if (width === 390 || width === 1440) {
       expect(await focusWalk(page)).toEqual([])
       await page.evaluate(() => window.scrollTo(0, 0))

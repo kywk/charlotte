@@ -65,4 +65,17 @@ export const categories = {
 }
 export type Category = keyof typeof categories
 
-export const time = (value: string, timeZone?: string) => new Date(value).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23', timeZone })
+// One site formatter at a time. Switching tenants never grows a cache of zones.
+const options = { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' } as const
+const local = new Intl.DateTimeFormat('zh-TW', options)
+let site: { zone: string; formatter: Intl.DateTimeFormat } | undefined
+
+export function time(value: string, timeZone?: string) {
+  const at = Date.parse(value)
+  if (Number.isNaN(at)) return 'Invalid Date'
+  if (timeZone === undefined) return local.format(at)
+  if (site?.zone !== timeZone) {
+    site = { zone: timeZone, formatter: new Intl.DateTimeFormat('zh-TW', { ...options, timeZone }) }
+  }
+  return site.formatter.format(at)
+}
