@@ -29,7 +29,7 @@ async function load(base: string, signal: AbortSignal) {
     optional(incidentList(base + '/incident-suggestions', signal)),
     Promise.all((detail.incidentIds ?? []).map(item => optional(json<Incident>(resource('/incidents', item), { signal })))),
     readGraph(),
-    optional(json<{ count: number }>(base + '/similar', { signal })),
+    optional(json<{ count: number; impacts: { id: string; title: string; linked: boolean; cases: number; systems: number }[] }>(base + '/similar', { signal })),
   ])
   return {
     detail, run, similar, graph: graph?.runId === runId ? graph : undefined, incomplete,

@@ -153,6 +153,11 @@ async function goTo(target: string) {
         <strong>近 15 分鐘另有 {{ data.similar.count }} 件相似報案</strong>
         <p>同一系統、相同錯誤碼，僅統計可見且尚未解決的案件。請核對是否為同一故障。</p>
       </aside>
+      <aside v-for="impact in data.similar?.impacts" :key="impact.id" aria-label="共同故障範圍">
+        <strong>{{ impact.linked ? '已關聯異常' : '相似案件涉及的異常，待工程確認' }} · </strong>
+        <RouterLink :to="{ path: '/incidents', query: { id: impact.id, caseId: record.id } }">{{ impact.title }}</RouterLink>
+        <p>可見關聯共 {{ impact.cases }} 件，涉及 {{ impact.systems }} 個已登記系統。{{ impact.linked ? '請追蹤共同處理進度。' : '本案尚未計入，請勿直接判定根因。' }}</p>
+      </aside>
       <InvestigationHistory v-if="data.run" :run="data.run" :received-at="record.receivedAt"
         :running="running && !stalled" :waiting="waitingForAI" :paused="editing || hasDraft"
         :failed-refresh="!!error" :show-next="data.run.nextStep !== detail.nextStep" />

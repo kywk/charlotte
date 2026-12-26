@@ -23,6 +23,23 @@ func similarReports(q *request) (result, error) {
 		return result{}, err
 	}
 	var count int
-	err := q.tx.QueryRow(q.ctx, recentReports+" SELECT count(*) FROM peers", q.actor.TenantID, q.actor.TeamIDs, id).Scan(&count)
-	return result{status: 200, data: map[string]any{"count": count}}, err
+	var impacts []struct {
+		ID      string `json:"id"`
+		Title   string `json:"title"`
+		Linked  bool   `json:"linked"`
+		Cases   int    `json:"cases"`
+		Systems int    `json:"systems"`
+	}
+	err := q.tx.QueryRow(q.ctx, recentReports+`,
+ impact AS (
+ SELECT i.id,i.title,bool_or(c.id=$3) AS linked,count(*) AS cases,count(DISTINCT c.system_id) AS systems
+ FROM incident_cases l JOIN incidents i ON (i.tenant_id,i.id)=(l.tenant_id,l.incident_id)
+ JOIN case_files c ON (c.tenant_id,c.id)=(l.tenant_id,l.case_id)
+ WHERE `+caseScope+` AND i.status<>'fixed'
+ GROUP BY i.id,i.title
+ HAVING bool_or(c.id=$3 OR c.id IN (SELECT id FROM peers))
+ )
+ SELECT (SELECT count(*) FROM peers),coalesce(json_agg(impact ORDER BY linked DESC,id),'[]') FROM impact`,
+		q.actor.TenantID, q.actor.TeamIDs, id).Scan(&count, &impacts)
+	return result{status: 200, data: map[string]any{"count": count, "impacts": impacts}}, err
 }

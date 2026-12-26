@@ -1414,9 +1414,21 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [count]
+                required: [count, impacts]
                 properties:
                   count: {type: integer, minimum: 0}
+                  impacts:
+                    type: array
+                    description: 本案或相似案件關聯的未修復異常，僅統計可見關聯。
+                    items:
+                      type: object
+                      required: [id, title, linked, cases, systems]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        linked: {type: boolean}
+                        cases: {type: integer}
+                        systems: {type: integer}
         '404':
           description: 案件不存在或不可見
   /cases/{id}/incident-suggestions:
