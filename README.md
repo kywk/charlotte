@@ -10,9 +10,9 @@
 
 ## 使用與開發
 
-- 客服與工程師可查閱[工作台操作](docs/architecture/workbench.md)與[領域詞彙](GLOSSARY.md)。
-- 管理員依[部署指南](docs/guides/deployment.md)安裝 Go API、Worker、Vue 工作台與 PostgreSQL，再[設定日誌、分析管道與輪班](docs/guides/operations.md)。故障定位與直接通報預設關閉。
-- 開發與整合從[產品規格](docs/requirements/spec.md)、[架構](docs/architecture/overview.md)與 [OpenAPI](docs/architecture/openapi.yaml)開始。接續既有工作見[交接](docs/tracking/handoff/start.md)與[任務表](docs/tracking/tasks.md)。
+- 全站文件入口見[文件總索引](docs/README.md)；客服與工程師可查閱[工作台操作](docs/architecture/workbench.md)與[領域詞彙](GLOSSARY.md)。
+- 管理員依[部署設定指南](docs/guides/configuration.md)與[安裝、升級與復原](docs/guides/deployment.md)配置 Go API、Worker、Vue 工作台與 PostgreSQL，再依[營運與保存](docs/guides/operations.md)啟用各模組；異常排查見[故障排除 Runbook](docs/guides/troubleshooting.md)。故障定位與直接通報預設關閉。
+- 開發與整合從[本機開發指南](docs/guides/local-development.md)、[產品規格](docs/requirements/spec.md)、[架構](docs/architecture/overview.md)與 [OpenAPI](docs/architecture/openapi.yaml)開始。接續既有工作見[交接](docs/tracking/handoff/start.md)與[任務表](docs/tracking/tasks.md)。
 
 [合成重播](docs/guides/verification.md)可驗證流程，[合成評測](tests/evaluation/README.md)分別檢查研判與窗口。首次正確通報的耗時和正確率須依[試點指標](docs/requirements/fault-routing.md)在部署端實測。正式升級前仍須完成[真實服務驗收與私有試點](docs/tracking/handoff/start.md)。
 
