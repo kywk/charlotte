@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { join } from 'node:path'
 
 // Exercise the production bundle without a server or real accounts.
+test.describe.configure({ mode: 'parallel' })
 test.use({ reducedMotion: 'reduce', colorScheme: 'light' })
 for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768], [1920, 1080], [640, 400], [320, 568]]) {
   test('Charlotte 導覽、受理與同案回查 ' + width, async ({ page }) => {

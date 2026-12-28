@@ -16,6 +16,9 @@ import (
 // Never replay missed levels in a burst. A final unanswered level has one
 // additional response window, after which coordination becomes manual.
 func pageLevel(start, now time.Time, minutes []int) (int, time.Time) {
+	if len(minutes) == 0 {
+		return 0, start.Add(5 * time.Minute)
+	}
 	level := -1
 	for i, m := range minutes {
 		deadline := start.Add(time.Duration(m) * time.Minute)
