@@ -1,3 +1,5 @@
+[English](../en/configuration.md) | 繁體中文
+
 # 部署設定指南
 
 本指南彙整 Charlotte API 與 Worker 共用的全部環境變數、JSON 核准清單格式、反向代理與網路安全邊界，以及離線預檢流程。安裝與備份步驟見[安裝、升級與復原](deployment.md)，日常維運與輪班操作見[營運與保存](operations.md)。

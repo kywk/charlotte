@@ -1,35 +1,37 @@
-# Charlotte｜從客服報案到值班認領
+English | [繁體中文](README.zh-TW.md)
 
-客服接到「送出申請失敗」的來電，只有描述也能先取得案號。補上時間與追蹤碼後，Charlotte 會查詢獲授權的日誌。若多筆操作吻合，客服先核對是哪一次。
+# Charlotte — From Customer Report to On-Call Claim
 
-在[合成案例](docs/architecture/workbench.md#從客服報案到值班認領)中，入口回報失敗，申請服務轉傳錯誤，身分驗證服務拋出例外。客服在原案就能完成三件事。
+When support receives a call saying "submission failed," an operator can open a case with just a description and immediately get a case number. Once a timestamp or trace ID is added, Charlotte queries authorized logs across multiple clusters. If multiple operations match, support verifies which one belongs to the caller before investigating further.
 
-1. **查原因**　查看呼叫經過、疑似故障點與證據缺口。AI 可提出假設，停用時仍能依事件查證。
-2. **找對人**　核對責任目錄與班表選出的驗證團隊窗口，確認後送出站內通報。若只有逾時證據、候選同分或無合格窗口，改由人工協調。
-3. **確認接手**　追蹤投遞、已讀、認領與逾時升級。認領不改變案件承辦。工程確認多案屬於同一異常後可共用通報，客服仍逐案回訪與結案。
+In the [synthetic walkthrough](docs/architecture/workbench.md#從客服報案到值班認領), the gateway reports an error, the application service forwards it, and the identity service throws an exception. Support completes three jobs in the same case:
 
-## 使用與開發
+1. **Investigate causes** — Inspect the call chain, suspected fault point, and evidence gaps. AI can suggest hypotheses; when AI is disabled, operators still verify directly from event evidence.
+2. **Find the right owner** — Review the on-call contact selected from the routing directory and shift schedule, then confirm to send an in-app page. Timeout-only evidence, tied candidates, or missing eligible responders fall back to manual coordination.
+3. **Confirm handoff** — Track delivery, read receipts, claim status, and escalation. Claiming a page does not change case ownership. When engineering links multiple cases to one incident, they share paging while support still follows up and closes each case individually.
 
-- 全站文件入口見[文件總索引](docs/README.md)；客服與工程師可查閱[工作台操作](docs/architecture/workbench.md)與[領域詞彙](GLOSSARY.md)。
-- 管理員依[部署設定指南](docs/guides/configuration.md)與[安裝、升級與復原](docs/guides/deployment.md)配置 Go API、Worker、Vue 工作台與 PostgreSQL，再依[營運與保存](docs/guides/operations.md)啟用各模組；異常排查見[故障排除 Runbook](docs/guides/troubleshooting.md)。故障定位與直接通報預設關閉。
-- 開發與整合從[本機開發指南](docs/guides/local-development.md)、[產品規格](docs/requirements/spec.md)、[架構](docs/architecture/overview.md)與 [OpenAPI](docs/architecture/openapi.yaml)開始。接續既有工作見[交接](docs/tracking/handoff/start.md)與[任務表](docs/tracking/tasks.md)。
+## Usage & Documentation
 
-[合成重播](docs/guides/verification.md)可驗證流程，[合成評測](tests/evaluation/README.md)分別檢查研判與窗口。首次正確通報的耗時和正確率須依[試點指標](docs/requirements/fault-routing.md)在部署端實測。正式升級前仍須完成[真實服務驗收與私有試點](docs/tracking/handoff/start.md)。
+- **Documentation Index**: [English Index](docs/en/README.md) · [繁體中文總索引](docs/README.md) · [Domain Glossary](GLOSSARY.md) · [Workbench Guide](docs/architecture/workbench.md)
+- **Administrators & Deployment**: Start with the [Configuration Guide](docs/en/configuration.md) ([繁體中文](docs/guides/configuration.md)), [Installation, Upgrade & Recovery](docs/guides/deployment.md), [Operations & Retention](docs/guides/operations.md), and the [Troubleshooting Runbook](docs/en/troubleshooting.md) ([繁體中文](docs/guides/troubleshooting.md)). Fault routing and direct paging are disabled by default.
+- **Developers & Integrators**: Start with the [Local Development Guide](docs/en/local-development.md) ([繁體中文](docs/guides/local-development.md)), [Internationalization (i18n) Guide](docs/en/i18n.md) ([繁體中文](docs/guides/i18n.md)), [Product Spec](docs/requirements/spec.md), [Architecture Overview](docs/architecture/overview.md), and [OpenAPI Contract](docs/architecture/openapi.yaml). Current delivery status lives in [Handoff](docs/tracking/handoff/start.md) and [Tasks](docs/tracking/tasks.md).
 
-## 本機快速驗證
+[Synthetic Replay](docs/guides/verification.md) validates end-to-end workflows, and [Synthetic Evaluation](tests/evaluation/README.md) scores diagnosis and routing separately. Time-to-first-correct-page and accuracy must be measured in the deployment environment per [Pilot Metrics](docs/requirements/fault-routing.md). Formal rollout still requires [real-service verification and private pilot](docs/tracking/handoff/start.md).
 
-依 [.tool-versions](.tool-versions) 準備 Go 與 Node.js，在實體 `~/workspace/` 下的隔離副本根目錄執行。先依[驗收指南](docs/guides/verification.md)設定暫存與快取，瀏覽器案例使用本機 Chrome。
+## Quick Local Verification
+
+Prepare Go and Node.js per [.tool-versions](.tool-versions), and run inside an isolated copy under physical `~/workspace/`. Configure temporary/cache paths per the [Verification Guide](docs/guides/verification.md); browser specs use local Chrome.
 
 ```sh
 go test ./...
 go vet ./...
 npm ci --prefix web
 npm run build --prefix web
-PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- clock.spec.ts caseCounts.spec.ts policy.spec.ts metricsUnit.spec.ts endpoint.spec.ts alignment.spec.ts
+PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- clock.spec.ts caseCounts.spec.ts policy.spec.ts metricsUnit.spec.ts endpoint.spec.ts i18n.spec.ts alignment.spec.ts
 ```
 
-這組指令涵蓋 Go 預設測試、前端型別、正式建置、前端純邏輯單元測試（時間、分類數量、政策驗證、統計、端點）與 7 種視口合成工作台。驗證資料庫、角色授權及內嵌前端請接續[整合重播](docs/guides/verification.md)。重建工作台時對照[畫面規格](DESIGN.md)與[同案流程](docs/architecture/workbench.md)。
+This command suite covers default Go tests, frontend TypeScript type-checking, production build, frontend unit specs (clock, counts, policy, metrics, endpoint, i18n), and 7-viewport synthetic workbench checks. For PostgreSQL, role authorization, and embedded frontend replay, continue with [Integration Replay](docs/guides/verification.md). When rebuilding the UI, cross-check [DESIGN.md](DESIGN.md) and the [Workbench Flow](docs/architecture/workbench.md).
 
-## 授權
+## License
 
-Copyright 2026 yu-zhi.chen。以 [Apache License 2.0](LICENSE) 授權，散布時請保留 [NOTICE](NOTICE)。
+Copyright 2026 yu-zhi.chen. Licensed under the [Apache License 2.0](LICENSE); retain [NOTICE](NOTICE) when redistributing.

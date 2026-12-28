@@ -1,3 +1,5 @@
+[English](../en/troubleshooting.md) | 繁體中文
+
 # 故障排除與維運 Runbook
 
 本手冊針對 Charlotte 常見的啟動、查詢、分析、版本查證、值班通報、附件與備份還原異常，提供快速定位與處置步驟。環境變數定義見[部署設定指南](configuration.md)，Prometheus 指標見[觀測與故障處理](operations.md#觀測與故障處理)。

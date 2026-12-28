@@ -1,6 +1,8 @@
+[English](en/README.md) | 繁體中文
+
 # Charlotte 文件總索引
 
-本頁按角色與目錄整理專案全部文件。根目錄另提供 [README.md](../README.md)、[DESIGN.md](../DESIGN.md)、[GLOSSARY.md](../GLOSSARY.md)、[PRODUCT.md](../PRODUCT.md) 與 [AGENTS.md](../AGENTS.md)。
+本頁按角色與目錄整理專案全部文件。根目錄另提供 [README.md](../README.md)（[繁體中文](../README.zh-TW.md)）、[DESIGN.md](../DESIGN.md)、[GLOSSARY.md](../GLOSSARY.md)、[PRODUCT.md](../PRODUCT.md) 與 [AGENTS.md](../AGENTS.md)。
 
 ## 依角色快速入口
 
@@ -21,6 +23,7 @@
   - [安裝、升級與復原](guides/deployment.md) — 發布包、systemd、Docker Compose、備份與回切
   - [營運、保存與輪班](guides/operations.md) — 日誌、分析管道、MCP、附件、通知、保存期限、Prometheus 與輪班
   - [本機開發與除錯](guides/local-development.md) — 工具鏈、隔離副本、前後端測試與新增遷移／API
+  - [多語系架構指南](guides/i18n.md) — `en`／`zh-TW` 語系設計、擴充新語系與測試契約
   - [故障排除 Runbook](guides/troubleshooting.md) — 資料庫、ELK、AI 管道、版本查證、通報與附件排查
   - [批次驗收指南](guides/verification.md) — 合成重播與 CH-43 私有預檢
   - [LDAP 登入](guides/ldap.md) · [服務發版取證](guides/evidence.md)
