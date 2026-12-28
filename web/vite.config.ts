@@ -30,8 +30,16 @@ export default defineConfig({
   build: {
     // The content security policy allows files from this origin, not data: URLs.
     assetsInlineLimit: 0,
-    // The framework changes far less often than the workbench, so a release keeps it cached.
-    rollupOptions: { output: { manualChunks: id => /node_modules\/(@vue|vue|vue-router|pinia)\//.test(id) ? 'vue' : undefined } },
+    // The framework and UI library change far less often than the workbench, so a release keeps them cached.
+    rollupOptions: {
+      output: {
+        manualChunks: id => {
+          if (/node_modules\/(@vue|vue|vue-router|pinia)\//.test(id)) return 'vue'
+          if (/node_modules\/(element-plus|@element-plus)\//.test(id)) return 'element-plus'
+          return undefined
+        },
+      },
+    },
   },
   server: {
     proxy: { '/api': process.env.CHARLOTTE_PROXY || 'http://127.0.0.1:8080' },

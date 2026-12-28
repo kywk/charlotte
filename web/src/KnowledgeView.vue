@@ -19,29 +19,33 @@ const scopes: Partial<Record<Scope, string>> = session.canReview
 const scope = shallowRef<Scope>(session.canReview ? 'proposed' : 'approved')
 const text = shallowRef('')
 const query = shallowRef('')
-const pages = shallowRef(1)
+const loadingMore = shallowRef(false)
 
 // Others only ever see approved articles, and never why they were approved.
 const own = (item: Article) => item.status !== 'approved' || !!item.reviewReason
 
-async function load(signal: AbortSignal) {
+async function fetchPage(signal?: AbortSignal, cursor?: string) {
   const mine = scope.value === 'mine'
   const items: Article[] = []
-  let cursor: string | undefined
-  for (let n = 0; mine || n < pages.value; n++) {
+  let next = cursor
+  do {
     const page: Page<Article> = await json('/knowledge?' + new URLSearchParams({
       ...(mine ? { limit: '200' } : { status: scope.value }),
-      ...(!mine && query.value && { q: query.value }), ...(cursor && { cursor }),
+      ...(!mine && query.value && { q: query.value }), ...(next && { cursor: next }),
     }), { signal })
     items.push(...mine ? page.items.filter(own) : page.items)
-    cursor = page.nextCursor
-    if (!cursor) break
-  }
-  return { items, more: !!cursor }
+    next = page.nextCursor
+  } while (mine && next)
+  return { items, cursor: next }
+}
+
+async function load(signal: AbortSignal) {
+  const { items, cursor } = await fetchPage(signal)
+  return { items, cursor, more: !!cursor }
 }
 
 // The search text stays in memory and never enters the address bar.
-const { data, busy, error, reload } = useDetail(() => JSON.stringify([scope.value, query.value]), load, () => { pages.value = 1 },
+const { data, busy, error, reload } = useDetail(() => JSON.stringify([scope.value, query.value]), load, () => {},
   { 400: '搜尋文字請在 200 字以內。' })
 const empty = computed(() => query.value ? '沒有符合的案例。請依本案證據繼續查證。'
   : scope.value === 'proposed' ? '目前沒有待審案例。' : scope.value === 'mine' ? '尚未提出案例。可在已解決或結案的案件中提出。' : '尚無案例。')
@@ -56,9 +60,23 @@ function choose(next: Scope) {
   query.value = text.value = ''
 }
 
-function more() {
-  pages.value++
-  void reload()
+async function more() {
+  if (!data.value?.cursor || busy.value || loadingMore.value) return
+  loadingMore.value = true
+  try {
+    const next = await fetchPage(undefined, data.value.cursor)
+    if (data.value) {
+      data.value = {
+        items: [...data.value.items, ...next.items],
+        cursor: next.cursor,
+        more: !!next.cursor,
+      }
+    }
+  } catch {
+    void reload()
+  } finally {
+    loadingMore.value = false
+  }
 }
 </script>
 
@@ -90,7 +108,7 @@ function more() {
             </RouterLink>
           </li>
         </ul>
-        <ElButton v-if="data?.more" :disabled="busy" @click="more">載入更多</ElButton>
+        <ElButton v-if="data?.more" :disabled="busy || loadingMore" :loading="loadingMore" @click="more">載入更多</ElButton>
       </section>
       <ArticleView v-if="selected" :id="selected" @changed="reload()" />
     </div>

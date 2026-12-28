@@ -88,6 +88,28 @@ const eventNames: Record<string, string> = {
 }
 
 const editing = shallowRef(false)
+const copiedNumber = shallowRef(false)
+let copyTimer: number | undefined
+const editableSelector = 'input, textarea, select'
+function onColumnsFocusIn(event: FocusEvent) {
+  if (event.target instanceof Element && event.target.matches(editableSelector)) editing.value = true
+}
+function onColumnsFocusOut(event: FocusEvent) {
+  const next = event.relatedTarget
+  if (!(next instanceof Element) || !next.matches(editableSelector) || !(event.currentTarget as Element | null)?.contains(next)) {
+    editing.value = false
+  }
+}
+async function copyNumber() {
+  if (!record.value) return
+  try {
+    await navigator.clipboard.writeText(record.value.number)
+    copiedNumber.value = true
+    window.clearTimeout(copyTimer)
+    copyTimer = window.setTimeout(() => { copiedNumber.value = false }, 2000)
+  } catch { /* Clipboard may be blocked in restricted contexts. */ }
+}
+onScopeDispose(() => window.clearTimeout(copyTimer))
 watch(data, (value, old) => {
   // Pending uploads survive a reload of the case.
   if (value) files.merge(value.detail.attachments)
@@ -144,6 +166,7 @@ async function goTo(target: string) {
     <template v-if="data && detail && record && current">
       <div class="case-meta">
         <strong>{{ record.number }}</strong>
+        <button type="button" class="copy-id" :aria-label="'複製案號 ' + record.number" @click="copyNumber">{{ copiedNumber ? '已複製' : '複製案號' }}</button>
         <b :class="{ critical:record.priority==='P1' }">{{ record.priority }}</b>
         <b>{{ statuses[record.status] }}</b>
         <span>自動調查　{{ current === 'completed' && stalled ? '調查結束' : progress[current] }}</span>
@@ -190,7 +213,7 @@ async function goTo(target: string) {
         <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
         <button :aria-pressed="tab === 'work'" @click="tab = 'work'">{{ engineer ? '處理、回覆與證據' : '處理與回覆' }}</button>
       </div>
-      <div class="columns" @focusin="editing = true" @focusout="editing = false">
+      <div class="columns" @focusin="onColumnsFocusIn" @focusout="onColumnsFocusOut">
         <div :class="{ hidden: tab !== 'case' }">
           <section>
             <small>下一步</small>
@@ -293,6 +316,8 @@ async function goTo(target: string) {
 .case-meta,.facts { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; }
 .case-meta span,dt { color:var(--muted); }
 .case-meta b { padding:2px 9px; border-radius:5px; background:var(--tint); color:var(--accent); }
+.case-meta .copy-id { padding:2px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--accent); font:inherit; font-size:13px; cursor:pointer; }
+.case-meta .copy-id:hover { border-color:var(--accent); background:var(--tint); }
 .case-meta .critical { color:var(--danger); background:color-mix(in srgb,var(--danger) 9%,var(--panel)); }
 .facts { gap:12px 32px; margin:0 0 20px; }
 .facts div { display:flex; flex-wrap:wrap; gap:8px; }

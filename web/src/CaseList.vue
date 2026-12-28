@@ -16,7 +16,8 @@ const props = defineProps<{ teams: Choice[] }>()
 const session = useSession()
 const desk = useDesk()
 const prefs = usePreferences()
-const shown = (column: Column) => prefs.data?.columns.includes(column) ?? true
+const visibleColumns = computed(() => prefs.data ? new Set(prefs.data.columns) : undefined)
+const shown = (column: Column) => visibleColumns.value ? visibleColumns.value.has(column) : true
 const { busy, error, run } = useOperation({ reason_required: '站點規定認領須填理由，請開啟案件後操作。' })
 const rows = shallowRef<Summary[]>([])
 // False until the first answer, so an empty list is never announced too early.
@@ -273,7 +274,10 @@ void run(async signal => {
       </table>
     </div>
     <p v-if="busy" role="status">處理中…</p>
-    <p class="empty" role="status" v-else-if="loaded && !rows.length && !error">{{ desk.quick === 'mine' ? '尚無待辦' : '沒有符合條件的案件' }}</p>
+    <p class="empty" role="status" v-else-if="loaded && !rows.length && !error">
+      {{ desk.quick === 'mine' ? '尚無待辦' : '沒有符合條件的案件' }}
+      <ElButton v-if="filterCount || desk.quick" size="small" @click="search(true)">清除篩選</ElButton>
+    </p>
     <p v-else-if="!error" role="status" class="partial">已載入 {{ rows.length }} 件{{ cursor ? '，還有更多案件' : '' }}</p>
     <ElButton v-if="cursor" :disabled="busy" @click="moreCases">載入更多</ElButton>
   </section>

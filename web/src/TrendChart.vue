@@ -49,6 +49,10 @@ function point(event: PointerEvent) {
   active.value = Math.min(props.labels.length - 1, Math.max(0, Math.round(at * (props.labels.length - 1))))
 }
 function move(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    active.value = undefined
+    return
+  }
   const last = props.labels.length - 1, now = active.value ?? last
   const next = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: last }[event.key]
   if (next === undefined) return
@@ -102,5 +106,8 @@ text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; 
 .base, .cross { stroke: var(--muted); }
 path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 circle { stroke: var(--panel); stroke-width: 2; }
-.tip { position: absolute; top: 4px; z-index: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 13px; pointer-events: none; white-space: nowrap; }
+.tip { position: absolute; top: 4px; z-index: 1; max-width: calc(100% - 16px); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 13px; pointer-events: none; white-space: nowrap; }
+@media (max-width: 480px) {
+  .tip { white-space: normal; }
+}
 </style>

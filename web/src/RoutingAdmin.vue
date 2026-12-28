@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { json, HttpError } from './api'
 import type { Directory } from './routing'
 
@@ -7,6 +7,15 @@ const data = ref<Directory>()
 const busy = shallowRef(false)
 const message = shallowRef('')
 const schedule = shallowRef('')
+const scheduleError = computed(() => {
+  if (!schedule.value.trim()) return '請輸入有效 JSON 格式。'
+  try {
+    const parsed = JSON.parse(schedule.value)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? '' : '須為優先級對應分鐘陣列的 JSON 物件。'
+  } catch {
+    return 'JSON 格式錯誤，請檢查引號、括號與逗號。'
+  }
+})
 const path = '/routing/'
 async function read() {
   try {
@@ -47,11 +56,12 @@ const kinds = { operation:'API 操作', service:'服務', system:'系統', fallb
         <label>識別<input v-model.trim="r.key" placeholder="協調窗口請留空"></label>
         <label>團隊<input v-model.trim="r.team"></label>
         <label>開始<input v-model.trim="r.start"></label><label>結束<input v-model.trim="r.end"></label>
-        <button @click="data.rules.splice(i,1)">移除規則</button>
+        <button type="button" @click="data.rules.splice(i,1)">移除規則</button>
       </div>
-      <label>各優先級升級分鐘（JSON）<input v-model="schedule"></label>
-      <button @click="data.rules.push({environment:'',kind:'service',key:'',team:'',start:'',end:''})">新增規則</button>
-      <button @click="save(false)">儲存責任規則</button>
+      <label>各優先級升級分鐘（JSON）<input v-model="schedule" :aria-invalid="!!scheduleError"></label>
+      <p v-if="scheduleError" role="alert" class="err">{{ scheduleError }}</p>
+      <button type="button" @click="data.rules.push({environment:'',kind:'service',key:'',team:'',start:'',end:''})">新增規則</button>
+      <button type="button" :disabled="!!scheduleError" @click="save(false)">儲存責任規則</button>
     </fieldset>
     <fieldset :disabled="busy">
       <legend>輪班與代班</legend>
@@ -60,12 +70,12 @@ const kinds = { operation:'API 操作', service:'服務', system:'系統', fallb
         <label>層級（0 起）<input v-model.number="s.level" type="number" min="0" max="7"></label>
         <label>時區<input v-model.trim="s.zone"></label><label>開始<input v-model.trim="s.start"></label>
         <label>結束<input v-model.trim="s.end"></label><label><input v-model="s.substitute" type="checkbox">代班</label>
-        <button @click="data.shifts.splice(i,1)">移除輪班</button>
+        <button type="button" @click="data.shifts.splice(i,1)">移除輪班</button>
       </div>
-      <button @click="data.shifts.push({team:'',member:'',level:0,zone:'Asia/Taipei',start:'',end:'',substitute:false})">新增輪班</button>
-      <button @click="save(true)">儲存輪班</button>
+      <button type="button" @click="data.shifts.push({team:'',member:'',level:0,zone:'Asia/Taipei',start:'',end:'',substitute:false})">新增輪班</button>
+      <button type="button" @click="save(true)">儲存輪班</button>
     </fieldset>
-    <button @click="read">捨棄未儲存內容並重讀</button>
+    <button type="button" @click="read">捨棄未儲存內容並重讀</button>
   </details>
 </template>
 
@@ -75,4 +85,5 @@ const kinds = { operation:'API 操作', service:'服務', system:'系統', fallb
 .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:10px; border-bottom:1px solid var(--line); padding-block:10px; }
 .routing fieldset { margin-block:16px; }
 .routing button { color:inherit; background:var(--panel); border:1px solid var(--muted); border-radius:6px; padding:8px; margin:4px; cursor:pointer; }
+.routing .err { margin: 4px 0 8px; color: var(--danger); font-size: 13px; }
 </style>

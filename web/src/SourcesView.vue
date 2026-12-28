@@ -16,16 +16,16 @@ const { rows, editing, busy, error, notice, load, edit, save, cancel, test, disa
       <ElButton :loading="busy" @click="load">重新載入</ElButton>
       <ElButton type="primary" :disabled="busy" @click="edit()">新增來源</ElButton>
     </div>
-    <div v-if="rows.length" class="scroll">
+    <div v-if="rows.length" class="scroll" tabindex="0" role="region" aria-label="日誌來源清單">
       <table aria-label="來源清單">
         <thead><tr><th>來源名稱</th><th>環境</th><th>系統</th><th>狀態</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id">
-            <th scope="row">{{ row.name }}</th>
-            <td>{{ row.environment }}</td>
-            <td>{{ row.systemIds.join('、') }}</td>
-            <td>{{ row.enabled ? '已啟用' : '已停用' }}</td>
-            <td>
+            <th scope="row" data-label="來源名稱">{{ row.name }}</th>
+            <td data-label="環境">{{ row.environment }}</td>
+            <td data-label="系統">{{ row.systemIds.join('、') }}</td>
+            <td data-label="狀態">{{ row.enabled ? '已啟用' : '已停用' }}</td>
+            <td data-label="操作" class="ops">
               <ElButton size="small" :disabled="busy" @click="edit(row)">修改</ElButton>
               <ElButton size="small" :disabled="busy" @click="test(row)">測試連線</ElButton>
               <ElButton v-if="row.enabled" size="small" type="danger" plain :disabled="busy"
@@ -47,5 +47,14 @@ const { rows, editing, busy, error, notice, load, edit, save, cancel, test, disa
 .scroll { overflow: auto; }
 table { width: 100%; border-spacing: 0; text-align: left; white-space: nowrap; }
 th,td { padding: 12px 8px; border-bottom: 1px solid var(--line); }
-thead { background: var(--el-fill-color-light); color: var(--muted); }
+thead { background: var(--soft); color: var(--muted); }
+@media (max-width: 760px) {
+  .scroll { overflow: visible; }
+  table, tbody, tr, th, td { display: block; white-space: normal; }
+  thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  th, td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border: 0; }
+  th::before, td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 500; flex: none; }
+  td.ops { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+}
 </style>

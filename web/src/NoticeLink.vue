@@ -4,8 +4,13 @@ import { onScopeDispose } from 'vue'
 import { useNotices } from './notices'
 
 const notices = useNotices()
+let lastPoll = 0
 function poll() {
-  if (!document.hidden) void notices.refresh()
+  if (document.hidden) return
+  const now = Date.now()
+  if (now - lastPoll < 5000) return
+  lastPoll = now
+  void notices.refresh()
 }
 poll()
 const timer = window.setInterval(poll, 30000)
@@ -25,7 +30,7 @@ onScopeDispose(() => {
 
 <style scoped>
 .notices { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; padding: 8px; text-decoration: none; }
-.notices b { padding: 2px 8px; border-radius: 10px; background: #a5301d; color: white; font-size: 13px; }
+.notices b { padding: 2px 8px; border-radius: 10px; background: var(--danger); color: var(--panel); font-size: 13px; }
 @media (max-width: 480px) {
   .notices { margin: 0; padding: 4px; white-space: nowrap; }
   .notices span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

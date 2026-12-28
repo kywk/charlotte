@@ -1,4 +1,4 @@
-import { nextTick, watch } from 'vue'
+import { nextTick, onScopeDispose, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 function focusHeading(root: ParentNode) {
@@ -28,6 +28,7 @@ export function useRouteFocus() {
     })
     observer.observe(main, { childList: true, subtree: true })
   }, { flush: 'post' })
+  onScopeDispose(() => observer?.disconnect())
 }
 
 /** A control that is disabled or redrawn during a request drops focus. Call first, then await the result. */

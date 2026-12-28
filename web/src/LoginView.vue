@@ -2,6 +2,7 @@
 import { reactive, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
+import 'element-plus/theme-chalk/el-input.css'
 import { api, outage, type Login } from './api'
 import { useSession } from './session'
 
@@ -61,11 +62,12 @@ function enterprise() {
 <style scoped>
 .poster {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; padding: 32px; color: var(--color-brand-primary); background: var(--color-brand-subtle);
+  gap: 12px; padding: 32px; color: var(--accent); background: var(--tint);
   font-size: 18px; font-weight: 600; letter-spacing: 2px;
 }
-.poster strong { font: 700 clamp(36px, 4vw, 54px)/1.1 Inter, sans-serif; color: var(--ink); letter-spacing: -.04em; }
+.poster strong { font: 700 clamp(36px, 4vw, 54px)/1.1 Inter, sans-serif; color: var(--color-text-primary); letter-spacing: -.04em; }
 .poster img { width: min(100%, 670px); height: min(46dvh, 430px); object-fit: contain; mix-blend-mode: multiply; }
+:global(html.dark) .poster img { mix-blend-mode: normal; padding: 12px; border-radius: var(--radius-lg); background: #f3f1f8; }
 .login { align-self: center; width: min(calc(100% - 48px), 400px); margin: 68px auto 40px; --el-component-size: 48px; }
 .login h1 { font-size: 28px; }
 .login :deep(.el-input__wrapper) { border-radius: var(--radius-sm); }

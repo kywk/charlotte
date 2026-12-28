@@ -10,7 +10,7 @@ defineEmits<{ select: [id: string] }>()
 const angle = shallowRef(22)
 const tilt = shallowRef(18)
 const viewport = ref<HTMLElement>()
-const layout = computed(() => {
+const topology = computed(() => {
   const depth = new Map<string, number>()
   const rows = new Map<number, number>()
   // Only observed calls define the hierarchy. A shared trace is not a call.
@@ -23,14 +23,22 @@ const layout = computed(() => {
     depth.set(id, value)
     return value
   }
-  const ordered = props.nodes.slice().sort((a,b) => level(a.id) - level(b.id) ||
+  const ordered = props.nodes.slice().sort((a, b) => level(a.id) - level(b.id) ||
     Number(a.role === 'success') - Number(b.role === 'success'))
-  const yaw = props.spatial ? angle.value * Math.PI / 180 : 0
-  const pitch = props.spatial ? tilt.value * Math.PI / 180 : 0
-  const points = new Map(ordered.map(node => {
+  const placed = ordered.map(node => {
     const col = level(node.id)
     const row = rows.get(col) ?? 0
-    rows.set(col,row+1)
+    rows.set(col, row + 1)
+    return { node, col, row }
+  })
+  return { ordered, placed }
+})
+
+const layout = computed(() => {
+  const { ordered, placed } = topology.value
+  const yaw = props.spatial ? angle.value * Math.PI / 180 : 0
+  const pitch = props.spatial ? tilt.value * Math.PI / 180 : 0
+  const points = new Map(placed.map(({ node, col, row }) => {
     const x = col * 204
     const z = node.role === 'suspect' ? 48 : 0
     const depth = z * Math.cos(yaw) - x * Math.sin(yaw)
@@ -55,6 +63,10 @@ const layout = computed(() => {
   const all = [...points.values()]
   return { ordered, points, lines, width:Math.max(200,...all.map(p=>p.x+95)), height:Math.max(166,...all.map(p=>p.y+78)) }
 })
+function resetView() {
+  angle.value = 22
+  tilt.value = 18
+}
 function centerSelection() {
   const el = viewport.value, point = layout.value.points.get(props.selected)
   if (!el || !point) return
@@ -69,6 +81,7 @@ watch([() => props.selected, () => props.spatial, () => props.nodes], centerSele
     <div v-if="spatial" class="controls">
       <label>旋轉 <input type="range" min="0" max="40" v-model.number="angle"></label>
       <label>俯角 <input type="range" min="0" max="35" v-model.number="tilt"></label>
+      <button type="button" class="reset" @click="resetView">重設視角</button>
     </div>
     <div ref="viewport" class="space" tabindex="0" :aria-label="spatial ? '三維呼叫圖' : '平面呼叫圖'">
       <div class="scene" :style="{width: layout.width+'px', height: layout.height+'px'}">
@@ -99,6 +112,7 @@ watch([() => props.selected, () => props.spatial, () => props.nodes], centerSele
 .controls,.controls label,.key,.key span { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .controls label { margin:0 8px 10px 0; }
 .controls input { width:100px; }
+.controls .reset { position:static; width:auto; padding:4px 10px; margin-bottom:10px; font-size:13px; box-shadow:none; cursor:pointer; }
 .space { overflow:auto; max-height:340px; border:1px solid var(--line); border-radius:9px;
   background:radial-gradient(var(--line) 1px,transparent 1px) 0 0 / 15px 15px,var(--soft); }
 .scene { position:relative; margin:auto; }

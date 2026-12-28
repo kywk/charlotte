@@ -22,7 +22,8 @@ const router = useRouter()
 const prefs = usePreferences()
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 const systemDark = shallowRef(media.matches)
-media.addEventListener('change', event => { systemDark.value = event.matches })
+const onThemeMedia = (event: MediaQueryListEvent) => { systemDark.value = event.matches }
+media.addEventListener('change', onThemeMedia)
 const dark = computed(() => prefs.theme === 'dark' || prefs.theme === 'system' && systemDark.value)
 const leaving = shallowRef(false)
 const offline = shallowRef(!navigator.onLine)
@@ -118,8 +119,17 @@ async function logout() {
   }
 }
 
+let lastRefresh = 0
 function refresh() {
-  if (session.user && !document.hidden) void session.verify()
+  if (!session.user || document.hidden) return
+  const now = Date.now()
+  if (now - lastRefresh < 5000) return
+  lastRefresh = now
+  void session.verify()
+}
+function onSearchEscape() {
+  if (words.value) words.value = ''
+  else searchBox.value?.blur()
 }
 let timer: number
 onMounted(() => {
@@ -133,6 +143,7 @@ onMounted(() => {
   timer = window.setInterval(refresh, 30000)
 })
 onUnmounted(() => {
+  media.removeEventListener('change', onThemeMedia)
   narrow.removeEventListener('change', layout)
   compact.removeEventListener('change', layout)
   window.removeEventListener('focus', refresh)
@@ -162,7 +173,7 @@ onUnmounted(() => {
         </div>
         <form v-if="session.canRead" class="search" role="search" aria-label="全域" autocomplete="off" @submit.prevent="search">
           <input ref="searchBox" v-model.trim="words" type="search" maxlength="200" enterkeyhint="search" aria-label="全域搜尋" placeholder="案號、追蹤碼、系統或摘要"
-            :aria-keyshortcuts="mac ? 'Meta+K' : 'Control+K'">
+            :aria-keyshortcuts="mac ? 'Meta+K' : 'Control+K'" @keydown.escape="onSearchEscape">
           <kbd v-if="!words" aria-hidden="true">{{ mac ? '⌘K' : 'Ctrl K' }}</kbd>
           <ElButton native-type="submit" aria-label="開始全域搜尋"><UiIcon name="search" /></ElButton>
         </form>

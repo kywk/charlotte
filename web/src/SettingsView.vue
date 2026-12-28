@@ -292,6 +292,6 @@ dialog { max-width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px s
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: #0b1722a6; }
 dialog h1 { font-size: 20px; margin-bottom: 12px; }
-dialog .el-button--danger { border-color: #b53420; background: #b53420; color: white; }
-dialog form { display: flex; justify-content: flex-end; }
+dialog .el-button--danger { border-color: var(--danger); background: var(--danger); color: var(--panel); }
+dialog form { display: flex; justify-content: flex-end; gap: 10px; }
 </style>
