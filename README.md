@@ -25,10 +25,10 @@ go test ./...
 go vet ./...
 npm ci --prefix web
 npm run build --prefix web
-PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- clock.spec.ts caseCounts.spec.ts alignment.spec.ts
+PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- clock.spec.ts caseCounts.spec.ts policy.spec.ts metricsUnit.spec.ts endpoint.spec.ts alignment.spec.ts
 ```
 
-這組指令涵蓋 Go 預設測試、前端型別、正式建置、時間格式、分類數量與合成工作台。驗證資料庫、角色授權及內嵌前端請接續[整合重播](docs/guides/verification.md)。重建工作台時對照[畫面規格](DESIGN.md)與[同案流程](docs/architecture/workbench.md)。
+這組指令涵蓋 Go 預設測試、前端型別、正式建置、前端純邏輯單元測試（時間、分類數量、政策驗證、統計、端點）與 7 種視口合成工作台。驗證資料庫、角色授權及內嵌前端請接續[整合重播](docs/guides/verification.md)。重建工作台時對照[畫面規格](DESIGN.md)與[同案流程](docs/architecture/workbench.md)。
 
 ## 授權
 

@@ -230,6 +230,8 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
 | `analysis_rounds_total` | result | 分析輪次的最終狀態 |
 | `notification_attempts_total` | channel、result | 外送結果。`retry` 為等待重試。 |
 | `purge_failures_total` | category | 到期清除失敗 |
+| `fault_candidates_total` | confidence | 故障定位候選的信心分布 |
+| `page_elapsed_seconds` | stage | 通報確認至投遞／已讀／認領的耗時 |
 | `jobs_processed_total`、`job_errors_total` | 無 | Worker 成功與失敗次數 |
 | `schema_checks_total`、`schema_failures_total` | 無 | 資料庫版本檢查 |
 

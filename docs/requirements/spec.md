@@ -138,3 +138,34 @@
 ## 範圍外
 
 舊 CLI 與 SQLite 相容、舊資料移轉、在 Charlotte 複製完整 ELK 或原始碼庫、讓模型直接操作內部系統、自動判定結案、未經確認對外發送回覆、以未審核推測訓練或補充共用知識。第一版不保證能靜態解析所有框架、反射或動態呼叫，缺口須可見。
+
+## 重建必備契約摘要
+
+若需從零重建 Charlotte，除本規格與 [DESIGN.md](../../DESIGN.md) 外，應同步對照 [OpenAPI](../architecture/openapi.yaml)、[資料模型](../architecture/data-model.md)、[故障定位與通報](../architecture/fault-routing.md)與[分析契約](../architecture/analysis.md)。以下收斂避免實作落差的核心狀態機、配額與安全紅線：
+
+### 三套狀態機與寫入一致性
+
+| 對象 | 狀態與規則 |
+|---|---|
+| 案件處理（7 態） | `new` → `queued` / `working` / `waiting`；`queued` ↔ `working`；`working` → `waiting` / `pending_reply` / `resolved`；`waiting` / `pending_reply` → `working`；`pending_reply` → `resolved`；`resolved` → `closed`；`closed` → `working`（重開須附理由，可由站點轉移表加嚴角色與理由限制）。寫入以 `If-Match: "<version>"` 樂觀鎖（衝突回 412）與 `Idempotency-Key` 去重（同鍵異內容回 409）。 |
+| 值班通報（7 態） | `proposed`（預覽）→ `pending`（已確認待送）→ `waiting`（已送待認領）→ `escalated`（升級中）→ `claimed`（先認領者勝，停止升級且不改案件承辦）／ `manual`（缺班、撤權、過期或最後一級再等 5 分鐘未認領轉人工）／ `cancelled`（撤銷、結案或共用異常修復停止）。預覽 token 綁定案件、圖、目錄修訂與班別。 |
+| 分析與辨識輪次 | `pending` → `unknown`（送出外部請求前先寫入，防止斷線重複派工）→ `running` → `completed` / `failed` / `cancelled`。結果須匹配當前案件修訂、選定候選與證據版本。 |
+
+所有資料表均帶 `tenant_id` 並以複合外鍵強制租戶隔離；分頁採 HMAC-SHA256 簽章的不透明游標（綁定操作者、路徑與查詢條件）。
+
+### 預設值、配額與演算法邊界
+
+| 面向 | 預設值與上限 |
+|---|---|
+| SLA 行事曆 | 預設 UTC 全週、待補暫停；P1 15/240、P2 30/480、P3 60/1440、P4 240/2880 分鐘；單一目標上限 52 個名義工作週。 |
+| ELK 查詢與遮罩 | 預設時間窗 `[5, 15, 30]` 分；每案上限 32 次查詢、下游 5 輪、總計 15 秒；單座 1–20000ms、1–1000 筆；事件 `message` 遮罩後截斷 300 字。 |
+| 故障圖與輪班 | 故障圖上限 128 calls / 512 edges / 16 層；`supportPath` 最多 16 節點且僅計已驗證呼叫；責任依 `operation → service → system → fallback` 取首筆；P1 預設升級 `[0, 5, 10, 15]` 分，最後一級再等 5 分鐘。 |
+| 附件與辨識 | 單檔上限 10 MiB、單案 20 檔；僅依內容 magic bytes／UTF-8 允許 PNG、JPEG、PDF、純文字並過濾 BiDi 控制字元；孤兒上傳 1 小時清理。 |
+| 知識搜尋 | pgvector 餘弦距離 ≤ 0.4、字面涵蓋率 ≥ 0.3、向量查詢逾 3 秒退回字面。 |
+| 通知與重試 | Webhook 附 `X-Charlotte-Event-ID`、`X-Charlotte-Timestamp`、`X-Charlotte-Signature`（`v1=` + HMAC-SHA256）；失敗重試 30s / 2m / 10m / 30m 共 5 次。 |
+| 分析與補查 | 分析請求逾時 1–600000ms；隔離補查沙箱上限 1 MiB / 4096 B / 3s / 64 MiB / 0.5 CPU。 |
+
+### 安全紅線與核心環境變數
+
+- **認證與防護**：瀏覽器寫入須帶 `X-Charlotte-CSRF: 1`；Session Cookie 效期 8 小時（HttpOnly、SameSite=Lax）；OIDC 強制 PKCE/state/nonce；LDAP 強制 LDAPS 或 StartTLS；MCP 限制本文 64 KiB 並驗證 `Origin`；所有出站端點禁止重導向、底線主機名與 `100.64.0.0/10` 特殊網段；反向代理須阻擋 `/livez`、`/readyz`、`/metrics`。
+- **核心環境變數**：`CHARLOTTE_DATABASE_URL`、`CHARLOTTE_ADDR`、`CHARLOTTE_ORIGIN`、`CHARLOTTE_LOG_SITES`、`CHARLOTTE_ANALYSIS_SITES`、`CHARLOTTE_RECOGNITION_SITES`、`CHARLOTTE_EMBEDDING_SITES`、`CHARLOTTE_NOTIFY_SITES`、`CHARLOTTE_ATTACHMENTS`、`CHARLOTTE_RETENTION`、`CHARLOTTE_FAULT_TENANTS`、`CHARLOTTE_FAULT_LABELS`、`CHARLOTTE_INSPECTIONS`、`CHARLOTTE_OIDC_PROVIDERS`、`CHARLOTTE_LDAP_PROVIDERS`、`CHARLOTTE_KNOWLEDGE_ADAPTER`、`CHARLOTTE_KNOWLEDGE_CONFIG`、`OTEL_EXPORTER_OTLP_ENDPOINT`（詳見 [deploy/charlotte.env.example](../../deploy/charlotte.env.example) 與[操作指南](../guides/operations.md)）。

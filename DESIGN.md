@@ -1,5 +1,5 @@
 ---
-design-version: 1.1.0
+design-version: 1.2.0
 navigation-pattern: sidebar
 ---
 
@@ -21,13 +21,15 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 [共用樣式](web/src/style.css)定義下列 CSS 變數。深色主題另調整文字、表面、邊線、焦點及狀態對比。
 
-| 用途 | 變數與淺色基準 |
-| --- | --- |
-| 品牌 | `--color-brand-primary` #6950AD、`--color-brand-hover` #543B94、`--color-brand-subtle` #F3F1F8 |
-| 導覽 | `--ink` 混合品牌色 34% 與 #091629，`--sidebar-width` 248px、`--sidebar-collapsed-width` 68px、`--header-height` 64px |
-| 表面 | `--color-surface` #FFF、`--color-background` #F5F7FA、`--color-border` #DFE5EC |
-| 文字 | `--color-text-primary` #1C293B、`--color-text-secondary` #58677A、`--font-size-body` 14px |
-| 密度 | `--spacing-unit` 4px、`--radius-sm` 8px、`--radius-md` 12px、`--radius-lg` 16px |
+| 用途 | 淺色基準（`:root`） | 深色基準（`:root.dark`） |
+| --- | --- | --- |
+| 品牌與操作 | `--color-brand-primary` #6950AD、`--color-brand-hover` #543B94、`--color-brand-subtle` / `--tint` #F3F1F8、`--accent` #6950AD | `--accent` #CBBAFF、`--tint` #393458 |
+| 導覽 | `--ink` 混合品牌色 34% 與 #091629，`--sidebar-width` 248px、`--sidebar-collapsed-width` 68px、`--header-height` 64px | 同左 |
+| 表面與邊線 | `--color-surface` / `--panel` #FFF、`--color-background` #F5F7FA、`--soft` #F4F6FA、`--color-border` / `--line` #DFE5EC、`--field` #818DA3、`--shadow` `0 2px 4px #1f305507` | `--color-background` #101C28、`--panel` #192B3B、`--soft` #132333、`--line` #3B5062、`--field` #8197AF |
+| 文字與焦點 | `--color-text-primary` #1C293B、`--color-text-secondary` / `--muted` #58677A、`--focus` #005FCC（外框 `3px solid var(--focus); outline-offset: 2px`）、`--font-size-body` 14px | `--color-text-primary` #E2EDF6、`--muted` #ACC0D1、`--focus` #7CC8EC |
+| 語意狀態 | `--ok` #087354、`--warn` #965109、`--danger` #B42539 | `--ok` #60E1B7、`--warn` #FFBD73、`--danger` #FFA58A |
+| 統計圖表 | `--series-1` #257DE0、`--series-2` #D35A17、`--series-3` #008F72、`--series-4` #6A4CE2 | #338CED、#E76624、#00A888、#9887EF |
+| 密度與元件 | `--spacing-unit` 4px、`--radius-sm` 8px、`--radius-md` 12px、`--radius-lg` 16px、`--el-component-size` 40px、`.el-button` `font-weight: 550` | 同左 |
 
 本機 Inter、Noto Sans TC、系統字型依序備援。頁標題 24px、區塊 18px、導覽 15px、分組 12px，線性圖示 20 或 22px。內容外距 24px，窄版縮至 16px。導覽列高至少 40px，按鈕 36px，欄位 40px。表格依摘要與期限加高，欄首固定，窄版逐案直排。七項快速篩選數量取自伺服器。案件處理和自動調查各自顯示，保留狀態文字、期限與承辦人。
 
@@ -47,8 +49,19 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 | 畫面 | 由上到下、由左到右 | 窄版與例外 |
 |---|---|---|
 | 工作台 `/`、案件中心 `/cases` | 標題與發生系統、可分派團隊同列。下方一個清單面板依序放快速篩選、查詢、已存檢視、批次操作、案件及載入筆數 | 650px 以下系統和團隊各一列。760px 以下「搜尋與篩選」預設收合，保留輸入，按鈕標出表單非空欄位數。390 × 844 的預設合成首頁應看得到第一筆案號 |
-| 新增報案 `/cases/new` | 快速受理與調查線索各占一欄，最小欄寬 300px、間隔 28px。補充聯絡資訊和其他線索可展開。附件、受理操作及我的草稿依序接在後面 | 欄寬不足時按原順序直排。只有描述可「受理」，有完整追蹤碼或事發時間時顯示「受理並調查」。成功後以案號連結進入詳情 |
-| 詳情 `/cases/:id` | 返回與重新載入、案號與各進度、摘要、承辦與雙期限、相似案與調查歷程、定位和通報。下方左右等寬兩欄間距 20px，左為下一步、研判與歷程，右為證據與操作 | 1140px 起有通報時右欄寬 29% 且至少 312px，與定位間隔 16px。低於此寬先定位後通報。960px 以下下半部切換「案件與歷程」和「處理與回覆」，工程師後者加「與證據」 |
+| 新增報案 `/cases/new` | 快速受理與調查線索各占一欄，最小欄寬 300px、間隔 28px（1000px 起中線分隔）。補充聯絡資訊和其他線索可展開。附件、受理操作（支援 `Ctrl/⌘+Enter`）及我的草稿依序接在後面 | 欄寬不足時按原順序直排。只有描述可「受理」，有完整追蹤碼或事發時間時顯示「受理並調查」。成功後以案號連結進入詳情 |
+| 詳情 `/cases/:id` | 返回與重新載入、案號（附一鍵複製）與各進度、摘要、承辦與雙期限、相似案與調查歷程、定位（2D／3D SVG 無 WebGL 與清單共用選取，3D 附旋轉／俯角／重設視角）和通報。下方左右等寬兩欄間距 20px，左為下一步、研判、附件、異常與歷程，右為證據（時間線／呼叫圖／程式證據）、操作、案例提案與回覆 | 1140px 起有通報時右欄寬 29% 且至少 312px，與定位間隔 16px。低於此寬先定位後通報。960px 以下下半部切換「案件與歷程」和「處理與回覆」，工程師後者加「與證據」 |
+| 系統異常 `/incidents` | 狀態篩選（未修復／已修復／全部）、關鍵字搜尋、異常清單（50 筆載入更多）與右側詳情／新增／修復更新表單（沿用 `detail.css` 雙欄） | 窄版上下直排；從案件帶 `caseId` 進入可直接關聯 |
+| 知識庫 `/knowledge` | 範圍切換（審核者看四態，一般看可參考／我的提案）、關鍵字搜尋（不入 URL）、案例清單（增量游標載入更多）與右側 `ArticleView` 審核／撤回面板 | 窄版直排；選中項左側 4px 強調線 |
+| 統計 `/statistics` | 系統／團隊／時間區間／日週月切換，接 4 組原生 SVG `TrendChart`（案件與異常、首次回應與處理達標率、平均處理時間、重開次數，支援左右鍵與 `Escape` 關提示）與區間明細下鑽 `MetricCases` | 480px 以下提示框自動換行；標示站點時區 |
+| 全域搜尋 `/search`、通知 `/notifications` | 全域搜尋按案件、系統異常、歷史案例分區呈現（關鍵字存記憶體不進 URL，搜尋框 `Escape` 清空或失焦）；通知中心支援已讀切換與開案，頁首角標每 30 秒輪詢（上限 `200+`，背景切換 5 秒冷卻） | 480px 以下隱藏「則未讀」視覺文字僅保留螢幕報讀 |
+| 成員 `/members`、日誌來源 `/log-sources`、分析管道 `/analysis-provider` | 成員與來源採固定表頭捲動表（`tabindex="0" role="region"`），來源另附四分區表單、連線測試與覆蓋檢查；分析管道依 OpenAI／A2A／Corgi 動態切換表單並於 412／422 保留輸入 | 760px 以下成員與來源表格自動轉直排卡片（`data-label`） |
+| 投遞紀錄 `/deliveries`、稽核紀錄 `/audit` | 共用 `records.css`：篩選列接最高 `70vh` 固定表頭表格，投遞失敗列提供單筆重試 | 760px 以下自動轉直排卡片（`td[data-label]::before`） |
+
+### 斷點與全域狀態
+
+- **響應式斷點**：`1280px`（側欄展開門檻）、`1140px`（定位與通報並排）、`1100px`（隱藏頁首帳號與 `kbd`）、`1000px`（受理雙欄分隔線）、`960px`（側欄轉抽屜／詳情切分頁）、`@container (max-width: 830px)`（快速篩選卡片換列）、`800px`（登入頁直排）、`760px`（篩選收合與表格卡片化）、`660px`（搜尋列滿寬換行、`scroll-padding-top: 116px`）、`650px`（系統與團隊分行）、`480px / 420px / 380px`（窄手機收斂頁首）；高度斷點 `max-height: 720px`（窄版隱藏登入插畫）、`520px`（取消 sticky 頁首）、`480px`（隱藏登入插畫）。
+- **全域狀態與防護**：啟動畫面 `.boot` 預判系統深色；切頁頂部 3px 進度條 `.opening`（延遲 200ms）；chunk 載入失敗顯示 `.unopened` 重開橫幅；離線提示保留輸入；401 退回登入、403 顯示無權頁、412 保留表單並提示重載；未送出草稿離頁觸發 `beforeunload` 保護。
 
 側欄依權限順排新增報案、工作區（工作台、案件中心、系統異常、知識庫、統計）、管理（成員管理、分析管道、日誌來源管理、站點設定、投遞紀錄、稽核紀錄）、重新驗證。詳情頁沿用案件中心的目前位置。各頁權限與 URL 對照[路由表](web/src/router.ts)及[工作台流程](docs/architecture/workbench.md)。
 
