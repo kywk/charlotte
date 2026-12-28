@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import UiIcon from './UiIcon.vue'
 import { onScopeDispose } from 'vue'
+import { useI18n } from './i18n'
 import { useNotices } from './notices'
 
+const { t } = useI18n()
 const notices = useNotices()
 let lastPoll = 0
 function poll() {
@@ -24,7 +26,7 @@ onScopeDispose(() => {
 
 <template>
   <RouterLink to="/notifications" class="notices">
-    <UiIcon name="bell" />通知<template v-if="notices.unread">　<b>{{ notices.unread }}{{ notices.older ? '+' : '' }}<span> 則未讀</span></b></template>
+    <UiIcon name="bell" />{{ t('nav.notifications') }}<template v-if="notices.unread">　<b>{{ notices.unread }}{{ notices.older ? '+' : '' }}<span>{{ t('notices.unreadSuffix') }}</span></b></template>
   </RouterLink>
 </template>
 

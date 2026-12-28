@@ -1,5 +1,6 @@
 import { nextTick, onScopeDispose, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n, type MessageKey } from './i18n'
 
 function focusHeading(root: ParentNode) {
   const heading = root.querySelector<HTMLElement>('h1')
@@ -12,9 +13,11 @@ function focusHeading(root: ParentNode) {
 /** Moves focus to the new page's heading and names the tab after the route. */
 export function useRouteFocus() {
   const route = useRoute()
+  const { locale, t } = useI18n()
   let observer: MutationObserver | undefined
   // Titles stay in browser history, so they come from the route and never from case data.
-  watch(() => route.meta.title, title => {
+  watch([() => route.meta.titleKey, () => route.meta.title, locale], ([key, fallback]) => {
+    const title = key ? t(key as MessageKey) : (fallback as string | undefined)
     document.title = title ? `${title} · Charlotte` : 'Charlotte'
   }, { immediate: true })
   watch(() => route.path, () => {

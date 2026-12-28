@@ -5,10 +5,12 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 import 'element-plus/theme-chalk/el-button.css'
 import './style.css'
 import App from './App.vue'
+import { initLocale, t } from './i18n'
 import { createPages, preload, warm } from './router'
 import { useSession } from './session'
 import { api } from './api'
 
+initLocale()
 const app = createApp(App).use(createPinia())
 const session = useSession()
 
@@ -22,7 +24,7 @@ async function start() {
       if (!code || !state) throw new Error()
       session.set(await api.callback(code, state))
     } catch {
-      session.set(undefined, '企業登入未完成，請重新登入。')
+      session.set(undefined, t('alert.oidcIncomplete'))
     } finally {
       history.replaceState(null, '', '/')
     }

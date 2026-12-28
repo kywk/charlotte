@@ -4,8 +4,10 @@ import { useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import 'element-plus/theme-chalk/el-input.css'
 import { api, outage, type Login } from './api'
+import { useI18n } from './i18n'
 import { useSession } from './session'
 
+const { t } = useI18n()
 const session = useSession()
 const router = useRouter()
 const form = reactive<Login>({ tenant: '', username: '', password: '' })
@@ -20,7 +22,7 @@ async function login() {
     session.set(await api[method.value](form))
     await router.replace('/')
   } catch (cause) {
-    session.notice = outage(cause) ? outage(cause) + '請稍後再登入。' : '登入失敗，請確認租戶、帳號與密碼，或聯絡管理員。'
+    session.notice = outage(cause) ? outage(cause) + t('login.outageSuffix') : t('login.failed')
   } finally {
     form.password = ''
     busy.value = false
@@ -35,26 +37,26 @@ function enterprise() {
   <div class="poster">
     <img src="/brand/login-art.png" alt="">
     <strong>Charlotte</strong>
-    <span>事件調查工作台</span>
+    <span>{{ t('app.subtitle') }}</span>
   </div>
   <div class="login">
-    <h1>登入工作台</h1>
+    <h1>{{ t('login.heading') }}</h1>
     <p v-if="session.notice" role="alert">{{ session.notice }}</p>
-    <label for="tenant">租戶代碼</label>
-    <ElInput id="tenant" v-model.trim="form.tenant" maxlength="128" placeholder="輸入所屬租戶代碼" />
-    <ElButton class="wide" plain :disabled="busy || !form.tenant" @click="enterprise">企業登入</ElButton>
-    <div class="divider">或選擇登入方式</div>
+    <label for="tenant">{{ t('login.tenantLabel') }}</label>
+    <ElInput id="tenant" v-model.trim="form.tenant" maxlength="128" :placeholder="t('login.tenantPlaceholder')" />
+    <ElButton class="wide" plain :disabled="busy || !form.tenant" @click="enterprise">{{ t('login.enterprise') }}</ElButton>
+    <div class="divider">{{ t('login.divider') }}</div>
     <form @submit.prevent="login">
-      <div class="methods" role="radiogroup" aria-label="登入方式">
-        <label><input v-model="method" type="radio" name="method" value="login" :disabled="busy" />本機</label>
-        <label><input v-model="method" type="radio" name="method" value="ldap" :disabled="busy" />LDAP</label>
+      <div class="methods" role="radiogroup" :aria-label="t('login.methodGroup')">
+        <label><input v-model="method" type="radio" name="method" value="login" :disabled="busy" />{{ t('login.methodLocal') }}</label>
+        <label><input v-model="method" type="radio" name="method" value="ldap" :disabled="busy" />{{ t('login.methodLdap') }}</label>
       </div>
-      <label for="username">帳號</label>
+      <label for="username">{{ t('login.username') }}</label>
       <ElInput id="username" v-model.trim="form.username" autocomplete="username" required />
-      <label for="password">密碼</label>
+      <label for="password">{{ t('login.password') }}</label>
       <ElInput id="password" v-model="form.password" type="password" autocomplete="current-password" required />
       <ElButton class="wide" type="primary" native-type="submit" :loading="busy"
-        :disabled="!form.tenant || !form.username || !form.password">{{ method === 'ldap' ? 'LDAP 登入' : '本機登入' }}</ElButton>
+        :disabled="!form.tenant || !form.username || !form.password">{{ method === 'ldap' ? t('login.submitLdap') : t('login.submitLocal') }}</ElButton>
     </form>
   </div>
 </template>

@@ -141,7 +141,8 @@ main:focus { outline-offset: -3px; }
 .desk label { overflow-wrap: anywhere; }
 
 .entry { position: relative; padding: 0; max-width: none; min-height: 100dvh; display: grid; grid-template-columns: 55% 45%; background: var(--panel); }
-.entry .theme { position: absolute; top: 12px; right: 16px; }
+.entry .entry-controls { position: absolute; top: 12px; right: 16px; display: flex; align-items: center; gap: 10px; }
+.entry .entry-controls .theme { position: static; }
 @media (max-width: 800px), (max-height: 480px) {
   .entry { display: flex; flex-direction: column; }
   .entry .theme { font-size: 0; }
