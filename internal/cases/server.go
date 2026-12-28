@@ -75,8 +75,9 @@ type request struct {
 	fetch     func()
 	vector    *queryVector
 	r         *http.Request
-	body, key []byte
-	now       time.Time
+	body, key    []byte
+	now          time.Time
+	cachedPolicy *policyView
 	// Runs once the transaction has ended, whatever its outcome.
 	after func()
 	// Replaces the JSON response after a successful transaction.
@@ -329,7 +330,13 @@ func (q *request) execute(pattern string, run handler) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	hash := sha256.Sum256([]byte(strings.Join([]string{q.r.URL.Path, q.r.Header.Get("If-Match"), string(q.body)}, "\x00")))
+	h := sha256.New()
+	_, _ = h.Write([]byte(q.r.URL.Path))
+	_, _ = h.Write([]byte{0})
+	_, _ = h.Write([]byte(q.r.Header.Get("If-Match")))
+	_, _ = h.Write([]byte{0})
+	_, _ = h.Write(q.body)
+	hash := h.Sum(nil)
 	args := []any{a.TenantID, a.UserID, pattern, key}
 	if _, err := q.tx.Exec(q.ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", fmt.Sprint(args)); err != nil {
 		return result{}, err

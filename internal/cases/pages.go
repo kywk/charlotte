@@ -7,6 +7,7 @@ import (
 
 	"charlotte/internal/investigation"
 	"charlotte/internal/routing"
+	"charlotte/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -163,7 +164,8 @@ func confirmPage(q *request) (result, error) {
 		}
 	}
 	var job int64
-	err = q.tx.QueryRow(q.ctx, "INSERT INTO jobs(tenant_id,kind) VALUES($1,'fault_page') RETURNING id", tenant).Scan(&job)
+	err = q.tx.QueryRow(q.ctx, "INSERT INTO jobs(tenant_id,kind,traceparent) VALUES($1,'fault_page',$2) RETURNING id",
+		tenant, telemetry.Traceparent(q.ctx)).Scan(&job)
 	if err != nil {
 		return result{}, err
 	}

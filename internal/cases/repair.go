@@ -251,8 +251,8 @@ func (q *request) prediction(id string, old investigation.Report) (string, strin
 	}
 	data := map[string]any{}
 	r.apply(data, old.Evidence, true)
-	a := data["analysis"].(analysis.Analysis)
-	if data["assessment"] == nil || len(a.Hypotheses) == 0 || a.Hypotheses[0].Confidence == "證據不足" ||
+	a, ok := data["analysis"].(analysis.Analysis)
+	if !ok || data["assessment"] == nil || len(a.Hypotheses) == 0 || a.Hypotheses[0].Confidence == "證據不足" ||
 		len(a.Hypotheses) > 1 && a.Hypotheses[1].Confidence == a.Hypotheses[0].Confidence {
 		return "", "", 0, nil
 	}

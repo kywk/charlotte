@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -222,19 +223,31 @@ func tooLarge(err, otherwise error) error {
 	return otherwise
 }
 
+var mediaMagic = []struct {
+	typ   string
+	magic []byte
+}{
+	{"image/png", []byte("\x89PNG\r\n\x1a\n")},
+	{"image/jpeg", []byte("\xff\xd8\xff")},
+	{"application/pdf", []byte("%PDF-")},
+}
+
 // mediaType looks only at the content. The declared type and extension prove nothing.
 func mediaType(body []byte) string {
-	for typ, magic := range map[string]string{
-		"image/png": "\x89PNG\r\n\x1a\n", "image/jpeg": "\xff\xd8\xff", "application/pdf": "%PDF-"} {
-		if strings.HasPrefix(string(body[:min(len(body), 16)]), magic) {
-			return typ
+	for _, m := range mediaMagic {
+		if bytes.HasPrefix(body, m.magic) {
+			return m.typ
 		}
 	}
-	text := string(body)
-	if text == "" || !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
-		return unicode.IsControl(r) && !strings.ContainsRune("\t\n\r\f", r)
-	}) {
+	if len(body) == 0 || !utf8.Valid(body) {
 		return ""
+	}
+	for i := 0; i < len(body); {
+		r, size := utf8.DecodeRune(body[i:])
+		if unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r' && r != '\f' {
+			return ""
+		}
+		i += size
 	}
 	return PlainText
 }

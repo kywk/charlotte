@@ -32,6 +32,26 @@ func (h *Health) Ready(ctx context.Context) bool {
 	return ready && err == nil
 }
 
+// CachedReady reuses the 5-second schema check cache for background workers,
+// avoiding repeated catalog queries while still honoring schema changes promptly.
+func (h *Health) CachedReady(ctx context.Context) bool {
+	if h.guard.TryLock() || !h.known.Load() && h.wait() {
+		if time.Now().After(h.next) {
+			ready, err := h.compatible(ctx)
+			if err == nil {
+				h.unfit.Store(!ready)
+				h.known.Store(true)
+			} else {
+				h.guard.Unlock()
+				return false
+			}
+			h.next = time.Now().Add(5 * time.Second)
+		}
+		h.guard.Unlock()
+	}
+	return h.known.Load() && !h.unfit.Load()
+}
+
 // Guard refuses requests while the schema belongs to another version, so a
 // process that a proxy still reaches cannot write to it. An unreachable
 // database is left to the handlers, which already report it.

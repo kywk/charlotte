@@ -107,10 +107,18 @@ func defaultPolicy() policy {
 const selectPolicy = "SELECT version,settings FROM case_policies WHERE tenant_id=$1"
 
 func (q *request) policy() (policyView, error) {
+	if q.cachedPolicy != nil {
+		return *q.cachedPolicy, nil
+	}
 	v := policyView{Settings: defaultPolicy()}
 	err := q.tx.QueryRow(q.ctx, selectPolicy, q.actor.TenantID).Scan(&v.Version, &v.Settings)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return policyView{Settings: defaultPolicy()}, nil
+		v = policyView{Settings: defaultPolicy()}
+		q.cachedPolicy = &v
+		return v, nil
+	}
+	if err == nil {
+		q.cachedPolicy = &v
 	}
 	return v, err
 }
@@ -281,6 +289,7 @@ func patchSettings(q *request) (result, error) {
 			return result{}, err
 		}
 	}
+	q.cachedPolicy = &v
 	return q.settings(v), nil
 }
 

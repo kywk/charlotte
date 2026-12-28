@@ -147,7 +147,7 @@ func elasticEvent(s Source, row elasticHit, loc *time.Location) (Event, bool) {
 		event.Outcome = "error"
 	}
 	if path := s.Fields["message"]; path != "" {
-		msg := []rune(NewMasker(event.Identifiers())(strings.TrimSpace(elasticValue(row.Source, path))))
+		msg := []rune(maskEventText(strings.TrimSpace(elasticValue(row.Source, path)), event.Identifiers()))
 		event.Message = string(msg[:min(300, len(msg))])
 	}
 	return event, true
@@ -262,30 +262,76 @@ func NewMasker(known []string) func(string) string {
 		ids.Longest()
 	}
 	return func(text string) string {
-		// Match the original text so a numeric mask cannot split a known ID.
-		spans := sensitiveText.FindAllStringIndex(text, -1)
+		var extra [][]int
 		if ids != nil {
-			spans = append(spans, ids.FindAllStringIndex(text, -1)...)
+			extra = ids.FindAllStringIndex(text, -1)
 		}
-		for _, span := range possibleIPv6.FindAllStringIndex(text, -1) {
-			if ip, err := netip.ParseAddr(text[span[0]:span[1]]); err == nil && ip.Is6() {
-				spans = append(spans, span)
-			}
-		}
-		if len(spans) == 0 {
-			return text
-		}
-		slices.SortFunc(spans, func(a, b []int) int { return a[0] - b[0] })
-		var out strings.Builder
-		end := 0
-		for _, span := range spans {
-			if span[0] >= end {
-				out.WriteString(text[end:span[0]])
-				out.WriteString("[遮罩]")
-			}
-			end = max(end, span[1])
-		}
-		out.WriteString(text[end:])
-		return out.String()
+		return maskSpans(text, extra)
 	}
+}
+
+// maskEventText avoids compiling a fresh regexp per log hit while applying the
+// same sensitive patterns and case-insensitive known-identifier masking.
+func maskEventText(text string, known []string) string {
+	if text == "" {
+		return ""
+	}
+	var extra [][]int
+	if len(known) > 0 {
+		lower := strings.ToLower(text)
+		// Byte-index alignment holds when ToLower preserves byte length (true for ASCII logs).
+		if len(lower) == len(text) {
+			for _, id := range known {
+				id = strings.TrimSpace(id)
+				if utf8.RuneCountInString(id) < 4 {
+					continue
+				}
+				needle := strings.ToLower(id)
+				if len(needle) != len(id) {
+					return NewMasker(known)(text)
+				}
+				for offset := 0; offset < len(lower); {
+					idx := strings.Index(lower[offset:], needle)
+					if idx < 0 {
+						break
+					}
+					start := offset + idx
+					extra = append(extra, []int{start, start + len(needle)})
+					offset = start + len(needle)
+				}
+			}
+		} else {
+			return NewMasker(known)(text)
+		}
+	}
+	return maskSpans(text, extra)
+}
+
+func maskSpans(text string, extra [][]int) string {
+	// Match the original text so a numeric mask cannot split a known ID.
+	spans := sensitiveText.FindAllStringIndex(text, -1)
+	if len(extra) > 0 {
+		spans = append(spans, extra...)
+	}
+	for _, span := range possibleIPv6.FindAllStringIndex(text, -1) {
+		if ip, err := netip.ParseAddr(text[span[0]:span[1]]); err == nil && ip.Is6() {
+			spans = append(spans, span)
+		}
+	}
+	if len(spans) == 0 {
+		return text
+	}
+	slices.SortFunc(spans, func(a, b []int) int { return a[0] - b[0] })
+	var out strings.Builder
+	out.Grow(len(text))
+	end := 0
+	for _, span := range spans {
+		if span[0] >= end {
+			out.WriteString(text[end:span[0]])
+			out.WriteString("[遮罩]")
+		}
+		end = max(end, span[1])
+	}
+	out.WriteString(text[end:])
+	return out.String()
 }

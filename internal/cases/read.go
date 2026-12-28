@@ -132,15 +132,9 @@ var caseViews = map[string]string{
 // caseFilter continues the WHERE of selectCase with the filters of the request.
 func (q *request) caseFilter(before int64) (string, []any, error) {
 	v := q.r.URL.Query()
-	var from, to *time.Time
-	for key, value := range map[string]**time.Time{"from": &from, "to": &to} {
-		if v.Has(key) {
-			t, err := time.Parse(time.RFC3339, v.Get(key))
-			if err != nil {
-				return "", nil, fail(400, "invalid_time")
-			}
-			*value = &t
-		}
+	from, to, err := bounds(v)
+	if err != nil {
+		return "", nil, err
 	}
 	where := ` AND ($3::bigint=0 OR c.number<$3)
  AND ($4='' OR strpos(lower(c.summary || ' CS-' || lpad(c.number::text,greatest(6,length(c.number::text)),'0') || ' ' || coalesce(c.intake->>'externalRef','')),lower($4))>0

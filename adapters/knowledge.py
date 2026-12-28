@@ -153,7 +153,7 @@ def locations(db, reader, binding, event, ref, bundle):
     return found[:32], gaps
 
 
-def lookup(db, reader, binding, event):
+def lookup(db, reader, binding, event, bundles=None):
     resolved = deployment(db, reader, event)
     if not resolved.candidates:
         return [], ["無可讀的事發部署紀錄。"]
@@ -171,11 +171,17 @@ def lookup(db, reader, binding, event):
                     else "部署尚無正式快照。")
     else:
         ref = resolved.candidates[0].snapshot
-        try:
-            bundle = ci_bundle.load(Path(binding["bundleRoot"]), ref)
-        except (OSError, ValueError):
-            gaps.append("無法核對同版正式清單、快照或 CodeGraph。")
-        else:
+        cache_key = (binding["bundleRoot"], ref.service, ref.commit, ref.content_digest)
+        bundle = bundles.get(cache_key) if bundles is not None else None
+        if bundle is None:
+            try:
+                bundle = ci_bundle.load(Path(binding["bundleRoot"]), ref)
+            except (OSError, ValueError):
+                gaps.append("無法核對同版正式清單、快照或 CodeGraph。")
+            else:
+                if bundles is not None:
+                    bundles[cache_key] = bundle
+        if bundle is not None:
             sources, missing = locations(db, reader, binding, event, ref, bundle)
             rows.extend(sources)
             gaps.extend(missing)
@@ -187,6 +193,7 @@ def lookup(db, reader, binding, event):
 def investigate(case, bindings):
     refs, gaps = [], []
     connections = {}
+    bundles = {}
     with ExitStack() as stack:
         for event in case["events"]:
             binding = binding_for(bindings, case, event)
@@ -202,7 +209,7 @@ def investigate(case, bindings):
                 if dsn not in connections:
                     connections[dsn] = stack.enter_context(psycopg.connect(
                         dsn, autocommit=True, connect_timeout=2, options="-c statement_timeout=1800"))
-                rows, missing = lookup(connections[dsn], reader, binding, event)
+                rows, missing = lookup(connections[dsn], reader, binding, event, bundles=bundles)
             except (psycopg.Error, ValueError, KeyError, TypeError, OSError):
                 rows, missing = [], ["版本查證暫時無法完成。"]
             refs.extend(rows)

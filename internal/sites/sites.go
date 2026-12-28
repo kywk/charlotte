@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"charlotte/internal/investigation"
 )
@@ -52,8 +54,28 @@ type Site struct {
 	Credential string `json:"credential,omitempty"`
 }
 
-var ErrNotAuthorized = errors.New("sites: destination not authorized")
-var idPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+var (
+	ErrNotAuthorized = errors.New("sites: destination not authorized")
+	idPattern        = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+	listCache        struct {
+		sync.RWMutex
+		entries map[Group]cachedGroup
+	}
+	sharedClient = &http.Client{
+		Transport: &http.Transport{
+			MaxIdleConns:        64,
+			MaxIdleConnsPerHost: 16,
+			IdleConnTimeout:     60 * time.Second,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+)
+
+type cachedGroup struct {
+	raw   string
+	sites []Site
+	err   error
+}
 
 // List returns a tenant's grants. One malformed entry invalidates the group,
 // because a partly read configuration would hide the mistake.
@@ -62,24 +84,52 @@ func List(g Group, tenant string) ([]Site, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	var all, own []Site
-	d := json.NewDecoder(strings.NewReader(raw))
-	d.DisallowUnknownFields()
-	if d.Decode(&all) != nil || d.Decode(new(any)) != io.EOF {
-		return nil, ErrNotAuthorized
+	all, err := parseGroup(g, raw)
+	if err != nil {
+		return nil, err
 	}
-	seen := map[[2]string]bool{}
+	var own []Site
 	for _, s := range all {
-		key := [2]string{s.TenantID, s.ID}
-		if seen[key] || !s.valid(g) {
-			return nil, ErrNotAuthorized
-		}
-		seen[key] = true
 		if s.TenantID == tenant {
 			own = append(own, s)
 		}
 	}
 	return own, nil
+}
+
+func parseGroup(g Group, raw string) ([]Site, error) {
+	listCache.RLock()
+	if entry, ok := listCache.entries[g]; ok && entry.raw == raw {
+		listCache.RUnlock()
+		return entry.sites, entry.err
+	}
+	listCache.RUnlock()
+
+	var all []Site
+	d := json.NewDecoder(strings.NewReader(raw))
+	d.DisallowUnknownFields()
+	var err error
+	if d.Decode(&all) != nil || d.Decode(new(any)) != io.EOF {
+		err = ErrNotAuthorized
+	} else {
+		seen := make(map[[2]string]bool, len(all))
+		for _, s := range all {
+			key := [2]string{s.TenantID, s.ID}
+			if seen[key] || !s.valid(g) {
+				err = ErrNotAuthorized
+				all = nil
+				break
+			}
+			seen[key] = true
+		}
+	}
+	listCache.Lock()
+	if listCache.entries == nil {
+		listCache.entries = make(map[Group]cachedGroup)
+	}
+	listCache.entries[g] = cachedGroup{raw: raw, sites: all, err: err}
+	listCache.Unlock()
+	return all, err
 }
 
 // Find must run before every dispatch, so a removed grant takes effect at once.
@@ -131,5 +181,5 @@ func validMailServer(endpoint string) bool {
 // Client never follows redirects, which could move content to a destination
 // nobody approved. Callers bound each request with a context deadline.
 func Client() *http.Client {
-	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return sharedClient
 }

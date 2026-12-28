@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net"
 	"net/http"
@@ -116,6 +117,7 @@ func (d Delivery) webhook(ctx context.Context) Outcome {
 	if err != nil {
 		return Unreachable
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	res.Body.Close()
 	switch code := res.StatusCode; {
 	case code >= 200 && code < 300:
