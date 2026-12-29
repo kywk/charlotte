@@ -3,7 +3,6 @@ const paths = {
   bolt: 'M14 2L4 14h7l-1 8 10-13h-7z',
   time: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
   reply: 'M4 4h16v12h-9l-6 5v-5H4zM8 9h8m-8 4h5',
-  panel: 'M3 4h18v16H3zM9 4v16',
   menu: 'M3 6h18M3 12h18M3 18h18',
   close: 'M5 5l14 14M19 5 5 19',
   logout: 'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',

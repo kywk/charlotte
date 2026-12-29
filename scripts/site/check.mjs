@@ -16,6 +16,74 @@ assert.ok(html.indexOf('styles.css?') < html.indexOf('frame.css?'))
 assert.doesNotMatch(readFileSync('_site/styles.css', 'utf8'),
   /(?:font-smoothing|font-synthesis[\w-]*|text-rendering|font-family)\s*:/i)
 
+async function checkDemo(browser, base, role) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', colorScheme: 'light' })
+  page.setDefaultTimeout(6000)
+  await page.goto(base + 'demo/')
+  await page.locator('#demo-identity').selectOption(role)
+  await page.locator('form button[type=submit]').click()
+  await page.locator('#case-case-1042').waitFor()
+  const toggle = page.locator('header .toggle')
+  const more = page.locator('#sidebar .more')
+  const popup = page.locator('#extra')
+  const capture = async name => {
+    if (process.env.SCREENSHOTS && role === 'admin') {
+      await page.screenshot({ path: process.env.SCREENSHOTS + '/' + name + '.png' })
+    }
+  }
+  const links = async parent => page.locator(parent + ' a').evaluateAll(nodes => nodes.map(a => a.hash))
+  const nav = await links('#sidebar nav')
+  assert.equal(nav.includes('#/members'), role === 'admin')
+  assert.equal(nav.includes('#/statistics'), role !== 'support')
+  assert.equal(nav.includes('#/settings'), role === 'support_lead' || role === 'admin')
+  await capture('open')
+  for (const expanded of [true, false]) {
+    const width = expanded ? 248 : 68
+    assert.equal((await page.locator('#sidebar').boundingBox()).width, width)
+    assert.equal(await toggle.getAttribute('aria-expanded'), String(expanded))
+    assert.deepEqual(await toggle.boundingBox(), { x: width + 20, y: 14, width: 36, height: 36 })
+    assert.deepEqual(await toggle.locator('svg').boundingBox(), { x: width + 28, y: 22, width: 20, height: 20 })
+    if (!expanded) {
+      await page.locator('#sidebar .brand').hover()
+      await page.locator('#sidebar .brand span').waitFor()
+      await page.mouse.move(700, 30)
+      await capture('collapsed')
+    }
+    await more.press('Enter')
+    await popup.waitFor()
+    assert.deepEqual((await links('#extra')).filter(hash => hash !== '#/notifications'), nav.filter(hash => hash !== '#/cases/new'))
+    const box = await popup.boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= 900)
+    if (expanded) {
+      assert.equal(box.x, 14)
+      assert.equal(box.width, 220)
+      await capture('menu')
+    } else assert.ok(box.x >= width && box.x + box.width <= 1440)
+    assert.equal(await popup.evaluate(el => el.scrollWidth - el.clientWidth), 0)
+    if (expanded) {
+      await page.keyboard.press('Escape')
+      assert.ok(await more.evaluate(el => el === document.activeElement))
+      await toggle.press('Space')
+    } else await page.locator('header strong').click()
+    await popup.waitFor({ state: 'hidden' })
+  }
+  await page.setViewportSize({ width: 390, height: 400 })
+  await page.locator('header .intake').waitFor()
+  await toggle.press('Enter')
+  await page.locator('#sidebar.drawer .brand:focus').waitFor()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await popup.waitFor()
+  assert.ok(await popup.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth === el.clientWidth))
+  await popup.locator('.signout').focus()
+  assert.ok(await popup.evaluate(el => el.scrollTop > 0))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.locator('header .toggle:focus').waitFor()
+  console.log('Demo', role, 'OK')
+  await page.close()
+}
+
 async function checkTypography(page) {
   const actual = await page.evaluate(async () => {
     await document.fonts.ready
@@ -74,6 +142,7 @@ let browser
 try {
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL })
   const base = server.resolvedUrls.local[0]
+  for (const role of ['admin', 'support', 'support_lead', 'engineer']) await checkDemo(browser, base, role)
   for (const width of [1440, 1280, 1279, 901, 900, 375, 320]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
     const errors = []
@@ -87,6 +156,7 @@ try {
       assert.equal(overflow, 0, 'Frame overflow at ' + width + 'px by ' + overflow + 'px')
     }
     await modes.waitFor()
+    assert.equal(await frame.locator('#sidebar, header .toggle').count(), 0)
     await checkWidth()
     await modes.click()
     assert.equal(await modes.getAttribute('aria-pressed'), 'true')

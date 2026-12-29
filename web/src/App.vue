@@ -172,11 +172,18 @@ onUnmounted(() => {
     <div class="content" :inert="menu">
       <header>
         <button ref="menuButton" class="toggle" aria-controls="sidebar" :aria-expanded="mobile ? menu : !collapsed"
-          :aria-label="mobile ? t('nav.menu') : collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')" @click="toggle"><UiIcon :name="mobile ? 'menu' : 'panel'" /></button>
+          :aria-label="mobile ? t('nav.menu') : collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')" @click="toggle">
+          <UiIcon v-if="mobile" name="menu" />
+          <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="14" height="12" rx="2" />
+            <path d="M7.5 4v12" />
+          </svg>
+        </button>
         <strong>{{ routeTitle }}</strong>
         <RouterLink v-if="mobile && session.canWrite" to="/cases/new" class="intake"><UiIcon name="add" />{{ t('nav.newCase') }}</RouterLink>
         <div v-if="session.user" class="account">
-          <b>{{ session.user.userId }}</b><span>{{ t('app.tenant') }} {{ session.user.tenantId }} · {{ roleNames(session.user.roles) }}</span>
+          <b :title="session.user.userId">{{ session.user.userId }}</b><span>{{ t('app.tenant') }} {{ session.user.tenantId }} · {{ roleNames(session.user.roles) }}</span>
         </div>
         <form v-if="session.canRead" class="search" role="search" :aria-label="t('search.region')" autocomplete="off" @submit.prevent="search">
           <input ref="searchBox" v-model.trim="words" type="search" maxlength="200" enterkeyhint="search" :aria-label="t('search.label')" :placeholder="t('search.placeholder')"
