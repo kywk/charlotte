@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:demo": "vite build --config vite.demo.config.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
