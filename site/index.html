@@ -14,7 +14,7 @@
       } catch (e) {}
     </script>
     <title>Charlotte | Incident investigation</title>
-    <meta name="description" content="Charlotte searches authorized logs while support confirms the on-call contact, sends the page and tracks acceptance.">
+    <meta name="description" content="A user reports that submitting an application returned E-17 instead of an application number. In Charlotte, support staff use the incident time and trace ID to find the call path in authorized logs and decide which team should investigate.">
     <link rel="icon" href="./brand/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -137,7 +137,7 @@
           <div class="hero-card">
             <div class="hero-copy">
               <h1 id="main-title" tabindex="-1" data-i18n="hero.title">Find clues behind a failed request</h1>
-              <p class="hero-lead" data-i18n="hero.lead">Charlotte searches authorized logs while support confirms the on-call contact, sends the page and tracks acceptance.</p>
+              <p class="hero-lead" data-i18n="hero.lead">A user reports that submitting an application returned E-17 instead of an application number. In Charlotte, support staff use the incident time and trace ID to find the call path in authorized logs and decide which team should investigate.</p>
               <div class="hero-actions">
                 <a href="./demo/" class="btn btn-primary" data-i18n="hero.ctaPrimary">Try Live Demo</a>
                 <a href="#workbench" class="btn" data-i18n="hero.ctaPreview">Preview workbench</a>
@@ -165,7 +165,7 @@
                 </span>
                 <h3 data-i18n="cv.s1t">Where did it fail?</h3>
               </div>
-              <p data-i18n="cv.s1d">Use a trace ID to follow service calls in authorized logs.</p>
+              <p data-i18n="cv.s1d">The call graph shows that the identity service returned ERR_KEY_EXPIRED. An engineer can start by checking whether the signature verification key has expired.</p>
             </article>
             <article class="info-card">
               <div class="info-card-head">
@@ -174,7 +174,7 @@
                 </span>
                 <h3 data-i18n="cv.s2t">Who’s on call?</h3>
               </div>
-              <p data-i18n="cv.s2d">Check the service directory and shift schedule before sending a page.</p>
+              <p data-i18n="cv.s2d">Support staff check the service directory and the identity team’s schedule, confirm who’s on call and enter a reason before sending an in-app page.</p>
             </article>
             <article class="info-card">
               <div class="info-card-head">
@@ -183,7 +183,7 @@
                 </span>
                 <h3 data-i18n="cv.s3t">Who accepted the page?</h3>
               </div>
-              <p data-i18n="cv.s3d">Track delivery, read receipts and on-call claims separately.</p>
+              <p data-i18n="cv.s3d">A page can be read and still go unclaimed. Before handing over a shift, check the original case to see which on-call engineer claimed it.</p>
             </article>
           </div>
         </div>
@@ -204,7 +204,7 @@
               <button type="button" id="role-engineer" aria-pressed="true" data-i18n="wb.roleEngineer">Engineer</button>
               <button type="button" id="role-support" aria-pressed="false" data-i18n="wb.roleSupport">Support</button>
             </div>
-            <p class="wb-hint" data-i18n="wb.hint">Interactive demo with synthetic data. Try the filters or explore the call graph.</p>
+            <p class="wb-hint" data-i18n="wb.hint">This demo uses synthetic data. In the Engineer view, open Case details and select 3D to follow the call from the application system to the identity service.</p>
           </div>
 
           <div class="feature-tabs" role="tablist" aria-label="Workbench features" data-i18n-aria="wb.features">
