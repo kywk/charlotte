@@ -8,33 +8,55 @@ const I18N = {
   "zh-TW": {
     "page.title": "Charlotte ｜ 從客服報案到值班認領的事件調查工作台",
     skip: "跳到主要內容",
-    "nav.workbench": "互動工作台",
+    "nav.coreValue": "核心價值",
+    "nav.workbench": "介面預覽",
     "nav.workflow": "七步流程",
     "nav.boundaries": "判斷界線",
     "nav.architecture": "系統架構",
     "nav.quickstart": "快速開始",
+    "nav.demo": "線上展示",
     "ctrl.lang": "語言",
+    "ctrl.langSwitcher": "語言切換",
     "ctrl.theme": "外觀主題",
-    "theme.system": "跟隨系統",
+    "theme.system": "自動",
     "theme.light": "淺色",
     "theme.dark": "深色",
+    "theme.prefix": "主題：",
     "hero.eyebrow": "Apache-2.0 · Go + Vue 3 · 事件調查工作台",
     "hero.title": "從客服報案到值班認領，同一案件完成查證與交接",
     "hero.lead":
       "客服接到回報時，只需描述就能立即取得案號；補上時間與追蹤碼後，Charlotte 自動查詢授權日誌、整理呼叫鏈與疑似故障點。AI 只提出假設與建議，值班通報與對外回覆一律由人員確認。",
-    "hero.ctaPrimary": "體驗互動工作台",
-    "hero.ctaSecondary": "檢視文件與快速驗證",
+    "hero.ctaPrimary": "開啟線上展示",
+    "hero.ctaPreview": "互動預覽工作台",
+    "hero.ctaSecondary": "快速開始",
     "hero.p1Title": "1. 查原因",
     "hero.p1Desc": "呼叫經過、疑似故障點與反證缺口同案呈現",
     "hero.p2Title": "2. 找對人",
     "hero.p2Desc": "依責任目錄與班表預覽窗口，人工確認後通報",
     "hero.p3Title": "3. 確認接手",
     "hero.p3Desc": "投遞、已讀與認領分離追蹤，認領不改承辦",
-    "hero.caption": "Design System v1.2.0 · 淺色基準與深色主題雙模式",
+    "hero.caption": "Design System v1.3.0 · 淺色基準與深色主題雙模式",
+    "cv.eyebrow": "核心價值",
+    "cv.title": "為何事件交接總是卡關？Charlotte 如何在同一案解決",
+    "cv.desc": "當客服紀錄、系統日誌與值班認領分散在不同工具時，案件往往在轉派中失去線索。Charlotte 讓證據、責任窗口與交接紀錄留在同一案件內。",
+    "cv.painBadge": "現行團隊痛點",
+    "cv.painTitle": "拖慢客服應對與值班排查的原因",
+    "cv.p1t": "跨層交接失去脈絡",
+    "cv.p1d": "客服在群組與工單間反覆複製截圖、逐組轉派，原始追蹤碼、事發時間與來電補充經常在交接途中遺失。",
+    "cv.p2t": "盲目通報與未核實的 AI 猜測",
+    "cv.p2d": "只憑逾時訊息推測歸屬容易錯派團隊；若由 AI 自動選收件人或對外回覆，更可能誤承諾處理結果。",
+    "cv.solBadge": "Charlotte 解法",
+    "cv.solTitle": "單一案件證據鏈與人員確認交接",
+    "cv.s1t": "授權日誌自動查證與角色視角隔離",
+    "cv.s1d": "客服只需描述就能取得案號，補上線索後自動映射實際呼叫路徑。客服只看核准的業務名稱，工程師查閱 2D／3D 圖與程式位置。",
+    "cv.s2t": "人員確認通報與分離式認領追蹤",
+    "cv.s2d": "AI 只提出假設與草稿；值班窗口由人員核對確認後才送出通知，投遞、已讀與認領狀態獨立追蹤並回到原案驗證結案。",
     "wb.eyebrow": "實際 UI/UX 互動預覽（合成資料）",
     "wb.title": "直接操作 Charlotte 工作台介面",
     "wb.desc":
-      "以下直接沿用 Charlotte 實作的深紫側欄、七項快速篩選、2D／3D SVG 故障呼叫圖與值班通報面板。你可以切換「客服」與「工程師」視角，檢視角色資料投影與完整認領流程。",
+      "以下直接沿用 Charlotte 實作的深紫側欄、七項快速篩選、2D／3D SVG 故障呼叫圖與值班通報面板。你可以切換「客服」與「工程師」視角，或直接進入完整多角色線上展示。",
+    "wb.openDemo": "開啟完整線上展示",
+    "wb.roleSwitchAria": "切換操作角色",
     "wb.roleEngineer": "工程師視角（含呼叫圖與反證）",
     "wb.roleSupport": "客服視角（核准業務路徑與通報）",
     "wb.hint": "提示：點擊左側導覽切換工作台／CS-1042 詳情／新增報案；所有資料均為公開合成案例。",
@@ -86,53 +108,82 @@ const I18N = {
     "arch.c5d": "支援出站模型、A2A／Corgi 經 Rudy 轉換、唯讀 MCP 工具稽核，以及 OIDC、OAuth 2.0、LDAP 與本機登入。",
     "arch.c6t": "可觀測性與企業維運",
     "arch.c6d": "內建 OpenTelemetry、Prometheus 指標、systemd 與 Docker Compose 發布包，提供完整備份還原與驗收劇本。",
-    "qs.eyebrow": "快速驗證與文件入口",
-    "qs.title": "在本機跑起合成重播與七視口驗收",
-    "qs.desc": "依 .tool-versions 準備 Go 與 Node.js，在隔離工作目錄執行以下指令，即可涵蓋 Go 測試、Vue 正式建置與 7 種視口合成工作台驗證。",
-    "qs.cmdTitle": "本機快速驗證指令",
+    "qs.eyebrow": "快速開始",
+    "qs.title": "幾分鐘內開啟線上展示或在本機驗證 Charlotte",
+    "qs.desc": "不需資料庫或容器環境即可先在瀏覽器以多角色合成資料體驗；若要在本機開發或部署，請依下方精簡步驟啟動並查閱儲存庫文件。",
+    "qs.step1Title": "開啟瀏覽器線上展示",
+    "qs.step1Desc": "在登入頁直接選擇 Support Agent、Support Lead、On-Call Engineer 或 System Admin，立即體驗角色視角與合成案件。",
+    "qs.step1Cta": "進入線上展示",
+    "qs.step2Title": "本機建置與單元驗證",
+    "qs.step2Desc": "依 .tool-versions 準備 Go 與 Node.js，執行下方指令驗證 Go 單元測試與 Vue 3 前端建置。",
+    "qs.step3Title": "依站點需求設定與上線",
+    "qs.step3Desc": "詳細 PostgreSQL 遷移、日誌來源串接、OIDC/LDAP 登入與故障通報核准設定，請參閱儲存庫文件。",
+    "qs.cmdTitle": "本機快速起步指令",
     "qs.copy": "複製指令",
     "qs.copied": "已複製",
     "qs.d1t": "DESIGN.md · 工作台設計規範",
-    "qs.d1d": "色彩變數、深淺色基準、斷點與無障礙驗收標準",
+    "qs.d1d": "色彩變數、深淺色基準、官網規範與無障礙驗收標準",
     "qs.d2t": "工作台操作與同案流程",
     "qs.d2d": "從客服報案到值班認領與修復驗證的完整說明",
-    "qs.d3t": "系統架構總覽與 OpenAPI 契約",
-    "qs.d3d": "模組邊界、資料流、日誌查詢與 REST API 定義",
+    "qs.d3t": "設定與部署指南",
+    "qs.d3d": "PostgreSQL 遷移、日誌來源、OIDC/LDAP 與站點上線步驟",
     "qs.d4t": "完整文件總索引（繁體中文 / English）",
-    "qs.d4d": "部署設定、營運保存、故障排除 Runbook 與 ADR 決策紀錄",
+    "qs.d4d": "系統架構總覽、OpenAPI 契約、驗證指南與 ADR 決策紀錄",
     "footer.copy": "Copyright 2026 yu-zhi.chen · 以 Apache License 2.0 授權",
     "footer.glossary": "領域詞彙",
   },
   en: {
     "page.title": "Charlotte | Incident Investigation Workbench from Support Intake to On-Call Claim",
     skip: "Skip to main content",
-    "nav.workbench": "Live Workbench",
-    "nav.workflow": "7-Step Flow",
+    "nav.coreValue": "Core Value",
+    "nav.workbench": "Live Preview",
+    "nav.workflow": "Workflow",
     "nav.boundaries": "Boundaries",
     "nav.architecture": "Architecture",
     "nav.quickstart": "Quick Start",
+    "nav.demo": "Live Demo",
     "ctrl.lang": "Language",
-    "ctrl.theme": "Theme",
-    "theme.system": "System",
+    "ctrl.langSwitcher": "Language switcher",
+    "ctrl.theme": "Appearance",
+    "theme.system": "Auto",
     "theme.light": "Light",
     "theme.dark": "Dark",
+    "theme.prefix": "Theme: ",
     "hero.eyebrow": "Apache-2.0 · Go + Vue 3 · Investigation Workbench",
     "hero.title": "From customer report to on-call claim in one shared case",
     "hero.lead":
-      "Support can open a case with just a description and get a case number immediately. Once a timestamp or trace ID is added, Charlotte queries authorized logs and maps the call chain. AI only suggests hypotheses—people confirm every page and reply.",
-    "hero.ctaPrimary": "Try Interactive Workbench",
-    "hero.ctaSecondary": "Read Docs & Verify",
-    "hero.p1Title": "1. Investigate",
-    "hero.p1Desc": "Inspect call chain, suspected fault point, and evidence gaps together",
-    "hero.p2Title": "2. Find the owner",
-    "hero.p2Desc": "Preview the on-call responder from directory & shift schedule before paging",
-    "hero.p3Title": "3. Confirm handoff",
-    "hero.p3Desc": "Track delivery, read receipts, and claim separately without changing case owner",
-    "hero.caption": "Design System v1.2.0 · Light baseline & Dark theme parity",
+      "When a caller reports \"submission failed,\" support opens a case with a description and gets a case number right away. Add a timestamp or trace prefix and Charlotte gathers authorized logs, maps the call chain, and helps people verify the on-call owner before paging.",
+    "hero.ctaPrimary": "Launch Live Demo",
+    "hero.ctaPreview": "Interactive Preview",
+    "hero.ctaSecondary": "Quick Start",
+    "hero.p1Title": "1. Investigate Causes",
+    "hero.p1Desc": "Call path, suspected fault point, and evidence gaps together",
+    "hero.p2Title": "2. Find the Right Owner",
+    "hero.p2Desc": "Preview shift schedule and routing directory before paging",
+    "hero.p3Title": "3. Confirm Handoff",
+    "hero.p3Desc": "Track delivery, read receipts, and claim separately from ownership",
+    "hero.caption": "Design System v1.3.0 · Light & Dark Theme Parity",
+    "cv.eyebrow": "Core Value",
+    "cv.title": "Why incident handoffs break down—and how Charlotte fixes them",
+    "cv.desc": "Customer-facing incidents stall when support, logs, and on-call engineering live in separate tools. Charlotte keeps evidence, routing, and accountability inside one shared case.",
+    "cv.painBadge": "Current Pain Points",
+    "cv.painTitle": "What slows support and engineering down today",
+    "cv.p1t": "Lost context across handoffs",
+    "cv.p1d": "Support copies partial screenshots into chat threads and escalates team by team while the original trace ID, incident time, and caller details disappear between tools.",
+    "cv.p2t": "Blind paging & unverified AI guesses",
+    "cv.p2d": "Guessing blame from timeout symptoms pages the wrong team, while letting AI auto-reply or pick recipients risks false promises and missed SLA handoffs.",
+    "cv.solBadge": "Charlotte's Solution",
+    "cv.solTitle": "Single-case evidence with human-confirmed handoff",
+    "cv.s1t": "Authorized log lookup & role-safe views",
+    "cv.s1d": "Support gets a case number from a plain description, then adds clues to map observed service calls. Support sees approved business names; engineers inspect 2D/3D graphs and code locations.",
+    "cv.s2t": "Confirmed paging & separated claim state",
+    "cv.s2d": "AI only drafts hypotheses and replies—people confirm the shift responder, track delivery separately from on-call claim, and verify recovery in the original case.",
     "wb.eyebrow": "Authentic UI/UX Preview (Synthetic Data)",
     "wb.title": "Explore the real Charlotte workbench interface",
     "wb.desc":
-      "Built directly with Charlotte's deep-purple sidebar, 7 server-counted quick filters, 2D/3D SVG fault call graph, and on-call paging panel. Switch between Support and Engineer perspectives to see role-based projection.",
+      "Built directly with Charlotte's deep-purple sidebar, 7 quick filters, 2D/3D SVG fault call graph, and on-call paging panel. Switch between Support and Engineer views below, or open the full multi-role Live Demo.",
+    "wb.openDemo": "Open Full Live Demo",
+    "wb.roleSwitchAria": "Switch operator perspective",
     "wb.roleEngineer": "Engineer View (Call Graph & Evidence)",
     "wb.roleSupport": "Support View (Approved Path & Paging)",
     "wb.hint": "Tip: Use the left sidebar to switch between Workbench, Case CS-1042, and New Case. All data is synthetic.",
@@ -142,25 +193,25 @@ const I18N = {
     "wb.navCase": "Case · CS-1042",
     "wb.searchMock": "Search case, trace ID, system…",
     "wf.eyebrow": "Single-Case Loop",
-    "wf.title": "Seven steps from \"submission failed\" to verified fix",
-    "wf.desc": "Support and engineering share one case number and timeline, eliminating blind escalations while keeping human checkpoints.",
-    "wf.s1t": "1. Support Intake",
-    "wf.s1d": "Open a case with a description alone, or add system, time, and trace prefix to investigate immediately and confirm candidates.",
-    "wf.s2t": "2. Background Investigation",
-    "wf.s2d": "Case status and investigation progress stay separate, showing real log query, verification, and AI stages without fake progress.",
-    "wf.s3t": "3. Review Hypotheses",
-    "wf.s3d": "Inspect AI hypotheses alongside supporting and contradicting evidence. Draft replies stay editable and require human confirmation.",
-    "wf.s4t": "4. Verify On-Call Owner",
-    "wf.s4d": "Cross-check the approved business call path against the routing directory and shift schedule; fall back to manual coordination on ties or timeouts.",
-    "wf.s5t": "5. Confirm In-App Page",
-    "wf.s5d": "Enter a paging reason and confirm. 'Sent' only means delivered—never assume claimed. Unclaimed pages escalate on schedule.",
-    "wf.s6t": "6. On-Call Claim",
-    "wf.s6d": "Engineers open the same case from notifications, verify 2D/3D call graph and code citations, then claim without altering case ownership.",
-    "wf.s7t": "7. Verify Recovery",
+    "wf.title": "Seven steps from \"submission failed\" to verified recovery",
+    "wf.desc": "Support and engineering share one case number and timeline, preventing lost context across escalations while keeping human checkpoints at every step.",
+    "wf.s1t": "Support Intake",
+    "wf.s1d": "Open a case with a description alone to get a case ID, or add system, time, and trace prefix to launch log investigation immediately.",
+    "wf.s2t": "Background Investigation",
+    "wf.s2d": "Case handling status and investigation progress stay separate, showing real log queries, code checks, and AI status without fake progress.",
+    "wf.s3t": "Review Hypotheses",
+    "wf.s3d": "Inspect AI hypotheses alongside supporting and contradicting evidence. Draft customer replies remain editable until verified.",
+    "wf.s4t": "Verify On-Call Owner",
+    "wf.s4d": "Cross-check the approved business path against the routing directory and shift schedule; fall back to manual coordination on ties or timeouts.",
+    "wf.s5t": "Confirm In-App Page",
+    "wf.s5d": "Enter a paging reason and confirm. \"Sent\" only means delivered—never assume claimed. Unclaimed pages escalate on schedule.",
+    "wf.s6t": "On-Call Claim",
+    "wf.s6d": "Engineers open the same case from notifications, review 2D/3D call graphs and code citations, then claim without altering case ownership.",
+    "wf.s7t": "Verify Recovery",
     "wf.s7d": "Retest with a fresh operation trace to confirm the affected service recovered, then hand back to support for customer follow-up.",
     "bd.eyebrow": "Human-in-the-Loop Guardrails",
     "bd.title": "AI speeds up evidence gathering; people own every decision",
-    "bd.desc": "Charlotte enforces clear boundaries across its spec, API, and UI so every fault hypothesis, page, and reply stays auditable.",
+    "bd.desc": "Charlotte enforces clear automation boundaries across its spec, API, and UI so every fault hypothesis, page, and customer reply stays auditable.",
     "bd.c1t": "AI proposes, never pages or replies",
     "bd.c1d": "AI never picks recipients, triggers pages, or messages customers. When AI is disabled, operators still verify directly from event evidence.",
     "bd.c2t": "No fabricated edges or timeout blame",
@@ -169,13 +220,13 @@ const I18N = {
     "bd.c3d": "Support sees approved business names and contact briefs; engineers see timelines, snapshots, and code locations. Sensitive clues stay out of URLs.",
     "bd.c4t": "Separated states & full audit trail",
     "bd.c4d": "Delivery, read receipts, claim, and lead review are tracked independently. Claiming a page never changes case ownership.",
-    "arch.eyebrow": "Tech Stack & Modular Architecture",
+    "arch.eyebrow": "Architecture & Capabilities",
     "arch.title": "Single-binary simplicity with replaceable adapters",
-    "arch.desc": "A modular Go monolith with an embedded Vue 3 workbench. Run API and Worker together or separately; fault routing and paging stay off by default.",
+    "arch.desc": "A modular Go monolith with an embedded Vue 3 workbench. Run API and Worker together or separately; fault routing and paging stay off by default until approved per site.",
     "arch.c1t": "Modular Go Monolith",
     "arch.c1d": "One binary supports api, worker, and all modes, backed by an OpenAPI contract and offline charlotte-preflight checks.",
     "arch.c2t": "Embedded Vue 3 + TypeScript UI",
-    "arch.c2d": "Vite, Pinia, Vue Router, Element Plus, native SVG 2D/3D fault graphs & trend charts (no WebGL), targeting WCAG 2.2 AA.",
+    "arch.c2d": "Vite, Pinia, Vue Router, Element Plus, and native SVG 2D/3D fault graphs & trend charts (zero WebGL), targeting WCAG 2.2 AA.",
     "arch.c3t": "Multi-Cluster Logs & CodeGraph",
     "arch.c3d": "Read-only multi-ELK queries, Raggle Python adapter, and Bloodhound same-version CodeGraph for exact commit verification.",
     "arch.c4t": "PostgreSQL · pgvector · Flyway",
@@ -184,20 +235,27 @@ const I18N = {
     "arch.c5d": "Outbound models or A2A/Corgi via Rudy, audited read-only MCP tools, plus OIDC, OAuth 2.0, LDAP, and local login.",
     "arch.c6t": "Observability & Operations",
     "arch.c6d": "Built-in OpenTelemetry, Prometheus metrics, systemd and Docker Compose packages, plus backup/restore and verification runbooks.",
-    "qs.eyebrow": "Quick Verification & Docs",
-    "qs.title": "Run synthetic replay and 7-viewport checks locally",
-    "qs.desc": "Install Go and Node.js per .tool-versions and run these commands in an isolated workspace copy to verify backend tests, frontend build, and Playwright specs.",
-    "qs.cmdTitle": "Quick Local Verification",
+    "qs.eyebrow": "Quick Start",
+    "qs.title": "Try the Live Demo or run Charlotte locally in minutes",
+    "qs.desc": "Start directly in the browser with synthetic multi-role data, or clone the repository to run unit tests and build the web workbench locally. Detailed deployment and database guides live in the repository.",
+    "qs.step1Title": "Try the browser Live Demo",
+    "qs.step1Desc": "Pick Support Agent, Support Lead, On-Call Engineer, or System Admin on the login page to explore role-scoped views with zero setup.",
+    "qs.step1Cta": "Open Live Demo",
+    "qs.step2Title": "Verify Go & Vue locally",
+    "qs.step2Desc": "Prepare Go and Node.js per .tool-versions and run the starter commands below inside an isolated workspace.",
+    "qs.step3Title": "Configure for your site",
+    "qs.step3Desc": "Use the repository documentation for PostgreSQL setup, ELK log sources, OIDC/LDAP, and fault routing approval.",
+    "qs.cmdTitle": "Starter Local Build & Check",
     "qs.copy": "Copy",
     "qs.copied": "Copied",
-    "qs.d1t": "DESIGN.md · Workbench Design Spec",
-    "qs.d1d": "Color tokens, light/dark baselines, breakpoints, and WCAG 2.2 AA checklist",
-    "qs.d2t": "Workbench Operations & Walkthrough",
+    "qs.d1t": "DESIGN.md · Design Specification",
+    "qs.d1d": "Color tokens, light/dark baselines, website spec, and WCAG 2.2 AA checklist",
+    "qs.d2t": "Workbench Flow & Walkthrough",
     "qs.d2d": "End-to-end guide from customer intake to on-call claim and retest",
-    "qs.d3t": "Architecture Overview & OpenAPI",
-    "qs.d3d": "Module boundaries, data flow, log sources, and REST API contract",
+    "qs.d3t": "Configuration & Deployment Guides",
+    "qs.d3d": "PostgreSQL migrations, log sources, OIDC/LDAP, and site rollout",
     "qs.d4t": "Full Documentation Index (EN / zh-TW)",
-    "qs.d4d": "Configuration, deployment, operations, troubleshooting runbook, and ADRs",
+    "qs.d4d": "Architecture overview, OpenAPI contract, verification guide, and ADRs",
     "footer.copy": "Copyright 2026 yu-zhi.chen · Licensed under Apache License 2.0",
     "footer.glossary": "Glossary",
   },
@@ -308,7 +366,7 @@ const FAULT_EDGES = [
 ];
 
 const state = {
-  locale: "zh-TW",
+  locale: "en",
   theme: "system",
   role: "engineer", // 'engineer' | 'support'
   wbView: "detail", // 'list' | 'detail' | 'intake'
@@ -321,13 +379,29 @@ const state = {
   pageState: "preview", // 'preview' | 'waiting' | 'claimed'
   pageReason: "",
   intakeSystem: "online-apply",
-  intakeError: "14:03 E-17 送出失敗 Trace ab12cd",
-  intakeDesc: "使用者按下送出申請後畫面顯示錯誤，未收到案號。",
+  intakeError: "14:03 E-17 Submit failed Trace ab12cd",
+  intakeDesc: "Caller clicked submit and saw an error without receiving a case number.",
   intakeSubmitted: false,
 };
 
 function t(key) {
-  return (I18N[state.locale] && I18N[state.locale][key]) || I18N["zh-TW"][key] || key;
+  return (I18N[state.locale] && I18N[state.locale][key]) || I18N.en[key] || key;
+}
+
+function updateThemeControls() {
+  const shortLabel =
+    state.theme === "light" ? t("theme.light") : state.theme === "dark" ? t("theme.dark") : t("theme.system");
+  const fullLabel = `${t("theme.prefix")}${shortLabel}`;
+  document.querySelectorAll("[data-theme-label]").forEach((el) => {
+    el.textContent = shortLabel;
+  });
+  document.querySelectorAll("[data-theme-label-full]").forEach((el) => {
+    el.textContent = fullLabel;
+  });
+  document.querySelectorAll("[data-theme-toggle]").forEach((el) => {
+    el.setAttribute("aria-label", fullLabel);
+    el.setAttribute("title", fullLabel);
+  });
 }
 
 function applyTheme(value, persist = true) {
@@ -336,9 +410,7 @@ function applyTheme(value, persist = true) {
   if (meta) {
     meta.content = value === "light" || value === "dark" ? value : "light dark";
   }
-  document.querySelectorAll("[data-theme-select]").forEach((el) => {
-    el.value = value;
-  });
+  updateThemeControls();
   if (persist) {
     try {
       if (value === "system") localStorage.removeItem(STORAGE_THEME);
@@ -348,16 +420,23 @@ function applyTheme(value, persist = true) {
 }
 
 function applyLocale(value, persist = true) {
-  state.locale = value === "en" ? "en" : "zh-TW";
+  state.locale = value === "zh-TW" ? "zh-TW" : "en";
   document.documentElement.lang = state.locale === "en" ? "en" : "zh-Hant-TW";
   document.title = t("page.title");
-  document.querySelectorAll("[data-locale-select]").forEach((el) => {
-    el.value = state.locale;
+  document.querySelectorAll(".locale-btn[data-locale]").forEach((btn) => {
+    const active = btn.getAttribute("data-locale") === state.locale;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
   });
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
     if (key) el.textContent = t(key);
   });
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-aria");
+    if (key) el.setAttribute("aria-label", t(key));
+  });
+  updateThemeControls();
   if (persist) {
     try {
       localStorage.setItem(STORAGE_LOCALE, state.locale);
@@ -971,17 +1050,22 @@ function init() {
     }
   });
 
-  document.querySelectorAll("[data-theme-select]").forEach((el) => {
-    el.addEventListener("change", (e) => applyTheme(e.target.value, true));
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const order = ["system", "light", "dark"];
+      const next = order[(order.indexOf(state.theme) + 1) % order.length];
+      applyTheme(next, true);
+    });
   });
 
-  document.querySelectorAll("[data-locale-select]").forEach((el) => {
-    el.addEventListener("change", (e) => applyLocale(e.target.value, true));
+  document.querySelectorAll(".locale-btn[data-locale]").forEach((btn) => {
+    btn.addEventListener("click", () => applyLocale(btn.getAttribute("data-locale") || "en", true));
   });
 
   // Mobile drawer
-  const menuBtn = document.getElementById("menu-toggle");
+  const menuBtn = document.getElementById("nav-toggle");
   const drawer = document.getElementById("mobile-drawer");
+  const headerEl = document.querySelector(".site-header");
   function setDrawer(open) {
     if (!menuBtn || !drawer) return;
     menuBtn.setAttribute("aria-expanded", String(open));
@@ -990,6 +1074,11 @@ function init() {
   }
   menuBtn?.addEventListener("click", () => setDrawer(drawer?.hidden ?? false));
   drawer?.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setDrawer(false)));
+  document.addEventListener("click", (e) => {
+    if (drawer && !drawer.hidden && headerEl && !headerEl.contains(e.target)) {
+      setDrawer(false);
+    }
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && drawer && !drawer.hidden) {
       setDrawer(false);
@@ -1033,8 +1122,8 @@ function init() {
     } catch {}
   });
 
-  // Initialize locale
-  let initialLocale = "zh-TW";
+  // Initialize locale (English default)
+  let initialLocale = "en";
   try {
     const savedLocale = localStorage.getItem(STORAGE_LOCALE);
     if (savedLocale === "en" || savedLocale === "zh-TW") initialLocale = savedLocale;

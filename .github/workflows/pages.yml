@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "site/**"
+      - "web/**"
+      - "scripts/site/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -25,15 +27,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify site assets and script syntax
-        run: |
-          test -f site/index.html
-          test -f site/styles.css
-          test -f site/app.js
-          test -f site/brand/favicon.svg
-          test -f site/brand/mark.svg
-          test -f site/brand/login-art.png
-          node --check site/app.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".tool-versions"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
+
+      - name: Install web dependencies
+        run: npm ci --prefix web
+
+      - name: Build site and synthetic demo
+        run: node scripts/site/build.mjs --out _site
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
@@ -41,7 +46,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
 
   deploy:
     needs: build
