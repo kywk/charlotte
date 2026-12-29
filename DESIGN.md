@@ -1,5 +1,5 @@
 ---
-design-version: 1.4.3
+design-version: 1.4.4
 navigation-pattern: sidebar
 ---
 
@@ -45,7 +45,7 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 ### 產品側欄共用規則 / Product sidebar
 
 - 桌面頂列高 64px，第一個控制項距側欄右緣 20px，垂直置中。按鈕 36×36px、1px 分隔色邊框、8px 圓角、表面底色。長帳號及角色在頂列以省略號收尾，完整資訊見「更多功能」。
-- 展開與收合皆用 Whippet 的 20×20px SVG，`viewBox="0 0 20 20"`、無填色、`currentColor`、線寬 1.6、圓端圓角。矩形 x=3、y=4、寬 14、高 12、rx=2，分隔線 `M7.5 4v12`。切換時同步可讀名稱與 `aria-expanded`。
+- 正式版與完整 Demo 使用 Pointer 原版雙態箭頭。展開時顯示向左的 `panel-close`（收合側欄），收合時顯示向右的 `panel-open`（展開側欄）。SVG 為 22×22px，`viewBox="0 0 24 24"`、無填色、`currentColor`、線寬 1.8、圓端圓角。切換時同步可讀名稱與 `aria-expanded`。
 - 展開 248px、收合 68px。紫底品牌圖無常駐框、白色外底或外圈陰影，保留鍵盤焦點環。收合時品牌、主要導覽與更多功能保留圖示與可讀名稱，懸停或聚焦顯示提示，保留目前位置標示。
 - 展開和手機抽屜的選單對齊觸發鈕，左右各留 14px，248px 側欄內寬 220px。收合時從側欄右方 8px 處開啟，寬度上限 264px。長內容在視窗內捲動，保留 Escape 和外部點擊關閉。
 - 完整 Demo 與正式版共用 `App.vue`、`Sidebar.vue` 和權限判斷。官網 iframe 的 `?preview=1` 由 `demoMain.ts` 直接掛載 `RouterView`，不重複頂列和側欄。建置官網後執行 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome node scripts/site/check.mjs`，檢查四種展示身分及雙語嵌入流程。可設定 `SCREENSHOTS` 保存管理員的三張 1440×900 展示截圖。

@@ -132,12 +132,18 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
         await expect(toggle).toHaveCSS('border-left-width', '1px')
         expect(await toggle.boundingBox()).toEqual({ x: (expanded ? 248 : 68) + 20, y: 14, width: 36, height: 36 })
         const icon = toggle.locator('svg')
-        await expect(icon).toHaveCSS('width', '20px')
-        await expect(icon).toHaveCSS('height', '20px')
-        await expect(icon).toHaveAttribute('viewBox', '0 0 20 20')
-        await expect(icon).toHaveAttribute('stroke-width', '1.6')
-        await expect(icon.locator('rect')).toHaveAttribute('width', '14')
-        await expect(icon.locator('path')).toHaveAttribute('d', 'M7.5 4v12')
+        await expect(toggle).toHaveAccessibleName(expanded ? '收合側欄' : '展開側欄')
+        expect(await icon.boundingBox()).toEqual({ x: (expanded ? 248 : 68) + 27, y: 21, width: 22, height: 22 })
+        await expect(icon).toHaveAttribute('viewBox', '0 0 24 24')
+        await expect(icon).toHaveAttribute('stroke-width', '1.8')
+        await expect(icon).toHaveAttribute('stroke-linecap', 'round')
+        await expect(icon).toHaveAttribute('stroke-linejoin', 'round')
+        await expect(icon).toHaveAttribute('stroke', 'currentColor')
+        await expect(icon).toHaveAttribute('fill', 'none')
+        await expect(icon).toHaveAttribute('aria-hidden', 'true')
+        await expect(icon.locator('path')).toHaveAttribute('d', expanded
+          ? 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 3v18m6-12-3 3 3 3'
+          : 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 3v18m4-12 3 3-3 3')
       }
       if (width >= 1280) {
         await checkToggle(true)

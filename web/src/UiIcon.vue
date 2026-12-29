@@ -4,6 +4,8 @@ const paths = {
   time: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
   reply: 'M4 4h16v12h-9l-6 5v-5H4zM8 9h8m-8 4h5',
   menu: 'M3 6h18M3 12h18M3 18h18',
+  'panel-close': 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 3v18m6-12-3 3 3 3',
+  'panel-open': 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 3v18m4-12 3 3-3 3',
   close: 'M5 5l14 14M19 5 5 19',
   logout: 'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',
   more: 'M4 12h.1M12 12h.1M20 12h.1',

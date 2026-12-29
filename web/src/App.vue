@@ -174,11 +174,7 @@ onUnmounted(() => {
         <button ref="menuButton" class="toggle" aria-controls="sidebar" :aria-expanded="mobile ? menu : !collapsed"
           :aria-label="mobile ? t('nav.menu') : collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')" @click="toggle">
           <UiIcon v-if="mobile" name="menu" />
-          <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="14" height="12" rx="2" />
-            <path d="M7.5 4v12" />
-          </svg>
+          <UiIcon v-else :name="collapsed ? 'panel-open' : 'panel-close'" width="22" height="22" />
         </button>
         <strong>{{ routeTitle }}</strong>
         <RouterLink v-if="mobile && session.canWrite" to="/cases/new" class="intake"><UiIcon name="add" />{{ t('nav.newCase') }}</RouterLink>

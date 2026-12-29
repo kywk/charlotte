@@ -42,7 +42,12 @@ async function checkDemo(browser, base, role) {
     assert.equal((await page.locator('#sidebar').boundingBox()).width, width)
     assert.equal(await toggle.getAttribute('aria-expanded'), String(expanded))
     assert.deepEqual(await toggle.boundingBox(), { x: width + 20, y: 14, width: 36, height: 36 })
-    assert.deepEqual(await toggle.locator('svg').boundingBox(), { x: width + 28, y: 22, width: 20, height: 20 })
+    assert.ok(await page.locator('header').getByRole('button', { name: expanded ? '收合側欄' : '展開側欄', exact: true }).count())
+    const icon = toggle.locator('svg')
+    assert.deepEqual(await icon.boundingBox(), { x: width + 27, y: 21, width: 22, height: 22 })
+    assert.equal(await icon.getAttribute('viewBox'), '0 0 24 24')
+    assert.equal(await icon.getAttribute('stroke-width'), '1.8')
+    assert.ok((await icon.locator('path').getAttribute('d')).endsWith(expanded ? 'm6-12-3 3 3 3' : 'm4-12 3 3-3 3'))
     if (!expanded) {
       await page.locator('#sidebar .brand').hover()
       await page.locator('#sidebar .brand span').waitFor()
