@@ -1,7 +1,18 @@
 // Run from the isolated project root after building _site.
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
+
+const html = readFileSync('_site/index.html', 'utf8')
+for (const file of ['styles.css', 'frame.css', 'app.js']) {
+  const asset = readFileSync('_site/' + file)
+  assert.deepEqual(asset, readFileSync('site/' + file))
+  const hash = createHash('sha256').update(asset).digest('hex').slice(0, 16)
+  assert.ok(html.includes(`"./${file}?v=${hash}"`))
+}
+assert.ok(html.indexOf('styles.css?') < html.indexOf('frame.css?'))
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
@@ -13,7 +24,7 @@ let browser
 try {
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL })
   const base = server.resolvedUrls.local[0]
-  for (const width of [1440, 1250, 375, 320]) {
+  for (const width of [1440, 1280, 1279, 901, 900, 375, 320]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -34,23 +45,43 @@ try {
     await page.locator('#role-engineer').click()
     await modes.waitFor()
     for (const locale of ['en', 'zh-TW']) {
-      if (width <= 1240) await page.locator('#nav-toggle').click()
+      if (width < 1280) await page.locator('#nav-toggle').click()
       await page.locator('.locale-btn[data-locale="' + locale + '"]:visible').click()
-      if (width <= 1240) await page.keyboard.press('Escape')
+      const theme = page.locator('[data-theme-toggle]:visible')
+      const before = await theme.getAttribute('aria-label')
+      await theme.click()
+      assert.notEqual(await theme.getAttribute('aria-label'), before)
+      assert.equal(await page.locator('.header-demo-link:visible, .header-repo-link:visible').count(), 2)
+      if (width < 1280) {
+        await page.keyboard.press('Escape')
+        assert.ok(await page.locator('#nav-toggle:focus[aria-expanded=false]').count())
+      }
       await frame.locator('html[lang="' + locale + '"]').waitFor()
+      const edge = Math.max(24, (width - 1280) / 2)
+      const bounds = await page.locator('.site-frame').evaluateAll(nodes =>
+        nodes.map(node => [node.getBoundingClientRect().left, node.getBoundingClientRect().right]))
+      assert.deepEqual(bounds, Array(7).fill([edge, width - edge]))
+      assert.equal(await page.locator('.site-frame .site-frame').count(), 0)
+      assert.equal(await page.locator('.frame-bar > .frame-brand:first-child + .frame-links + .frame-actions + .frame-toggle:last-child').count(), 1)
+      assert.equal(await page.locator('.frame-toggle').isVisible(), width < 1280)
+      const right = await page.locator('.frame-bar > :visible').last().boundingBox()
+      assert.equal(right.x + right.width, width - edge)
+      const visual = await page.locator('.hero-visual').boundingBox()
+      const content = width - 2 * edge
+      assert.ok(Math.abs(visual.x + visual.width - (width - edge)) < .02)
+      assert.ok(Math.abs(visual.width - (width <= 900 ? content : (content - 48) * .45)) < .02)
       const sizes = await page.evaluate(() => {
         const element = selector => document.querySelector(selector)
         const style = selector => getComputedStyle(element(selector))
         const left = selector => element(selector).getBoundingClientRect().left
-        const fonts = ['body', '.brand', '.locale-btn', '.btn', 'h1', '.hero-lead', 'h2', 'h3', '.wb-hint', 'code', '[role=tab]']
-        return [document.documentElement.scrollWidth, left('h1'), left('h2'), style('.header-inner').height,
-          style('.brand img').width, style('.brand img').height, style('.container').width,
+        const fonts = ['body', '.frame-brand', '.locale-btn', '.btn', 'h1', '.hero-lead', 'h2', 'h3', '.wb-hint', 'code', '[role=tab]']
+        return [document.documentElement.scrollWidth, left('h1'), left('h2'), style('.frame-bar').height,
+          style('.frame-brand img').width, style('.frame-brand img').height, style('.site-frame').width,
           ...fonts.map(selector => [parseFloat(style(selector).fontSize), style(selector).fontWeight])]
       })
-      const edge = Math.max(24, (width - 1280) / 2)
       assert.deepEqual(sizes, [width, edge, edge, '64px', '34px', '34px', (width - 2 * edge) + 'px',
-        [14,'400'], [20,'750'], [12,'600'], [14,'600'], [Math.min(42.4, Math.max(28, 19.2 + width * .02)),'700'],
-        [15.68,'400'], [Math.min(27.2, Math.max(20.8, 16.8 + width * .009)),'700'], [16,'700'], [12,'400'], [13,'400'], [14.4,'600']])
+        [14,'400'], [20,'700'], [12,'600'], [14,'600'], [Math.min(42.4, Math.max(28, +(19.2 + width * .02).toFixed(4))),'700'],
+        [15.68,'400'], [Math.min(27.2, Math.max(20.8, +(16.8 + width * .009).toFixed(4))),'700'], [16,'700'], [12,'400'], [13,'400'], [14.4,'600']])
       await page.locator('#tab-case').focus()
       await page.keyboard.press('ArrowRight')
       await frame.locator('[data-filter]').first().waitFor()

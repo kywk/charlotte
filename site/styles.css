@@ -154,69 +154,24 @@ textarea {
   outline-offset: 2px;
 }
 
-.header-inner {
-  max-width: 1328px;
-  margin: 0 auto;
-  padding: 10px 24px;
-  min-height: var(--header-height);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
+.frame-brand {
   text-decoration: none;
   color: #ffffff;
-  font-size: 20px;
-  font-weight: 750;
   letter-spacing: -0.03em;
   flex: none;
   min-height: 40px;
 }
 
-.brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75);
-  flex: none;
-}
-
-.site-nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.site-nav a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.frame-links a {
   min-height: 40px;
-  padding: 6px 8px;
   border-radius: var(--radius-sm);
   color: #ffffff;
   text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
   transition: background-color 150ms;
 }
 
-.site-nav a:hover {
+.frame-links a:hover {
   background: rgb(255 255 255 / 0.18);
-}
-
-.header-controls {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
 }
 
 .locale-switch {
@@ -360,9 +315,7 @@ textarea {
   font-size: 14px;
 }
 
-.menu-toggle {
-  display: none;
-  margin-left: auto;
+.frame-toggle {
   width: 40px;
   height: 40px;
   align-items: center;
@@ -373,11 +326,17 @@ textarea {
   color: #ffffff;
 }
 
-.menu-toggle:hover {
+.frame-toggle:hover {
   background: rgb(255 255 255 / 0.22);
 }
 
 .mobile-drawer {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(100%, 360px);
+  max-height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
   display: none;
   border-top: 1px solid rgb(255 255 255 / 0.18);
   background: var(--ink);
@@ -420,18 +379,7 @@ textarea {
   border-top: 1px solid rgb(255 255 255 / 0.18);
 }
 
-@media (max-width: 1240px) {
-  .site-nav, .header-controls { display: none; }
-  .menu-toggle { display: inline-flex; }
-}
-
-/* ---------- Main Container & Sections ---------- */
-.container {
-  width: calc(100% - 48px);
-  max-width: 1280px;
-  margin: 0 auto;
-}
-
+/* ---------- Main sections ---------- */
 .page-section {
   padding: 56px 0;
 }
@@ -474,16 +422,6 @@ textarea {
 }
 
 /* ---------- Hero (Inspired by LoginView.vue split) ---------- */
-.hero {
-  padding: 36px 0 40px;
-}
-
-.hero-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  gap: clamp(24px, 4vw, 56px);
-}
-
 .hero-copy {
   display: flex;
   flex-direction: column;
@@ -515,6 +453,7 @@ textarea {
 }
 
 .hero-visual {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -861,7 +800,7 @@ details[open] {
 
 /* ---------- Responsive Breakpoints (aligned with DESIGN.md) ---------- */
 @media (max-width: 960px) {
-  .hero-card, .quickstart-grid { grid-template-columns: minmax(0, 1fr); }
+  .quickstart-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 480px) {

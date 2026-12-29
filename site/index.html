@@ -17,18 +17,19 @@
     <meta name="description" content="A user reports that submitting an application returned E-17 instead of an application number. In Charlotte, support staff use the incident time and trace ID to find the call path in authorized logs and decide which team should investigate.">
     <link rel="icon" href="./brand/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./frame.css">
   </head>
   <body>
     <a href="#main-content" class="skip-link visually-hidden" data-i18n="skip">Skip to main content</a>
 
     <header class="site-header">
-      <div class="header-inner">
-        <a href="#top" class="brand" aria-label="Charlotte Home" data-i18n-aria="ctrl.home">
+      <div class="site-frame frame-bar">
+        <a href="#top" class="frame-brand" aria-label="Charlotte Home" data-i18n-aria="ctrl.home">
           <img src="./brand/mark.svg" width="34" height="34" alt="">
           <span>Charlotte</span>
         </a>
 
-        <nav class="site-nav" aria-label="Primary navigation" data-i18n-aria="ctrl.primary">
+        <nav class="frame-links" aria-label="Primary navigation" data-i18n-aria="ctrl.primary">
           <a href="#core-value">
             <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
             <span data-i18n="nav.coreValue">Core Value</span>
@@ -51,7 +52,7 @@
           </a>
         </nav>
 
-        <div class="header-controls">
+        <div class="frame-actions">
           <div class="locale-switch" role="group" aria-label="Language switcher" data-i18n-aria="ctrl.langSwitcher">
             <button type="button" class="locale-btn active" data-locale="en" aria-pressed="true">EN</button>
             <button type="button" class="locale-btn" data-locale="zh-TW" aria-pressed="false">繁中</button>
@@ -76,7 +77,7 @@
           </a>
         </div>
 
-        <button type="button" class="menu-toggle" id="nav-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Navigation menu" data-i18n-aria="ctrl.toggle">
+        <button type="button" class="frame-toggle" id="nav-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Navigation menu" data-i18n-aria="ctrl.toggle">
           <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 6h18M3 12h18M3 18h18" />
           </svg>
@@ -132,28 +133,24 @@
 
     <main id="main-content">
       <!-- 1. Hero -->
-      <section id="top" class="hero">
-        <div class="container">
-          <div class="hero-card">
-            <div class="hero-copy">
-              <h1 id="main-title" tabindex="-1" data-i18n="hero.title">Find clues behind a failed request</h1>
-              <p class="hero-lead" data-i18n="hero.lead">A user reports that submitting an application returned E-17 instead of an application number. In Charlotte, support staff use the incident time and trace ID to find the call path in authorized logs and decide which team should investigate.</p>
-              <div class="hero-actions">
-                <a href="./demo/" class="btn btn-primary" data-i18n="hero.ctaPrimary">Try Live Demo</a>
-                <a href="#workbench" class="btn" data-i18n="hero.ctaPreview">Preview workbench</a>
-              </div>
-            </div>
-
-            <div class="hero-visual">
-              <img src="./brand/login-art.png" width="1000" height="667" alt="">
-            </div>
+      <section id="top" class="site-frame frame-hero">
+        <div class="hero-copy">
+          <h1 id="main-title" tabindex="-1" data-i18n="hero.title">Find clues behind a failed request</h1>
+          <p class="hero-lead" data-i18n="hero.lead">A user reports that submitting an application returned E-17 instead of an application number. In Charlotte, support staff use the incident time and trace ID to find the call path in authorized logs and decide which team should investigate.</p>
+          <div class="hero-actions">
+            <a href="./demo/" class="btn btn-primary" data-i18n="hero.ctaPrimary">Try Live Demo</a>
+            <a href="#workbench" class="btn" data-i18n="hero.ctaPreview">Preview workbench</a>
           </div>
+        </div>
+
+        <div class="hero-visual">
+          <img src="./brand/login-art.png" width="1000" height="667" alt="">
         </div>
       </section>
 
       <!-- 2. Core Value -->
       <section id="core-value" class="page-section section-tinted">
-        <div class="container">
+        <div class="site-frame">
           <div class="section-header">
             <h2 data-i18n="cv.title">Three checks for every handoff</h2>
           </div>
@@ -191,7 +188,7 @@
 
       <!-- 3. UI / UX Preview -->
       <section id="workbench" class="page-section">
-        <div class="container">
+        <div class="site-frame">
           <div class="section-header section-header-row">
             <div>
               <h2 data-i18n="wb.title">Investigate a failed submission</h2>
@@ -219,7 +216,7 @@
       </section>
 
       <div class="section-tinted">
-        <div class="container">
+        <div class="site-frame">
           <details id="workflow">
             <summary data-i18n="wf.title">Incident workflow in seven steps</summary>
             <ol class="steps-grid" id="workflow-steps">
@@ -373,7 +370,7 @@
 
       <!-- 5. Simple Quick Start -->
       <section id="quickstart" class="page-section">
-        <div class="container">
+        <div class="site-frame">
           <div class="section-header">
             <h2 data-i18n="qs.title">Quick Start</h2>
             <p data-i18n="qs.desc">For a local build, use the Go and Node.js versions in .tool-versions.</p>
@@ -431,7 +428,7 @@ npm ci --prefix web &amp;&amp; npm run build --prefix web</code></pre>
     </main>
 
     <footer class="site-footer">
-      <div class="container footer-inner">
+      <div class="site-frame footer-inner">
         <div class="footer-brand">
           <img src="./brand/mark.svg" width="28" height="28" alt="">
           <span data-i18n="footer.copy">Copyright 2026 yu-zhi.chen · Licensed under Apache License 2.0</span>

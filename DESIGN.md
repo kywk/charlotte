@@ -1,5 +1,5 @@
 ---
-design-version: 1.4.0
+design-version: 1.4.1
 navigation-pattern: sidebar
 ---
 
@@ -79,8 +79,8 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 - **來源與建置入口 / Source & Build Entrypoint**：官網靜態原始碼位於 [`site/`](site/)，由 [`scripts/site/build.mjs`](scripts/site/build.mjs) 驗證資源並輸出靜態官網與合成互動展示（`--out _site`），零外部 CDN 字型或腳本依賴（使用本機 `Inter`、`Noto Sans TC` 與系統字型備援）。
   Website source lives in [`site/`](site/) and is assembled by [`scripts/site/build.mjs`](scripts/site/build.mjs) (`--out _site`) alongside the synthetic demo bundle with zero external CDN dependencies (local/system `Inter` and `Noto Sans TC` stack).
-- **主色頂列 / Navigation**：深紫底白字，導覽文字前搭配 18–20px 線性圖示。右側保留語言、主題、完整展示與 GitHub。空間不足（1240px 以下）改用抽屜，Escape 關閉並回焦。
-  Use a sticky purple bar with white text, 18–20px line icons, language, theme, Live Demo and GitHub. At 1240px or below use a drawer with Escape and focus return.
+- **主色頂列 / Navigation**：深紫底白字，導覽文字前搭配 18–20px 線性圖示。右側保留語言、主題、完整展示與 GitHub。低於 1280px 改用抽屜，Escape 關閉並回焦。
+  Use a sticky purple bar with white text, 18–20px line icons, language, theme, Live Demo and GitHub. Below 1280px use a drawer with Escape and focus return.
 - **五段式首頁 / Five-section homepage**
   1. **首屏 / Hero (`#top`)**　短標題點出從報案找出故障線索，一句說明授權日誌查詢、人工確認通報及認領追蹤。標題與下方內文左對齊，僅右側品牌插畫使用卡片。保留兩個動作，線上展示為主、預覽工作台為次。
      Lead with finding clues behind a failed request. Use one sentence for authorized log lookup, human confirmation and claim tracking. Align the heading with the content below. Frame only the illustration. Keep the primary Live Demo and secondary workbench preview.
@@ -101,12 +101,16 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 官網共用規格（產品工作台及其預覽內容沿用產品規格）。Shared website rules. Product screens retain their own typography.
 
-- 頂列 / Header: 64px. Mark 34×34px, radius 10px, shadow `0 0 0 1.5px rgb(255 255 255 / 0.75)`, no padding, background or version badge. Brand 20px/750, gap 0.65rem.
-- 內文 / Main content: centered, max-width 1280px, 24px minimum gutter per side.
 - 字型 / Fonts: `"Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`. Code: `ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`. Local fonts only. Root 100% (16px default).
 - 正文 / Body: 14px/1.6, weight 400. H1: `clamp(1.75rem, 1.2rem + 2vw, 2.65rem)`/1.24, 700, tracking -0.025em. Lead: 0.98rem/1.75, 400. H2: `clamp(1.3rem, 1.05rem + 0.9vw, 1.7rem)`/1.32, 700, tracking -0.02em. H3: 16px/1.4, 700.
 - 導覽與按鈕 / Nav and actions: 14px/600. Language switch: 12px/600. Caption 12px/400. Code 13px/1.6.
 - 功能分頁 / Feature tabs: horizontal scrolling, 0.35rem gap, 44px minimum height, 0.55rem 0.95rem padding, 0.9rem/600, 3px brand underline on selection. Arrow keys, Home/End and visible focus. Synthetic data only.
+
+### 官網共用版心 / Shared website frame v1
+
+- 七站共用同一份 `frame.css`，最後載入。頂列、首屏、各節（含預覽）及頁尾各使用一層 `.site-frame`，背景可滿版。以可用頁寬減 48px，上限 1280px，水平置中，不再加左右內距。1440px 時左右界為 80 / 1360，1280px 時為 24 / 1256。
+- 頂列高 64px，34px 品牌圖靠左，導覽與品牌間隔 24px，操作列靠右。低於 1280px 改為右側選單。首屏欄寬 11:9，間隔 48px，900px 以下含 900px 改單欄。產品預覽內部保留原生版型。
+- Load the identical frame.css last across all seven sites. Use one centered frame per header, hero, section, preview and footer. Cap content at 1280px with 24px minimum gutters. Align the brand left and controls right in a 64px bar. Collapse navigation below 1280px and stack the 11:9 hero at 900px or narrower. Keep product layouts inside previews.
 
 ## 驗收與聯動
 

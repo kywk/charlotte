@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +25,7 @@ const demoOutDir = join(outDir, 'demo')
 const requiredSiteFiles = [
   'index.html',
   'styles.css',
+  'frame.css',
   'app.js',
   '.nojekyll',
   join('brand', 'favicon.svg'),
@@ -43,6 +45,16 @@ execFileSync(process.execPath, ['--check', join(siteDir, 'app.js')], { stdio: 'i
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
 cpSync(siteDir, outDir, { recursive: true })
+
+const homepage = join(outDir, 'index.html')
+const html = readFileSync(homepage, 'utf8').replace(
+  /(?:href|src)="\.\/([\w./-]+\.(?:css|js))"/g,
+  (attribute, file) => {
+    const version = createHash('sha256').update(readFileSync(join(outDir, file))).digest('hex').slice(0, 16)
+    return attribute.slice(0, -1) + '?v=' + version + '"'
+  },
+)
+writeFileSync(homepage, html)
 
 mkdirSync(demoOutDir, { recursive: true })
 const viteBin = join(webDir, 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite')

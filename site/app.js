@@ -357,6 +357,7 @@ function init() {
     drawer.hidden = !open;
     drawer.classList.toggle("open", open);
   }
+  window.matchMedia("(min-width: 1280px)").addEventListener("change", () => setDrawer(false));
   menuBtn?.addEventListener("click", () => setDrawer(drawer?.hidden ?? false));
   drawer?.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setDrawer(false)));
   document.addEventListener("click", (e) => {
