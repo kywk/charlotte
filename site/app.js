@@ -374,6 +374,7 @@ const state = {
   quickFilter: "",
   graphMode: "2d", // '2d' | '3d' | 'list'
   selectedNode: "auth",
+  evidenceExpanded: true,
   yaw: 22,
   tilt: 18,
   pageState: "preview", // 'preview' | 'waiting' | 'claimed'
@@ -655,7 +656,7 @@ function renderCaseDetail() {
         <p>${escapeHtml(focus.time)} · ${zh ? "版本" : "Version"} ${escapeHtml(focus.version)}</p>
       </div>
       <div>
-        <details open>
+        <details id="wb-evidence-disclosure"${state.evidenceExpanded ? " open" : ""}>
           <summary>${zh ? "事件引用與反證核對" : "Event citation & counter-check"}</summary>
           <p>${escapeHtml(focus.evidence[state.locale])}</p>
           <code>${escapeHtml(focus.location)}</code>
@@ -859,6 +860,10 @@ function renderWorkbench() {
   const accName = document.getElementById("wb-account-name");
   const accMeta = document.getElementById("wb-account-meta");
   if (!shell || !body) return;
+
+  // Preserve native disclosure state before replacing the workbench markup.
+  const evidence = body.querySelector("#wb-evidence-disclosure");
+  if (evidence) state.evidenceExpanded = evidence.open;
 
   shell.classList.toggle("collapsed", state.collapsed);
   const collapseBtn = document.getElementById("wb-collapse-btn");
