@@ -13,8 +13,8 @@
         }
       } catch (e) {}
     </script>
-    <title>Charlotte | Incident Investigation Workbench from Support Intake to On-Call Claim</title>
-    <meta name="description" content="Charlotte is a single-case incident investigation workbench: support opens a case from initial clues, verifies the on-call responder, and tracks claim while engineers investigate evidence—AI only suggests hypotheses, and people confirm every page and reply.">
+    <title>Charlotte | Incident investigation</title>
+    <meta name="description" content="Charlotte searches authorized logs while support confirms the on-call contact, sends the page and tracks acceptance.">
     <link rel="icon" href="./brand/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -23,12 +23,12 @@
 
     <header class="site-header">
       <div class="header-inner">
-        <a href="#top" class="brand" aria-label="Charlotte Home">
-          <img src="./brand/mark.svg" width="36" height="36" alt="">
+        <a href="#top" class="brand" aria-label="Charlotte Home" data-i18n-aria="ctrl.home">
+          <img src="./brand/mark.svg" width="34" height="34" alt="">
           <span>Charlotte</span>
         </a>
 
-        <nav class="site-nav" aria-label="Primary navigation">
+        <nav class="site-nav" aria-label="Primary navigation" data-i18n-aria="ctrl.primary">
           <a href="#core-value">
             <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
             <span data-i18n="nav.coreValue">Core Value</span>
@@ -57,7 +57,7 @@
             <button type="button" class="locale-btn" data-locale="zh-TW" aria-pressed="false">繁中</button>
           </div>
 
-          <button type="button" class="header-theme-btn" id="theme-toggle" data-theme-toggle aria-label="Appearance: System" title="Appearance: System">
+          <button type="button" class="header-theme-btn" id="theme-toggle" data-theme-toggle aria-label="Theme: Auto" title="Theme: Auto">
             <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/>
               <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/>
@@ -76,7 +76,7 @@
           </a>
         </div>
 
-        <button type="button" class="menu-toggle" id="nav-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open navigation menu">
+        <button type="button" class="menu-toggle" id="nav-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Navigation menu" data-i18n-aria="ctrl.toggle">
           <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 6h18M3 12h18M3 18h18" />
           </svg>
@@ -84,7 +84,7 @@
       </div>
 
       <div id="mobile-drawer" class="mobile-drawer" hidden>
-        <nav aria-label="Mobile navigation">
+        <nav aria-label="Mobile navigation" data-i18n-aria="ctrl.mobile">
           <a href="#core-value">
             <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
             <span data-i18n="nav.coreValue">Core Value</span>
@@ -136,108 +136,55 @@
         <div class="container">
           <div class="hero-card">
             <div class="hero-copy">
-              <span class="eyebrow" data-i18n="hero.eyebrow">Apache-2.0 · Go + Vue 3 · Investigation Workbench</span>
-              <h1 id="main-title" tabindex="-1" data-i18n="hero.title">From customer report to on-call claim in one shared case</h1>
-              <p class="hero-lead" data-i18n="hero.lead">
-                When a caller reports "submission failed," support opens a case with a description and gets a case number right away. Add a timestamp or trace prefix and Charlotte gathers authorized logs, maps the call chain, and helps people verify the on-call owner before paging.
-              </p>
+              <h1 id="main-title" tabindex="-1" data-i18n="hero.title">Find clues behind a failed request</h1>
+              <p class="hero-lead" data-i18n="hero.lead">Charlotte searches authorized logs while support confirms the on-call contact, sends the page and tracks acceptance.</p>
               <div class="hero-actions">
-                <a href="./demo/" class="btn btn-primary" data-i18n="hero.ctaPrimary">Launch Live Demo</a>
-                <a href="#workbench" class="btn" data-i18n="hero.ctaPreview">Interactive Preview</a>
-                <a href="#quickstart" class="btn btn-quiet" data-i18n="hero.ctaSecondary">Quick Start</a>
+                <a href="./demo/" class="btn btn-primary" data-i18n="hero.ctaPrimary">Try Live Demo</a>
+                <a href="#workbench" class="btn" data-i18n="hero.ctaPreview">Preview workbench</a>
               </div>
-              <dl class="hero-facts">
-                <div>
-                  <dt data-i18n="hero.p1Title">1. Investigate Causes</dt>
-                  <dd data-i18n="hero.p1Desc">Call path, suspected fault point, and evidence gaps together</dd>
-                </div>
-                <div>
-                  <dt data-i18n="hero.p2Title">2. Find the Right Owner</dt>
-                  <dd data-i18n="hero.p2Desc">Preview shift schedule and routing directory before paging</dd>
-                </div>
-                <div>
-                  <dt data-i18n="hero.p3Title">3. Confirm Handoff</dt>
-                  <dd data-i18n="hero.p3Desc">Track delivery, read receipts, and claim separately from ownership</dd>
-                </div>
-              </dl>
             </div>
 
             <div class="hero-visual">
-              <img src="./brand/login-art.png" width="1000" height="667" alt="Charlotte German Shepherd detective dog inspecting an incident evidence chain with a magnifying glass">
-              <div class="hero-caption">
-                <img src="./brand/mark.svg" width="22" height="22" alt="">
-                <span data-i18n="hero.caption">Design System v1.3.0 · Light &amp; Dark Theme Parity</span>
-              </div>
+              <img src="./brand/login-art.png" width="1000" height="667" alt="">
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 2. Core Value (Pain Points First -> Charlotte Solution) -->
+      <!-- 2. Core Value -->
       <section id="core-value" class="page-section section-tinted">
         <div class="container">
           <div class="section-header">
-            <span class="eyebrow" data-i18n="cv.eyebrow">Core Value</span>
-            <h2 data-i18n="cv.title">Why incident handoffs break down—and how Charlotte fixes them</h2>
-            <p data-i18n="cv.desc">
-              Customer-facing incidents stall when support, logs, and on-call engineering live in separate tools. Charlotte keeps evidence, routing, and accountability inside one shared case.
-            </p>
+            <h2 data-i18n="cv.title">Three checks for every handoff</h2>
           </div>
-
-          <div class="core-split">
-            <div class="core-column core-pain">
-              <div class="core-column-head">
-                <span class="badge badge-danger" data-i18n="cv.painBadge">Current Pain Points</span>
-                <h3 data-i18n="cv.painTitle">What slows support and engineering down today</h3>
+          <div class="cards-grid">
+            <article class="info-card">
+              <div class="info-card-head">
+                <span class="icon-chip" aria-hidden="true">
+                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4M6 16v-3h12v3"/></svg>
+                </span>
+                <h3 data-i18n="cv.s1t">Where did it fail?</h3>
               </div>
-              <div class="core-cards">
-                <article class="info-card">
-                  <div class="info-card-head">
-                    <span class="icon-chip icon-chip-warn" aria-hidden="true">
-                      <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4a2 2 0 0 1 3.4 0L22 18a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18ZM12 9v5m0 3h.01"/></svg>
-                    </span>
-                    <h4 data-i18n="cv.p1t">Lost context across handoffs</h4>
-                  </div>
-                  <p data-i18n="cv.p1d">Support copies partial screenshots into chat threads and escalates team by team while the original trace ID, incident time, and caller details disappear between tools.</p>
-                </article>
-                <article class="info-card">
-                  <div class="info-card-head">
-                    <span class="icon-chip icon-chip-warn" aria-hidden="true">
-                      <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2q-2 1-2 3m0 3h.01"/></svg>
-                    </span>
-                    <h4 data-i18n="cv.p2t">Blind paging &amp; unverified AI guesses</h4>
-                  </div>
-                  <p data-i18n="cv.p2d">Guessing blame from timeout symptoms pages the wrong team, while letting AI auto-reply or pick recipients risks false promises and missed SLA handoffs.</p>
-                </article>
+              <p data-i18n="cv.s1d">Use a trace ID to follow service calls in authorized logs.</p>
+            </article>
+            <article class="info-card">
+              <div class="info-card-head">
+                <span class="icon-chip" aria-hidden="true">
+                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15V9a7 7 0 0 1 14 0v6l2 2H3zM10 20q2 3 4 0"/></svg>
+                </span>
+                <h3 data-i18n="cv.s2t">Who’s on call?</h3>
               </div>
-            </div>
-
-            <div class="core-column core-solution">
-              <div class="core-column-head">
-                <span class="badge badge-ok" data-i18n="cv.solBadge">Charlotte's Solution</span>
-                <h3 data-i18n="cv.solTitle">Single-case evidence with human-confirmed handoff</h3>
+              <p data-i18n="cv.s2d">Check the service directory and shift schedule before sending a page.</p>
+            </article>
+            <article class="info-card">
+              <div class="info-card-head">
+                <span class="icon-chip" aria-hidden="true">
+                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></svg>
+                </span>
+                <h3 data-i18n="cv.s3t">Who accepted the page?</h3>
               </div>
-              <div class="core-cards">
-                <article class="info-card">
-                  <div class="info-card-head">
-                    <span class="icon-chip" aria-hidden="true">
-                      <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4M6 16v-3h12v3"/></svg>
-                    </span>
-                    <h4 data-i18n="cv.s1t">Authorized log lookup &amp; role-safe views</h4>
-                  </div>
-                  <p data-i18n="cv.s1d">Support gets a case number from a plain description, then adds clues to map observed service calls. Support sees approved business names; engineers inspect 2D/3D graphs and code locations.</p>
-                </article>
-                <article class="info-card">
-                  <div class="info-card-head">
-                    <span class="icon-chip" aria-hidden="true">
-                      <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15V9a7 7 0 0 1 14 0v6l2 2H3zM10 20q2 3 4 0"/></svg>
-                    </span>
-                    <h4 data-i18n="cv.s2t">Confirmed paging &amp; separated claim state</h4>
-                  </div>
-                  <p data-i18n="cv.s2d">AI only drafts hypotheses and replies—people confirm the shift responder, track delivery separately from on-call claim, and verify recovery in the original case.</p>
-                </article>
-              </div>
-            </div>
+              <p data-i18n="cv.s3d">Track delivery, read receipts and on-call claims separately.</p>
+            </article>
           </div>
         </div>
       </section>
@@ -247,283 +194,195 @@
         <div class="container">
           <div class="section-header section-header-row">
             <div>
-              <span class="eyebrow" data-i18n="wb.eyebrow">Authentic UI/UX Preview (Synthetic Data)</span>
-              <h2 data-i18n="wb.title">Explore the real Charlotte workbench interface</h2>
-              <p data-i18n="wb.desc">
-                Built directly with Charlotte's deep-purple sidebar, 7 quick filters, 2D/3D SVG fault call graph, and on-call paging panel. Switch between Support and Engineer views below, or open the full multi-role Live Demo.
-              </p>
+              <h2 data-i18n="wb.title">Investigate a failed submission</h2>
             </div>
-            <a href="./demo/" class="btn btn-primary" data-i18n="wb.openDemo">Open Full Live Demo</a>
+            <a href="./demo/" class="btn btn-primary" data-i18n="wb.openDemo">Open full demo</a>
           </div>
 
           <div class="wb-toolbar">
             <div class="wb-role-switch" role="group" aria-label="Switch operator perspective" data-i18n-aria="wb.roleSwitchAria">
-              <button type="button" id="role-engineer" aria-pressed="true" data-i18n="wb.roleEngineer">Engineer View (Call Graph &amp; Evidence)</button>
-              <button type="button" id="role-support" aria-pressed="false" data-i18n="wb.roleSupport">Support View (Approved Path &amp; Paging)</button>
+              <button type="button" id="role-engineer" aria-pressed="true" data-i18n="wb.roleEngineer">Engineer</button>
+              <button type="button" id="role-support" aria-pressed="false" data-i18n="wb.roleSupport">Support</button>
             </div>
-            <p class="wb-hint" data-i18n="wb.hint">Tip: Use the left sidebar to switch between Workbench, Case CS-1042, and New Case. All data is synthetic.</p>
+            <p class="wb-hint" data-i18n="wb.hint">Interactive demo with synthetic data. Try the filters or explore the call graph.</p>
           </div>
 
-          <div class="wb-frame">
-            <div class="wb-shell" id="wb-shell">
-              <aside class="wb-sidebar" aria-label="Workbench sidebar">
-                <div class="wb-sidebar-brand">
-                  <img src="./brand/mark.svg" width="32" height="32" alt="">
-                  <span>Charlotte</span>
-                </div>
-                <nav aria-label="Workbench navigation">
-                  <button type="button" class="wb-intake-btn" data-wb-view="intake" aria-current="false">
-                    <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                    <span data-i18n="wb.navNew">New Case</span>
-                  </button>
-                  <div class="wb-nav-group" data-i18n="wb.navGroup">Workspace</div>
-                  <button type="button" data-wb-view="list" aria-current="false">
-                    <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
-                    <span data-i18n="wb.navWorkbench">Workbench</span>
-                  </button>
-                  <button type="button" data-wb-view="detail" aria-current="page">
-                    <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 2h10v12H3zM3 6V4h6l2 2h8v2"/></svg>
-                    <span data-i18n="wb.navCase">Case · CS-1042</span>
-                  </button>
-                </nav>
-              </aside>
+          <div class="feature-tabs" role="tablist" aria-label="Workbench features" data-i18n-aria="wb.features">
+            <button type="button" role="tab" id="tab-case" aria-selected="true" aria-controls="preview" data-path="/cases/case-1042" data-i18n="wb.navCase">Case details</button>
+            <button type="button" role="tab" id="tab-queue" aria-selected="false" tabindex="-1" aria-controls="preview" data-path="/cases" data-i18n="wb.navWorkbench">Case queue</button>
+            <button type="button" role="tab" id="tab-new" aria-selected="false" tabindex="-1" aria-controls="preview" data-path="/cases/new" data-i18n="wb.navNew">New case</button>
+          </div>
+          <div id="preview" role="tabpanel" aria-labelledby="tab-case">
+            <iframe class="wb-frame" title="Case details" loading="lazy"></iframe>
+          </div>
+        </div>
+      </section>
 
-              <div class="wb-main-col">
-                <div class="wb-topbar">
-                  <button type="button" class="wb-collapse-btn" id="wb-collapse-btn" aria-label="Collapse or expand sidebar" aria-expanded="true">
-                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg>
-                  </button>
-                  <strong class="wb-topbar-title" id="wb-topbar-title">Case Detail · CS-1042</strong>
-                  <div class="wb-search-mock" aria-hidden="true">
-                    <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6"/></svg>
-                    <span data-i18n="wb.searchMock">Search case, trace ID, system…</span>
-                    <kbd>⌘K</kbd>
-                  </div>
-                  <div class="wb-account">
-                    <b id="wb-account-name">eng-oncall</b>
-                    <span id="wb-account-meta">demo-tenant · Engineer</span>
-                  </div>
+      <div class="section-tinted">
+        <div class="container">
+          <details id="workflow">
+            <summary data-i18n="wf.title">Incident workflow in seven steps</summary>
+            <ol class="steps-grid" id="workflow-steps">
+              <li class="step-card">
+                <span class="step-num">1</span>
+                <h3 data-i18n="wf.s1t">Support Intake</h3>
+                <p data-i18n="wf.s1d">Open a case with a description alone to get a case ID, or add system, time, and trace prefix to launch log investigation immediately.</p>
+              </li>
+              <li class="step-card">
+                <span class="step-num">2</span>
+                <h3 data-i18n="wf.s2t">Background Investigation</h3>
+                <p data-i18n="wf.s2d">Case handling status and investigation progress stay separate, showing real log queries, code checks, and AI status without fake progress.</p>
+              </li>
+              <li class="step-card">
+                <span class="step-num">3</span>
+                <h3 data-i18n="wf.s3t">Review Hypotheses</h3>
+                <p data-i18n="wf.s3d">Inspect AI hypotheses alongside supporting and contradicting evidence. Draft customer replies remain editable until verified.</p>
+              </li>
+              <li class="step-card">
+                <span class="step-num">4</span>
+                <h3 data-i18n="wf.s4t">Verify On-Call Owner</h3>
+                <p data-i18n="wf.s4d">Cross-check the approved business path against the routing directory and shift schedule; fall back to manual coordination on ties or timeouts.</p>
+              </li>
+              <li class="step-card">
+                <span class="step-num">5</span>
+                <h3 data-i18n="wf.s5t">Confirm In-App Page</h3>
+                <p data-i18n="wf.s5d">Enter a paging reason and confirm. "Sent" only means delivered—never assume claimed. Unclaimed pages escalate on schedule.</p>
+              </li>
+              <li class="step-card">
+                <span class="step-num">6</span>
+                <h3 data-i18n="wf.s6t">On-Call Claim</h3>
+                <p data-i18n="wf.s6d">Engineers open the same case from notifications, review 2D/3D call graphs and code citations, then claim without altering case ownership.</p>
+              </li>
+              <li class="step-card">
+                <span class="step-num">7</span>
+                <h3 data-i18n="wf.s7t">Verify Recovery</h3>
+                <p data-i18n="wf.s7d">Retest with a fresh operation trace to confirm the affected service recovered, then hand back to support for customer follow-up.</p>
+              </li>
+            </ol>
+          </details>
+          <details id="boundaries">
+            <summary data-i18n="bd.title">AI suggestions and human decisions</summary>
+            <div class="cards-grid">
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20zM12 9v4m0 3v.2"/></svg>
+                  </span>
+                  <h3 data-i18n="bd.c1t">AI proposes, never pages or replies</h3>
                 </div>
+                <p data-i18n="bd.c1d">AI never picks recipients, triggers pages, or messages customers. When AI is disabled, operators still verify directly from event evidence.</p>
+              </article>
 
-                <div class="wb-body" id="wb-body" aria-live="polite">
-                  <!-- Rendered interactively by app.js -->
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>
+                  </span>
+                  <h3 data-i18n="bd.c2t">No fabricated edges or timeout blame</h3>
                 </div>
-              </div>
+                <p data-i18n="bd.c2d">Only observed calls draw graph edges. Timeout-only evidence, tied candidates, or missing eligible responders fall back to manual handoff.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M17 5q5 3 0 6m1 3q4 1 3 6"/></svg>
+                  </span>
+                  <h3 data-i18n="bd.c3t">Role-based data projection</h3>
+                </div>
+                <p data-i18n="bd.c3d">Support sees approved business names and contact briefs; engineers see timelines, snapshots, and code locations. Sensitive clues stay out of URLs.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h14v7M4 3v18h6M8 7h6M8 11h2M19 15a4 4 0 1 1-8 0 4 4 0 1 1 8 0m-1 3 3 3"/></svg>
+                  </span>
+                  <h3 data-i18n="bd.c4t">Separated states &amp; full audit trail</h3>
+                </div>
+                <p data-i18n="bd.c4d">Delivery, read receipts, claim, and lead review are tracked independently. Claiming a page never changes case ownership.</p>
+              </article>
             </div>
-          </div>
+          </details>
+          <details id="architecture">
+            <summary data-i18n="arch.title">System architecture and integrations</summary>
+            <div class="cards-grid">
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4M6 16v-3h12v3"/></svg>
+                  </span>
+                  <h3 data-i18n="arch.c1t">Modular Go Monolith</h3>
+                </div>
+                <p data-i18n="arch.c1d">One binary supports api, worker, and all modes, backed by an OpenAPI contract and offline charlotte-preflight checks.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM9 4v16"/></svg>
+                  </span>
+                  <h3 data-i18n="arch.c2t">Embedded Vue 3 + TypeScript UI</h3>
+                </div>
+                <p data-i18n="arch.c2d">Vite, Pinia, Vue Router, Element Plus, and native SVG 2D/3D fault graphs &amp; trend charts (zero WebGL), targeting WCAG 2.2 AA.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"/></svg>
+                  </span>
+                  <h3 data-i18n="arch.c3t">Multi-Cluster Logs &amp; CodeGraph</h3>
+                </div>
+                <p data-i18n="arch.c3d">Read-only multi-ELK queries, Raggle Python adapter, and Bloodhound same-version CodeGraph for exact commit verification.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/></svg>
+                  </span>
+                  <h3 data-i18n="arch.c4t">PostgreSQL · pgvector · Flyway</h3>
+                </div>
+                <p data-i18n="arch.c4d">Versioned migrations (V1–V13), redacted knowledge vector search, and local or S3-compatible attachment storage with scanning.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4h4v6H9zM13 14h4v6h-4z"/></svg>
+                  </span>
+                  <h3 data-i18n="arch.c5t">AI Pipelines, Read-Only MCP &amp; Auth</h3>
+                </div>
+                <p data-i18n="arch.c5d">Outbound models or A2A/Corgi via Rudy, audited read-only MCP tools, plus OIDC, OAuth 2.0, LDAP, and local login.</p>
+              </article>
+
+              <article class="info-card">
+                <div class="info-card-head">
+                  <span class="icon-chip" aria-hidden="true">
+                    <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h17M9 15v-5m5 5V5m5 10V8"/></svg>
+                  </span>
+                  <h3 data-i18n="arch.c6t">Observability &amp; Operations</h3>
+                </div>
+                <p data-i18n="arch.c6d">Built-in OpenTelemetry, Prometheus metrics, systemd and Docker Compose packages, plus backup/restore and verification runbooks.</p>
+              </article>
+            </div>
+          </details>
         </div>
-      </section>
-
-      <!-- 4. Project-Specific Sections -->
-      <section id="workflow" class="page-section section-tinted">
-        <div class="container">
-          <div class="section-header">
-            <span class="eyebrow" data-i18n="wf.eyebrow">Single-Case Loop</span>
-            <h2 data-i18n="wf.title">Seven steps from "submission failed" to verified recovery</h2>
-            <p data-i18n="wf.desc">
-              Support and engineering share one case number and timeline, preventing lost context across escalations while keeping human checkpoints at every step.
-            </p>
-          </div>
-          <ol class="steps-grid" id="workflow-steps">
-            <li class="step-card">
-              <span class="step-num">1</span>
-              <h3 data-i18n="wf.s1t">Support Intake</h3>
-              <p data-i18n="wf.s1d">Open a case with a description alone to get a case ID, or add system, time, and trace prefix to launch log investigation immediately.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-num">2</span>
-              <h3 data-i18n="wf.s2t">Background Investigation</h3>
-              <p data-i18n="wf.s2d">Case handling status and investigation progress stay separate, showing real log queries, code checks, and AI status without fake progress.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-num">3</span>
-              <h3 data-i18n="wf.s3t">Review Hypotheses</h3>
-              <p data-i18n="wf.s3d">Inspect AI hypotheses alongside supporting and contradicting evidence. Draft customer replies remain editable until verified.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-num">4</span>
-              <h3 data-i18n="wf.s4t">Verify On-Call Owner</h3>
-              <p data-i18n="wf.s4d">Cross-check the approved business path against the routing directory and shift schedule; fall back to manual coordination on ties or timeouts.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-num">5</span>
-              <h3 data-i18n="wf.s5t">Confirm In-App Page</h3>
-              <p data-i18n="wf.s5d">Enter a paging reason and confirm. "Sent" only means delivered—never assume claimed. Unclaimed pages escalate on schedule.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-num">6</span>
-              <h3 data-i18n="wf.s6t">On-Call Claim</h3>
-              <p data-i18n="wf.s6d">Engineers open the same case from notifications, review 2D/3D call graphs and code citations, then claim without altering case ownership.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-num">7</span>
-              <h3 data-i18n="wf.s7t">Verify Recovery</h3>
-              <p data-i18n="wf.s7d">Retest with a fresh operation trace to confirm the affected service recovered, then hand back to support for customer follow-up.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section id="boundaries" class="page-section">
-        <div class="container">
-          <div class="section-header">
-            <span class="eyebrow" data-i18n="bd.eyebrow">Human-in-the-Loop Guardrails</span>
-            <h2 data-i18n="bd.title">AI speeds up evidence gathering; people own every decision</h2>
-            <p data-i18n="bd.desc">
-              Charlotte enforces clear automation boundaries across its spec, API, and UI so every fault hypothesis, page, and customer reply stays auditable.
-            </p>
-          </div>
-          <div class="cards-grid">
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20zM12 9v4m0 3v.2"/></svg>
-                </span>
-                <h3 data-i18n="bd.c1t">AI proposes, never pages or replies</h3>
-              </div>
-              <p data-i18n="bd.c1d">AI never picks recipients, triggers pages, or messages customers. When AI is disabled, operators still verify directly from event evidence.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>
-                </span>
-                <h3 data-i18n="bd.c2t">No fabricated edges or timeout blame</h3>
-              </div>
-              <p data-i18n="bd.c2d">Only observed calls draw graph edges. Timeout-only evidence, tied candidates, or missing eligible responders fall back to manual handoff.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M17 5q5 3 0 6m1 3q4 1 3 6"/></svg>
-                </span>
-                <h3 data-i18n="bd.c3t">Role-based data projection</h3>
-              </div>
-              <p data-i18n="bd.c3d">Support sees approved business names and contact briefs; engineers see timelines, snapshots, and code locations. Sensitive clues stay out of URLs.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h14v7M4 3v18h6M8 7h6M8 11h2M19 15a4 4 0 1 1-8 0 4 4 0 1 1 8 0m-1 3 3 3"/></svg>
-                </span>
-                <h3 data-i18n="bd.c4t">Separated states &amp; full audit trail</h3>
-              </div>
-              <p data-i18n="bd.c4d">Delivery, read receipts, claim, and lead review are tracked independently. Claiming a page never changes case ownership.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="architecture" class="page-section section-tinted">
-        <div class="container">
-          <div class="section-header">
-            <span class="eyebrow" data-i18n="arch.eyebrow">Architecture &amp; Capabilities</span>
-            <h2 data-i18n="arch.title">Single-binary simplicity with replaceable adapters</h2>
-            <p data-i18n="arch.desc">
-              A modular Go monolith with an embedded Vue 3 workbench. Run API and Worker together or separately; fault routing and paging stay off by default until approved per site.
-            </p>
-          </div>
-          <div class="cards-grid">
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4M6 16v-3h12v3"/></svg>
-                </span>
-                <h3 data-i18n="arch.c1t">Modular Go Monolith</h3>
-              </div>
-              <p data-i18n="arch.c1d">One binary supports api, worker, and all modes, backed by an OpenAPI contract and offline charlotte-preflight checks.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM9 4v16"/></svg>
-                </span>
-                <h3 data-i18n="arch.c2t">Embedded Vue 3 + TypeScript UI</h3>
-              </div>
-              <p data-i18n="arch.c2d">Vite, Pinia, Vue Router, Element Plus, and native SVG 2D/3D fault graphs &amp; trend charts (zero WebGL), targeting WCAG 2.2 AA.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"/></svg>
-                </span>
-                <h3 data-i18n="arch.c3t">Multi-Cluster Logs &amp; CodeGraph</h3>
-              </div>
-              <p data-i18n="arch.c3d">Read-only multi-ELK queries, Raggle Python adapter, and Bloodhound same-version CodeGraph for exact commit verification.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/></svg>
-                </span>
-                <h3 data-i18n="arch.c4t">PostgreSQL · pgvector · Flyway</h3>
-              </div>
-              <p data-i18n="arch.c4d">Versioned migrations (V1–V13), redacted knowledge vector search, and local or S3-compatible attachment storage with scanning.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4h4v6H9zM13 14h4v6h-4z"/></svg>
-                </span>
-                <h3 data-i18n="arch.c5t">AI Pipelines, Read-Only MCP &amp; Auth</h3>
-              </div>
-              <p data-i18n="arch.c5d">Outbound models or A2A/Corgi via Rudy, audited read-only MCP tools, plus OIDC, OAuth 2.0, LDAP, and local login.</p>
-            </article>
-
-            <article class="info-card">
-              <div class="info-card-head">
-                <span class="icon-chip" aria-hidden="true">
-                  <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h17M9 15v-5m5 5V5m5 10V8"/></svg>
-                </span>
-                <h3 data-i18n="arch.c6t">Observability &amp; Operations</h3>
-              </div>
-              <p data-i18n="arch.c6d">Built-in OpenTelemetry, Prometheus metrics, systemd and Docker Compose packages, plus backup/restore and verification runbooks.</p>
-            </article>
-          </div>
-        </div>
-      </section>
+      </div>
 
       <!-- 5. Simple Quick Start -->
       <section id="quickstart" class="page-section">
         <div class="container">
           <div class="section-header">
-            <span class="eyebrow" data-i18n="qs.eyebrow">Quick Start</span>
-            <h2 data-i18n="qs.title">Try the Live Demo or run Charlotte locally in minutes</h2>
-            <p data-i18n="qs.desc">
-              Start directly in the browser with synthetic multi-role data, or clone the repository to run unit tests and build the web workbench locally. Detailed deployment and database guides live in the repository.
-            </p>
-          </div>
-
-          <div class="qs-steps">
-            <div class="qs-step-card">
-              <span class="step-num">1</span>
-              <h3 data-i18n="qs.step1Title">Try the browser Live Demo</h3>
-              <p data-i18n="qs.step1Desc">Pick Support Agent, Support Lead, On-Call Engineer, or System Admin on the login page to explore role-scoped views with zero setup.</p>
-              <a href="./demo/" class="btn btn-primary btn-sm" data-i18n="qs.step1Cta">Open Live Demo</a>
-            </div>
-            <div class="qs-step-card">
-              <span class="step-num">2</span>
-              <h3 data-i18n="qs.step2Title">Verify Go &amp; Vue locally</h3>
-              <p data-i18n="qs.step2Desc">Prepare Go and Node.js per .tool-versions and run the starter commands below inside an isolated workspace.</p>
-            </div>
-            <div class="qs-step-card">
-              <span class="step-num">3</span>
-              <h3 data-i18n="qs.step3Title">Configure for your site</h3>
-              <p data-i18n="qs.step3Desc">Use the repository documentation for PostgreSQL setup, ELK log sources, OIDC/LDAP, and fault routing approval.</p>
-            </div>
+            <h2 data-i18n="qs.title">Quick Start</h2>
+            <p data-i18n="qs.desc">For a local build, use the Go and Node.js versions in .tool-versions.</p>
           </div>
 
           <div class="quickstart-grid">
             <div class="code-panel">
               <div class="code-panel-head">
-                <span data-i18n="qs.cmdTitle">Starter Local Build &amp; Check</span>
+                <span data-i18n="qs.cmdTitle">Run Go tests and build the UI</span>
                 <button type="button" class="btn btn-sm" id="copy-cmd-btn" data-i18n="qs.copy">Copy</button>
               </div>
               <pre><code id="quickstart-cmd">git clone https://github.com/kywk/charlotte.git
@@ -536,8 +395,7 @@ npm ci --prefix web &amp;&amp; npm run build --prefix web</code></pre>
               <li>
                 <a href="https://github.com/kywk/charlotte/blob/main/DESIGN.md" target="_blank" rel="noopener noreferrer">
                   <div>
-                    <strong data-i18n="qs.d1t">DESIGN.md · Design Specification</strong>
-                    <span data-i18n="qs.d1d">Color tokens, light/dark baselines, breakpoints, and WCAG 2.2 AA checklist</span>
+                    <strong data-i18n="qs.d1t">Design guidelines</strong>
                   </div>
                   <span aria-hidden="true">→</span>
                 </a>
@@ -545,8 +403,7 @@ npm ci --prefix web &amp;&amp; npm run build --prefix web</code></pre>
               <li>
                 <a href="https://github.com/kywk/charlotte/blob/main/docs/architecture/workbench.md" target="_blank" rel="noopener noreferrer">
                   <div>
-                    <strong data-i18n="qs.d2t">Workbench Flow &amp; Walkthrough</strong>
-                    <span data-i18n="qs.d2d">End-to-end guide from customer intake to on-call claim and retest</span>
+                    <strong data-i18n="qs.d2t">Workbench guide</strong>
                   </div>
                   <span aria-hidden="true">→</span>
                 </a>
@@ -554,8 +411,7 @@ npm ci --prefix web &amp;&amp; npm run build --prefix web</code></pre>
               <li>
                 <a href="https://github.com/kywk/charlotte/blob/main/docs/guides/configuration.md" target="_blank" rel="noopener noreferrer">
                   <div>
-                    <strong data-i18n="qs.d3t">Configuration &amp; Deployment Guides</strong>
-                    <span data-i18n="qs.d3d">PostgreSQL migrations, log sources, OIDC/LDAP, and site rollout</span>
+                    <strong data-i18n="qs.d3t">Configuration</strong>
                   </div>
                   <span aria-hidden="true">→</span>
                 </a>
@@ -563,8 +419,7 @@ npm ci --prefix web &amp;&amp; npm run build --prefix web</code></pre>
               <li>
                 <a href="https://github.com/kywk/charlotte/blob/main/docs/en/README.md" target="_blank" rel="noopener noreferrer">
                   <div>
-                    <strong data-i18n="qs.d4t">Full Documentation Index (EN / zh-TW)</strong>
-                    <span data-i18n="qs.d4d">Architecture overview, OpenAPI contract, verification guide, and ADRs</span>
+                    <strong data-i18n="qs.d4t">Documentation index</strong>
                   </div>
                   <span aria-hidden="true">→</span>
                 </a>

@@ -1,5 +1,5 @@
 ---
-design-version: 1.3.0
+design-version: 1.4.0
 navigation-pattern: sidebar
 ---
 
@@ -79,17 +79,34 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 - **來源與建置入口 / Source & Build Entrypoint**：官網靜態原始碼位於 [`site/`](site/)，由 [`scripts/site/build.mjs`](scripts/site/build.mjs) 驗證資源並輸出靜態官網與合成互動展示（`--out _site`），零外部 CDN 字型或腳本依賴（使用本機 `Inter`、`Noto Sans TC` 與系統字型備援）。
   Website source lives in [`site/`](site/) and is assembled by [`scripts/site/build.mjs`](scripts/site/build.mjs) (`--out _site`) alongside the synthetic demo bundle with zero external CDN dependencies (local/system `Inter` and `Noto Sans TC` stack).
-- **主色頂列導覽 / Primary-Color Top Navigation Bar**：比照 Bloodhound 官網合約，`.site-header` 固定頂部高 64px，採用 `--color-brand-primary`（`#6950ad`）底色與 `#ffffff` 高對比文字；左側品牌徽章以白色圓角襯底（`padding: 2px; background: #fff; border-radius: var(--radius-md)`）區隔深紫標記；每個 `<nav>` 連結文字前均附 18–20px 線性 SVG 圖示（`Core Value`／`核心價值`、`Live Preview`／`介面預覽`、`Workflow`／`七步流程`、`Architecture`／`系統架構`、`Quick Start`／`快速開始`）。右側對齊配置比照 Pointer 的分段語言切換器（`EN` / `繁中`，`role="group"`、`aria-pressed`）、精簡明暗主題切換鈕、`Live Demo`（`./demo/`，`data-nav-demo="true"`）及 `GitHub`（`https://github.com/kywk/charlotte`）。`<= 960px` 收斂為漢堡選單與抽屜，支援點擊與 `Escape` 關閉並回復焦點，在 `1440×900` 與 `390×844` 皆無水平捲動或裁切。
-  Modeled on Bloodhound's topbar, `.site-header` is a sticky 64px header using `--color-brand-primary` (`#6950ad`) background and `#ffffff` text, a crisp white-framed brand mark, leading 18–20px stroke SVG icons before every `<nav>` text link, and right-aligned controls: a Pointer-style segmented language switcher (`EN` / `繁中`), a compact appearance toggle, `Live Demo` (`./demo/`), and `GitHub` (`https://github.com/kywk/charlotte`). At `<= 960px`, navigation collapses into an accessible drawer closing on click or `Escape` with focus restoration and zero horizontal overflow.
-- **固定五段式區塊順序 / Exact 5-Section Page Order**：
-  1. **Hero（`#top`）**：產品定位與核心價值標題、操作導向摘要、`Live Demo`／`Interactive Preview`／`Quick Start` 行動按鈕、3 項精要摘要與右側品牌插畫（`brand/login-art.png`）。
-  2. **Core Value（`#core-value`）**：**先呈現現行團隊痛點**（跨組交接失去追蹤碼與脈絡、盲目通報與未核實 AI 猜測），**再說明 Charlotte 解法**（單案授權日誌查證、角色視角隔離與人員確認通報及分離式認領追蹤）。
-  3. **UI / UX Preview（`#workbench`）**：直接沿用工作台深紫 `--ink` 側欄、七項快速篩選、2D／3D SVG 呼叫圖、客服／工程師視角切換與值班通報流程的合成互動預覽，並提供開啟完整 `Live Demo` 入口。
-  4. **Project-Specific Sections（`#workflow`、`#boundaries`、`#architecture`）**：從客服報案到修復驗證的七步閉環、AI 只提假設不自動通報的判斷界線，以及 Go 單體與 Vue 3 可替換模組架構。
-  5. **Simple Quick Start（`#quickstart`）**：精簡入門的三步驟（瀏覽器線上展示 → 本機驗證指令 → 連結儲存庫設定與部署指南），降低初訪門檻。
-  Copy stays user-story oriented and approachable across all 5 sections (`1. Hero -> 2. Core Value [pain points first -> solution] -> 3. UI/UX Preview -> 4. Project-Specific -> 5. Simple Quick Start`), deferring detailed deployment steps to repository docs.
+- **主色頂列 / Navigation**：深紫底白字，導覽文字前搭配 18–20px 線性圖示。右側保留語言、主題、完整展示與 GitHub。空間不足（1240px 以下）改用抽屜，Escape 關閉並回焦。
+  Use a sticky purple bar with white text, 18–20px line icons, language, theme, Live Demo and GitHub. At 1240px or below use a drawer with Escape and focus return.
+- **五段式首頁 / Five-section homepage**
+  1. **首屏 / Hero (`#top`)**　短標題點出從報案找出故障線索，一句說明授權日誌查詢、人工確認通報及認領追蹤。標題與下方內文左對齊，僅右側品牌插畫使用卡片。保留兩個動作，線上展示為主、預覽工作台為次。
+     Lead with finding clues behind a failed request. Use one sentence for authorized log lookup, human confirmation and claim tracking. Align the heading with the content below. Frame only the illustration. Keep the primary Live Demo and secondary workbench preview.
+  2. **核心價值 / Core value (`#core-value`)**　三張短卡各回答一個交接問題，涵蓋疑似故障點、值班窗口與實際認領。省略徽章、長導言及重複的痛點對照。
+     Use three short cards covering the suspected fault, on-call contact and confirmed response. Omit badges, long introductions and repeated problem statements.
+  3. **互動預覽 / Interactive preview (`#workbench`)**　橫向分頁直接切換合成 Demo 的案件詳情、案件清單及新增報案。嵌入時省略重複導覽，保留客服與工程師視角、篩選、定位圖、通報與完整展示入口。
+     Tabs open the synthetic demo’s case detail, queue and intake views in one frame. Omit duplicate navigation and keep both roles, filters, fault graphs, paging and the full demo link.
+  4. **進階說明 / Further reading**　七步流程、AI 與人工決策界線、架構整合各用原生 `details`，預設收合。導覽及直接連結展開對應內容。
+     Keep `#workflow`, `#boundaries` and `#architecture` collapsed in native disclosures. Navigation and deep links open the corresponding section.
+  5. **快速開始 / Quick start (`#quickstart`)**　保留工具版本提示、可複製的 Go 測試與前端建置指令及文件連結。
+     Show toolchain requirements, copyable Go test and frontend build commands, and documentation links.
+  初始 HTML 與英文詞條一致，切換語系時保留展開狀態。
+  Initial HTML matches the English copy. Switching languages preserves open disclosures.
 - **雙語範圍與合成展示登入 / Bilingual Scope & Synthetic Live Demo**：官網與本設計規範的網站章節採**英文（`en`）為預設**並可即時切換**繁體中文（`zh-TW`）**；核心工作台產品介面維持既有多語設計。`Live Demo`（`./demo/`）由 [`web/demo.html`](web/demo.html) 與 [`web/vite.demo.config.ts`](web/vite.demo.config.ts) 獨立打包（`VITE_DEMO_MODE=1`、Hash 路由與 `demoFetch.ts` 全合成資料攔截），僅在展示建置下於登入頁顯示 `#demo-identity` 角色選擇器（`Support Agent`、`Support Lead`、`On-Call Engineer`、`System Admin`），不影響正式建置與核心產品頁面。
   The homepage defaults to **English (`en`)** and switches cleanly in place to **Traditional Chinese (`zh-TW`)**, scoping bilingual alignment to the homepage and this Website Design Specification. `Live Demo` (`./demo/`) builds an isolated synthetic-data bundle (`VITE_DEMO_MODE=1`, hash history, `demoFetch.ts`) exposing `#demo-identity` (`Support Agent`, `Support Lead`, `On-Call Engineer`, `System Admin`) directly on `LoginView.vue` without altering production builds or core product views.
+
+### 官網排版與預覽 / Website typography and preview
+
+官網共用規格（產品工作台及其預覽內容沿用產品規格）。Shared website rules. Product screens retain their own typography.
+
+- 頂列 / Header: 64px. Mark 34×34px, radius 10px, shadow `0 0 0 1.5px rgb(255 255 255 / 0.75)`, no padding, background or version badge. Brand 20px/750, gap 0.65rem.
+- 內文 / Main content: centered, max-width 1280px, 24px minimum gutter per side.
+- 字型 / Fonts: `"Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`. Code: `ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`. Local fonts only. Root 100% (16px default).
+- 正文 / Body: 14px/1.6, weight 400. H1: `clamp(1.75rem, 1.2rem + 2vw, 2.65rem)`/1.24, 700, tracking -0.025em. Lead: 0.98rem/1.75, 400. H2: `clamp(1.3rem, 1.05rem + 0.9vw, 1.7rem)`/1.32, 700, tracking -0.02em. H3: 16px/1.4, 700.
+- 導覽與按鈕 / Nav and actions: 14px/600. Language switch: 12px/600. Caption 12px/400. Code 13px/1.6.
+- 功能分頁 / Feature tabs: horizontal scrolling, 0.35rem gap, 44px minimum height, 0.55rem 0.95rem padding, 0.9rem/600, 3px brand underline on selection. Arrow keys, Home/End and visible focus. Synthetic data only.
 
 ## 驗收與聯動
 

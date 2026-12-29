@@ -682,7 +682,8 @@ function findIdentityByUsername(username: string): DemoIdentity {
   )
 }
 
-export function installDemoFetch() {
+export function installDemoFetch(preview = false) {
+  let previewIdentity = IDENTITIES.find(item => item.key === 'engineer')!
   const state = createInitialState()
   const originalFetch = window.fetch.bind(window)
 
@@ -700,16 +701,17 @@ export function installDemoFetch() {
 
     if ((path === '/auth/login' || path === '/auth/ldap') && method === 'POST') {
       const identity = findIdentityByUsername(String(body?.username || ''))
-      writeSessionKey(identity.key)
+      if (preview) previewIdentity = identity
+      else writeSessionKey(identity.key)
       return jsonResponse(identity.session)
     }
 
     if (path === '/auth/logout' && method === 'POST') {
-      writeSessionKey(undefined)
+      if (!preview) writeSessionKey(undefined)
       return new Response(null, { status: 204 })
     }
 
-    const session = readSession()
+    const session = preview ? previewIdentity.session : readSession()
     if (!session) {
       return jsonResponse({ code: 'unauthorized' }, 401)
     }
