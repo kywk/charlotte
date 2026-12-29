@@ -1,5 +1,5 @@
 ---
-design-version: 1.2.0
+design-version: 1.3.0
 navigation-pattern: sidebar
 ---
 
@@ -75,8 +75,25 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 案件狀態轉移表的列是轉移方向，欄是角色和「須填理由」。761px 起捲動區最高 50dvh、固定欄首，避免焦點被頁首與底部儲存列遮住。760px 以下每個轉移獨立一組，角色名稱跟著勾選框。Tab 正向走訪及 Shift+Tab 返回時應看得出操作的是哪項權限。
 
+## 官網設計規範 / Website Design Specification
+
+- **來源與建置入口 / Source & Build Entrypoint**：官網靜態原始碼位於 [`site/`](site/)，由 [`scripts/site/build.mjs`](scripts/site/build.mjs) 驗證資源並輸出靜態官網與合成互動展示（`--out _site`），零外部 CDN 字型或腳本依賴（使用本機 `Inter`、`Noto Sans TC` 與系統字型備援）。
+  Website source lives in [`site/`](site/) and is assembled by [`scripts/site/build.mjs`](scripts/site/build.mjs) (`--out _site`) alongside the synthetic demo bundle with zero external CDN dependencies (local/system `Inter` and `Noto Sans TC` stack).
+- **主色頂列導覽 / Primary-Color Top Navigation Bar**：比照 Bloodhound 官網合約，`.site-header` 固定頂部高 64px，採用 `--color-brand-primary`（`#6950ad`）底色與 `#ffffff` 高對比文字；左側品牌徽章以白色圓角襯底（`padding: 2px; background: #fff; border-radius: var(--radius-md)`）區隔深紫標記；每個 `<nav>` 連結文字前均附 18–20px 線性 SVG 圖示（`Core Value`／`核心價值`、`Live Preview`／`介面預覽`、`Workflow`／`七步流程`、`Architecture`／`系統架構`、`Quick Start`／`快速開始`）。右側對齊配置比照 Pointer 的分段語言切換器（`EN` / `繁中`，`role="group"`、`aria-pressed`）、精簡明暗主題切換鈕、`Live Demo`（`./demo/`，`data-nav-demo="true"`）及 `GitHub`（`https://github.com/kywk/charlotte`）。`<= 960px` 收斂為漢堡選單與抽屜，支援點擊與 `Escape` 關閉並回復焦點，在 `1440×900` 與 `390×844` 皆無水平捲動或裁切。
+  Modeled on Bloodhound's topbar, `.site-header` is a sticky 64px header using `--color-brand-primary` (`#6950ad`) background and `#ffffff` text, a crisp white-framed brand mark, leading 18–20px stroke SVG icons before every `<nav>` text link, and right-aligned controls: a Pointer-style segmented language switcher (`EN` / `繁中`), a compact appearance toggle, `Live Demo` (`./demo/`), and `GitHub` (`https://github.com/kywk/charlotte`). At `<= 960px`, navigation collapses into an accessible drawer closing on click or `Escape` with focus restoration and zero horizontal overflow.
+- **固定五段式區塊順序 / Exact 5-Section Page Order**：
+  1. **Hero（`#top`）**：產品定位與核心價值標題、操作導向摘要、`Live Demo`／`Interactive Preview`／`Quick Start` 行動按鈕、3 項精要摘要與右側品牌插畫（`brand/login-art.png`）。
+  2. **Core Value（`#core-value`）**：**先呈現現行團隊痛點**（跨組交接失去追蹤碼與脈絡、盲目通報與未核實 AI 猜測），**再說明 Charlotte 解法**（單案授權日誌查證、角色視角隔離與人員確認通報及分離式認領追蹤）。
+  3. **UI / UX Preview（`#workbench`）**：直接沿用工作台深紫 `--ink` 側欄、七項快速篩選、2D／3D SVG 呼叫圖、客服／工程師視角切換與值班通報流程的合成互動預覽，並提供開啟完整 `Live Demo` 入口。
+  4. **Project-Specific Sections（`#workflow`、`#boundaries`、`#architecture`）**：從客服報案到修復驗證的七步閉環、AI 只提假設不自動通報的判斷界線，以及 Go 單體與 Vue 3 可替換模組架構。
+  5. **Simple Quick Start（`#quickstart`）**：精簡入門的三步驟（瀏覽器線上展示 → 本機驗證指令 → 連結儲存庫設定與部署指南），降低初訪門檻。
+  Copy stays user-story oriented and approachable across all 5 sections (`1. Hero -> 2. Core Value [pain points first -> solution] -> 3. UI/UX Preview -> 4. Project-Specific -> 5. Simple Quick Start`), deferring detailed deployment steps to repository docs.
+- **雙語範圍與合成展示登入 / Bilingual Scope & Synthetic Live Demo**：官網與本設計規範的網站章節採**英文（`en`）為預設**並可即時切換**繁體中文（`zh-TW`）**；核心工作台產品介面維持既有多語設計。`Live Demo`（`./demo/`）由 [`web/demo.html`](web/demo.html) 與 [`web/vite.demo.config.ts`](web/vite.demo.config.ts) 獨立打包（`VITE_DEMO_MODE=1`、Hash 路由與 `demoFetch.ts` 全合成資料攔截），僅在展示建置下於登入頁顯示 `#demo-identity` 角色選擇器（`Support Agent`、`Support Lead`、`On-Call Engineer`、`System Admin`），不影響正式建置與核心產品頁面。
+  The homepage defaults to **English (`en`)** and switches cleanly in place to **Traditional Chinese (`zh-TW`)**, scoping bilingual alignment to the homepage and this Website Design Specification. `Live Demo` (`./demo/`) builds an isolated synthetic-data bundle (`VITE_DEMO_MODE=1`, hash history, `demoFetch.ts`) exposing `#demo-identity` (`Support Agent`, `Support Lead`, `On-Call Engineer`, `System Admin`) directly on `LoginView.vue` without altering production builds or core product views.
+
 ## 驗收與聯動
 
-在隔離工作樹的 web 目錄執行 `npm ci`、`npm run build`、`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e -- clock.spec.ts caseCounts.spec.ts alignment.spec.ts`。測試使用建置檔及合成 API，設定 SCREENSHOTS 可保留證據。檢查 1920×1080、1440×900、1280×800、1024×768、640×400、390×844、320×568，涵蓋登入失敗、受理、篩選、同案詳情、側欄記憶、更多功能及登出。整合與角色授權另依[驗收指南](docs/guides/verification.md)重播。
+在隔離工作樹的 web 目錄執行 `npm ci`、`npm run build`、`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e -- clock.spec.ts caseCounts.spec.ts alignment.spec.ts`。官網與展示可於隔離輸出目錄執行 `node scripts/site/build.mjs --out <dir>` 驗證。測試使用建置檔及合成 API，設定 SCREENSHOTS 可保留證據。檢查 1920×1080、1440×900、1280×800、1024×768、640×400、390×844、320×568，涵蓋登入失敗、受理、篩選、同案詳情、側欄記憶、更多功能及登出。整合與角色授權另依[驗收指南](docs/guides/verification.md)重播。
 
-字體、間距、語意色、登入與共用元件調整須核對 Airedale（含 Collie）、Bloodhound、Charlotte、Corgi、Husky、Pointer、Whippet。導覽調整核對同版型的 Whippet、Husky、Corgi、Collie 和 Charlotte。產品圖像、主色與同案通報可在本產品調整並記錄理由。共用決策同步更新受影響的實作、文件和回歸，逐項回報差異。設計版本採 SemVer，架構或視覺語言重大變更升主版、新增規範升次版、一致性修正升修訂版。
+**跨專案聯動規範 / Cross-Project Synchronization Requirement**：凡涉及重大設計變更（字體、間距、語意色、主色導覽列、登入與角色選擇框架、五段式官網版型或共用元件），**必須同步更新並核對全部七個相關專案**（`airedale` 含 Collie、`bloodhound`、`charlotte`、`corgi`、`husky`、`pointer`、`whippet`）。導覽調整亦須核對同版型的 Whippet、Husky、Corgi、Collie 與 Charlotte。產品圖像、主色與同案通報細節可於本專案內獨立調整並記錄理由。設計版本採 SemVer：架構或視覺語言重大變更升主版、新增規範升次版、一致性修正升修訂版。
+Major design changes (typography, spacing, semantic colors, top navbar shell, login framework, homepage structure, or shared components) **MUST be synchronized across all seven related projects** (`airedale` incl. Collie, `bloodhound`, `charlotte`, `corgi`, `husky`, `pointer`, `whippet`), updating their implementations, `DESIGN.md` specifications, and regression checks together.
