@@ -13,6 +13,56 @@ for (const file of ['styles.css', 'frame.css', 'app.js']) {
   assert.ok(html.includes(`"./${file}?v=${hash}"`))
 }
 assert.ok(html.indexOf('styles.css?') < html.indexOf('frame.css?'))
+assert.doesNotMatch(readFileSync('_site/styles.css', 'utf8'),
+  /(?:font-smoothing|font-synthesis[\w-]*|text-rendering|font-family)\s*:/i)
+
+async function checkTypography(page) {
+  const actual = await page.evaluate(async () => {
+    await document.fonts.ready
+    const style = selector => getComputedStyle(document.querySelector(selector))
+    const native = (el, checkFamily = true) => {
+      const s = getComputedStyle(el)
+      return (!checkFamily || s.fontFamily === style('body').fontFamily) &&
+        s.fontSynthesis === 'weight style small-caps' && s.textRendering === 'auto' &&
+        s.webkitFontSmoothing === 'auto' && s.fontVariantNumeric === 'normal'
+    }
+    // Exercise the shared form rules even when the homepage only has buttons.
+    const probe = document.createElement('div')
+    probe.hidden = true
+    probe.innerHTML = '<input><select></select><textarea></textarea>'
+    document.body.append(probe)
+    const overrides = [...document.querySelectorAll('body, header *, button, input, select, textarea')]
+      .filter(el => !native(el)).map(el => el.outerHTML.slice(0, 80))
+    probe.remove()
+    const selectors = ['.frame-brand', '.frame-links a', '.header-repo-link', '.locale-btn', '[role=tab]']
+    return {
+      family: style('body').fontFamily,
+      rootNative: native(document.documentElement, false),
+      overrides,
+      metrics: selectors.map(selector => {
+        const s = style(selector)
+        return [s.fontSize, s.fontWeight, s.lineHeight, s.letterSpacing]
+      }),
+      repo: [...document.querySelectorAll('.header-repo-link')].map(a =>
+        a.matches(':has(> svg:first-child + span:last-child)') && a.querySelectorAll('svg').length === 1 &&
+        getComputedStyle(a, '::after').content === 'none'),
+      icons: [...document.querySelectorAll('header a svg')].every(icon => {
+        const s = getComputedStyle(icon)
+        return s.width === '18px' && s.height === '18px' && s.margin === '0px'
+      }),
+    }
+  })
+  const link = ['14px', '600', '22.4px', 'normal']
+  assert.deepEqual(actual, {
+    family: 'Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif',
+    rootNative: true,
+    overrides: [],
+    metrics: [['20px', '700', '32px', '-0.5px'], link, link,
+      ['12px', '600', '19.2px', 'normal'], ['14.4px', '600', '23.04px', 'normal']],
+    repo: [true, true],
+    icons: true,
+  })
+}
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
@@ -47,6 +97,7 @@ try {
     for (const locale of ['en', 'zh-TW']) {
       if (width < 1280) await page.locator('#nav-toggle').click()
       await page.locator('.locale-btn[data-locale="' + locale + '"]:visible').click()
+      await checkTypography(page)
       const theme = page.locator('[data-theme-toggle]:visible')
       const before = await theme.getAttribute('aria-label')
       await theme.click()

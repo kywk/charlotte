@@ -37,10 +37,8 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --spacing-unit: 4px;
-  font: 100% "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   color: var(--color-text-primary);
   background: var(--color-background);
-  font-variant-numeric: tabular-nums;
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--header-height) + 20px);
 }
@@ -82,11 +80,19 @@ summary {
   cursor: pointer;
 }
 
+button,
 input,
 select,
 textarea {
+  line-height: inherit;
+}
+
+input,
+select,
+textarea {
+  font-size: inherit;
+  font-weight: inherit;
   accent-color: var(--accent);
-  font: inherit;
 }
 
 :focus-visible {
@@ -157,9 +163,7 @@ textarea {
 .frame-brand {
   text-decoration: none;
   color: #ffffff;
-  letter-spacing: -0.03em;
   flex: none;
-  min-height: 40px;
 }
 
 .frame-links a {
@@ -191,10 +195,8 @@ textarea {
   border-radius: 6px;
   background: transparent;
   color: #ffffff;
-  font: inherit;
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.2;
   white-space: nowrap;
   transition: background-color 150ms, color 150ms;
 }
@@ -221,7 +223,6 @@ textarea {
   border-radius: var(--radius-sm);
   background: transparent;
   color: #ffffff;
-  font: inherit;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -280,7 +281,6 @@ textarea {
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--color-text-primary);
-  font: inherit;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -516,7 +516,6 @@ textarea {
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font: inherit;
   font-size: 14px;
   font-weight: 600;
 }
@@ -547,7 +546,6 @@ textarea {
   flex: none;
   min-height: 44px;
   padding: 0.55rem 0.95rem;
-  font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
   background: transparent;

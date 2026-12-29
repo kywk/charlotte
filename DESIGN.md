@@ -1,5 +1,5 @@
 ---
-design-version: 1.4.1
+design-version: 1.4.2
 navigation-pattern: sidebar
 ---
 
@@ -79,8 +79,8 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 - **來源與建置入口 / Source & Build Entrypoint**：官網靜態原始碼位於 [`site/`](site/)，由 [`scripts/site/build.mjs`](scripts/site/build.mjs) 驗證資源並輸出靜態官網與合成互動展示（`--out _site`），零外部 CDN 字型或腳本依賴（使用本機 `Inter`、`Noto Sans TC` 與系統字型備援）。
   Website source lives in [`site/`](site/) and is assembled by [`scripts/site/build.mjs`](scripts/site/build.mjs) (`--out _site`) alongside the synthetic demo bundle with zero external CDN dependencies (local/system `Inter` and `Noto Sans TC` stack).
-- **主色頂列 / Navigation**：深紫底白字，導覽文字前搭配 18–20px 線性圖示。右側保留語言、主題、完整展示與 GitHub。低於 1280px 改用抽屜，Escape 關閉並回焦。
-  Use a sticky purple bar with white text, 18–20px line icons, language, theme, Live Demo and GitHub. Below 1280px use a drawer with Escape and focus return.
+- **主色頂列 / Navigation**：深紫底白字，導覽文字前搭配 18px 線性圖示。右側保留語言、主題、完整展示與 GitHub。低於 1280px 改用抽屜，Escape 關閉並回焦。
+  Use a sticky purple bar with white text, 18px line icons, language, theme, Live Demo and GitHub. Below 1280px use a drawer with Escape and focus return.
 - **五段式首頁 / Five-section homepage**
   1. **首屏 / Hero (`#top`)**　短標題點出從報案找出故障線索，一句說明授權日誌查詢、人工確認通報及認領追蹤。標題與下方內文左對齊，僅右側品牌插畫使用卡片。保留兩個動作，線上展示為主、預覽工作台為次。
      Lead with finding clues behind a failed request. Use one sentence for authorized log lookup, human confirmation and claim tracking. Align the heading with the content below. Frame only the illustration. Keep the primary Live Demo and secondary workbench preview.
@@ -111,6 +111,11 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 - 七站共用同一份 `frame.css`，最後載入。頂列、首屏、各節（含預覽）及頁尾各使用一層 `.site-frame`，背景可滿版。以可用頁寬減 48px，上限 1280px，水平置中，不再加左右內距。1440px 時左右界為 80 / 1360，1280px 時為 24 / 1256。
 - 頂列高 64px，34px 品牌圖靠左，導覽與品牌間隔 24px，操作列靠右。低於 1280px 改為右側選單。首屏欄寬 11:9，間隔 48px，900px 以下含 900px 改單欄。產品預覽內部保留原生版型。
 - Load the identical frame.css last across all seven sites. Use one centered frame per header, hero, section, preview and footer. Cap content at 1280px with 24px minimum gutters. Align the brand left and controls right in a 64px bar. Collapse navigation below 1280px and stack the 11:9 hero at 900px or narrower. Keep product layouts inside previews.
+
+### 官網文字渲染 / Website text rendering
+
+七站沿用 Husky 的原生文字渲染。共用 frame.css 管理字型、合成字重、平滑方式、字距與行高。品牌 20px/700、字距 -0.025em，導覽和操作連結 14px/600，語系 12px/600，行高均為 1.6。導覽圖示 18px，操作列高 36px，語系按鈕高 30px。不得在個站另設字型平滑或合成策略。驗收須比對最終渲染和相同文字的筆畫。
+Use native rasterization and the shared frame.css typography across all seven sites. Check rendered glyphs and computed styles in both languages, including navigation and controls.
 
 ## 驗收與聯動
 
