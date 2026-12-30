@@ -1,3 +1,5 @@
+![Charlotte traces a support case through gateway, application, and identity logs and shows when the on-call engineer claims the page.](docs/assets/brand/hero.png)
+
 English | [繁體中文](README.zh-TW.md)
 
 # Charlotte — From Customer Report to On-Call Claim

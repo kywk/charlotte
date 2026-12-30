@@ -1,3 +1,5 @@
+![Charlotte 從客服報案追查閘道、應用程式與身分服務的日誌，並顯示值班工程師已認領通報。](docs/assets/brand/hero.png)
+
 [English](README.md) | 繁體中文
 
 # Charlotte｜從客服報案到值班認領
