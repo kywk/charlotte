@@ -217,6 +217,7 @@ export const cases: Record<keyof typeof source, string> = {
   'ask.hintWaiting': 'A full trace ID is enough to search. Otherwise give the time together with an error code or a trace ID prefix.',
   'ask.hintSafe': 'Check the answers before you add them. Record only what concerns the operation, and never ask for a password or a verification code.',
   'ask.answer': 'Caller’s answer',
+  'ask.reason': 'Continue the investigation with details from the caller',
   'ask.submit': 'Add clues and continue',
 
   'reply.title': 'Reply to the caller',

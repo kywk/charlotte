@@ -20,8 +20,8 @@ test('英文介面逐頁沒有殘留中文，資料內容維持原文', async ({
   test.setTimeout(180000)
   // Whatever the synthetic service answers stays as it is. Any other Chinese on screen is a missing translation.
   const data = readFileSync(resolve(info.project.testDir, '../src/demoFetch.ts'), 'utf8')
-  // Sent to on-call staff or saved with the case in these words, whatever the interface language.
-  const sent = ['故障通報', '請登入認領', '依來電者補充的操作資訊繼續調查', '繁體中文']
+  // Sent to on-call staff in these words, whatever the interface language.
+  const sent = ['故障通報', '請登入認領', '繁體中文']
   const site = await serve(info)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

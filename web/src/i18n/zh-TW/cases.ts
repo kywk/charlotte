@@ -215,6 +215,7 @@ export const cases = {
   'ask.hintWaiting': '系統提示　完整追蹤碼即可查詢，或提供操作時間搭配錯誤碼或追蹤碼前綴。',
   'ask.hintSafe': '核對後再補件。只記錄與操作有關的資訊，請勿索取密碼或驗證碼。',
   'ask.answer': '來電者的回答',
+  'ask.reason': '依來電者補充的操作資訊繼續調查',
   'ask.submit': '確認補件並繼續調查',
 
   'reply.title': '客服回覆',

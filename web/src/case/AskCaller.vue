@@ -22,7 +22,7 @@ const ready = computed(() => {
 })
 function submit() {
   if (!ready.value || props.busy || props.draft.candidateId) return
-  if (!props.draft.reason.trim()) props.draft.reason = '依來電者補充的操作資訊繼續調查'
+  if (!props.draft.reason.trim()) props.draft.reason = t('ask.reason')
   emit('submit')
 }
 </script>
