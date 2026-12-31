@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import { ElButton } from 'element-plus'
 import { json, HttpError } from './api'
 import type { Directory } from './routing'
 
+const emit = defineEmits<{ available: [] }>()
 const data = ref<Directory>()
 const busy = shallowRef(false)
 const message = shallowRef('')
@@ -21,6 +23,7 @@ async function read() {
   try {
     data.value = await json<Directory>(path+'directory')
     schedule.value = JSON.stringify(data.value.schedules)
+    emit('available')
   } catch (e) {
     if (!(e instanceof HttpError && [403,404].includes(e.status))) message.value = '無法讀取責任目錄'
   }
@@ -45,8 +48,8 @@ const kinds = { operation:'API 操作', service:'服務', system:'系統', fallb
 
 <template>
   <p v-if="message" role="status">{{ message }}</p>
-  <details v-if="data" class="routing">
-    <summary>責任目錄與輪班 · 修訂 {{ data.version }}</summary>
+  <section v-if="data" class="ds-panel routing">
+    <div class="ds-panel-head"><h2>責任目錄與輪班 · 修訂 {{ data.version }}</h2></div>
     <p>時間請含時差，例如 2026-12-25T23:00:00+08:00。結束時刻不含在班內。</p>
     <fieldset :disabled="busy">
       <legend>責任規則</legend>
@@ -56,12 +59,12 @@ const kinds = { operation:'API 操作', service:'服務', system:'系統', fallb
         <label>識別<input v-model.trim="r.key" placeholder="協調窗口請留空"></label>
         <label>團隊<input v-model.trim="r.team"></label>
         <label>開始<input v-model.trim="r.start"></label><label>結束<input v-model.trim="r.end"></label>
-        <button type="button" @click="data.rules.splice(i,1)">移除規則</button>
+        <ElButton @click="data.rules.splice(i,1)">移除規則</ElButton>
       </div>
       <label>各優先級升級分鐘（JSON）<input v-model="schedule" :aria-invalid="!!scheduleError"></label>
       <p v-if="scheduleError" role="alert" class="err">{{ scheduleError }}</p>
-      <button type="button" @click="data.rules.push({environment:'',kind:'service',key:'',team:'',start:'',end:''})">新增規則</button>
-      <button type="button" :disabled="!!scheduleError" @click="save(false)">儲存責任規則</button>
+      <ElButton @click="data.rules.push({environment:'',kind:'service',key:'',team:'',start:'',end:''})">新增規則</ElButton>
+      <ElButton :disabled="!!scheduleError" @click="save(false)">儲存責任規則</ElButton>
     </fieldset>
     <fieldset :disabled="busy">
       <legend>輪班與代班</legend>
@@ -70,20 +73,18 @@ const kinds = { operation:'API 操作', service:'服務', system:'系統', fallb
         <label>層級（0 起）<input v-model.number="s.level" type="number" min="0" max="7"></label>
         <label>時區<input v-model.trim="s.zone"></label><label>開始<input v-model.trim="s.start"></label>
         <label>結束<input v-model.trim="s.end"></label><label><input v-model="s.substitute" type="checkbox">代班</label>
-        <button type="button" @click="data.shifts.splice(i,1)">移除輪班</button>
+        <ElButton @click="data.shifts.splice(i,1)">移除輪班</ElButton>
       </div>
-      <button type="button" @click="data.shifts.push({team:'',member:'',level:0,zone:'Asia/Taipei',start:'',end:'',substitute:false})">新增輪班</button>
-      <button type="button" @click="save(true)">儲存輪班</button>
+      <ElButton @click="data.shifts.push({team:'',member:'',level:0,zone:'Asia/Taipei',start:'',end:'',substitute:false})">新增輪班</ElButton>
+      <ElButton @click="save(true)">儲存輪班</ElButton>
     </fieldset>
-    <button type="button" @click="read">捨棄未儲存內容並重讀</button>
-  </details>
+    <ElButton @click="read">捨棄未儲存內容並重讀</ElButton>
+  </section>
 </template>
 
 <style scoped>
-.routing { padding: 14px; background: var(--panel); margin-bottom: 16px; }
-.routing summary { cursor: pointer; font-weight: bold; }
-.row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:10px; border-bottom:1px solid var(--line); padding-block:10px; }
+.routing legend { padding: 0; font-size: 15px; font-weight: 700; }
+.row { display:grid; align-items:end; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:10px; border-bottom:1px solid var(--line); padding-block:10px; }
 .routing fieldset { margin-block:16px; }
-.routing button { color:inherit; background:var(--panel); border:1px solid var(--muted); border-radius:6px; padding:8px; margin:4px; cursor:pointer; }
 .routing .err { margin: 4px 0 8px; color: var(--danger); font-size: 13px; }
 </style>

@@ -93,13 +93,12 @@ function enterprise() {
 .poster {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 12px; padding: 32px; color: var(--accent); background: var(--tint);
-  font-size: 18px; font-weight: 600; letter-spacing: 2px;
+  font-size: 18px; font-weight: 600;
 }
 .poster strong { font: 700 clamp(36px, 4vw, 54px)/1.1 Inter, sans-serif; color: var(--color-text-primary); letter-spacing: -.04em; }
 .poster img { width: min(100%, 670px); height: min(46dvh, 430px); object-fit: contain; mix-blend-mode: multiply; }
-:global(html.dark) .poster img { mix-blend-mode: normal; padding: 12px; border-radius: var(--radius-lg); background: #f3f1f8; }
+:global(html.dark .poster img) { mix-blend-mode: normal; padding: 12px; border-radius: var(--radius-lg); background: #f3f1f8; }
 .login { align-self: center; width: min(calc(100% - 48px), 400px); margin: 68px auto 40px; --el-component-size: 48px; }
-.login h1 { font-size: 28px; }
 .login :deep(.el-input__wrapper) { border-radius: var(--radius-sm); }
 .wide { width: 100%; margin-top: 20px; height: 48px; }
 .wide.is-plain:not(:disabled) { color: var(--accent); border-color: currentColor; }
@@ -107,10 +106,10 @@ function enterprise() {
 .methods label { display: flex; align-items: center; gap: 6px; margin-bottom: 0; cursor: pointer; }
 .divider { display: flex; gap: 12px; align-items: center; margin-top: 24px; color: var(--muted); }
 .divider::before,.divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
-.demo-picker { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--accent); background: var(--tint); }
-.demo-picker label { margin: 0 0 6px; font-size: 13px; color: var(--accent); }
-.demo-picker select { width: 100%; height: 42px; padding: 6px 10px; border: 1px solid var(--field); border-radius: var(--radius-sm); background: var(--panel); color: var(--color-text-primary); font: inherit; }
-.demo-note { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.demo-picker { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--soft); }
+.demo-picker label { margin: 0 0 6px; font-size: 13px; }
+.demo-picker select { width: 100%; height: 42px; padding: 6px 10px; border: 1px solid var(--field); border-radius: var(--radius-sm); background-color: var(--panel); color: var(--color-text-primary); font: inherit; }
+.demo-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 @media (max-width: 800px) {
   .poster { padding: 16px; font-size: 14px; gap: 4px; }
   .poster strong { font-size: 28px; }

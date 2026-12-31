@@ -104,6 +104,27 @@ export const zhTW = {
   'progress.completed': '分析完成',
   'progress.insufficient': '資料不足',
   'progress.failed': '調查失敗',
+
+  // Tabs
+  'cases.quick': '快速篩選',
+  'case.tabs': '案件工作',
+  'case.tab.overview': '概要',
+  'case.tab.evidence': '調查與證據',
+  'case.tab.work': '處理與回覆',
+  'case.tab.records': '附件與歷程',
+  'case.info': '案件資訊',
+  'case.toCandidates': '前往核對候選',
+  'incident.tabs': '異常工作',
+  'incident.tab.progress': '修復進度',
+  'incident.tab.cases': '關聯案件',
+  'settings.tabs': '站點設定分類',
+  'settings.tab.calendar': '工作日曆',
+  'settings.tab.targets': '期限與提醒',
+  'settings.tab.transitions': '狀態轉移',
+  'settings.tab.limits': '日誌查詢',
+  'settings.tab.outbound': '外部服務',
+  'settings.tab.retention': '資料保存',
+  'settings.tab.routing': '責任與輪班',
 } as const
 
 export type MessageKey = keyof typeof zhTW

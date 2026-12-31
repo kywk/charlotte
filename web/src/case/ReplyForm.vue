@@ -14,7 +14,7 @@ function useCurrentTime() {
 </script>
 
 <template>
-  <section>
+  <section class="ds-panel">
     <h2 id="reply" tabindex="-1">客服回覆</h2>
     <template v-if="suggestion">
       <p>建議回覆草稿，尚未送出　{{ suggestion }}</p>

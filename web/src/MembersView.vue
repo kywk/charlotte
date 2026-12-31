@@ -17,8 +17,8 @@ function disable(member: Member) {
 </script>
 
 <template>
-  <h1>成員管理</h1>
-  <section>
+  <div class="ds-head"><h1 class="ds-title">成員管理</h1></div>
+  <section class="ds-panel">
     <h2>成員清單</h2>
     <p v-if="error" role="alert">{{ error }} <ElButton @click="run()">重新載入</ElButton></p>
     <p v-else-if="!data" role="status">正在載入成員…</p>
@@ -55,6 +55,6 @@ thead th { position: sticky; top: 0; background: var(--soft); color: var(--muted
   thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
   tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
   th, td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border: 0; }
-  th::before, td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 500; flex: none; }
+  th::before, td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 400; flex: none; }
 }
 </style>

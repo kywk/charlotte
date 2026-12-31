@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { tab } from './support'
 
 async function login(page: Page, username: 'alice' | 'dev' | 'admin') {
   const password = process.env.DEMO_PASSWORD
@@ -18,6 +19,7 @@ for (const role of ['alice', 'dev'] as const) {
     await page.getByRole('row').filter({ hasText: description }).getByRole('link').click()
     await expect(page.getByRole('heading', { name: description })).toBeVisible()
     const original = page.url()
+    await tab(page, '調查與證據')
     const candidates = page.getByRole('list', { name: '調查候選' })
     await expect(page.getByText('入口搜尋 · 完整', { exact: true })).toBeVisible({ timeout: 15000 })
     await expect(candidates.getByRole('listitem')).toHaveCount(2)
@@ -31,6 +33,7 @@ for (const role of ['alice', 'dev'] as const) {
     await expect(revision).toBeVisible()
     await page.reload()
     await expect(page).toHaveURL(original)
+    await tab(page, '調查與證據')
     await expect(page.getByRole('heading', { name: description })).toBeVisible()
     await expect(revision).toBeVisible()
     await expect(page.getByText('下游查證 · 完整', { exact: true })).toBeVisible({ timeout: 15000 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { exact } from '../clock'
+import UiIcon from '../UiIcon.vue'
 import { progress, providerStates, type Investigation } from '../detail'
 
 const props = defineProps<{
@@ -52,12 +53,14 @@ const stages = computed(() => {
       gap: run.progress === 'failed' || run.progress === 'insufficient',
     })
   }
-  return items
+  // While the investigation runs, only its last stage is still open.
+  return items.map((item, i) => ({ ...item,
+    icon: item.gap ? 'alert' as const : props.running && i === items.length - 1 ? 'time' as const : 'check' as const }))
 })
 </script>
 
 <template>
-  <section class="history" aria-labelledby="investigation-history">
+  <section class="ds-panel history" aria-labelledby="investigation-history">
     <div class="heading">
       <h2 id="investigation-history">盤查歷程</h2>
       <small>第 {{ run.run.revision }} 版</small>
@@ -65,7 +68,7 @@ const stages = computed(() => {
     </div>
     <ol class="stages">
       <li v-for="step in stages" :key="step.label" class="stage" :class="{ gap: step.gap }">
-        <strong>{{ step.label }}</strong>
+        <strong><UiIcon :name="step.icon" width="16" height="16" />{{ step.label }}</strong>
         <span>{{ step.result }}</span>
       </li>
     </ol>
@@ -77,15 +80,14 @@ const stages = computed(() => {
 </template>
 
 <style scoped>
-.history { margin-bottom: 16px; }
 .heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .heading h2 { margin: 0; }
 .heading progress { width: 96px; accent-color: var(--accent); }
 .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 12px 0 0; }
-.stage { display: grid; align-content: start; gap: 2px; padding-inline-start: 10px; border-inline-start: 3px solid var(--accent); }
-.stage strong { color: var(--accent); }
-.stage.gap { border-color: var(--danger); }
-.stage.gap strong { color: var(--danger); }
-.stage span, .history small { color: var(--muted); font-size: 14px; }
+.stage { display: grid; align-content: start; gap: 2px; }
+.stage strong { display: flex; align-items: center; gap: 6px; }
+.stage svg { color: var(--accent); }
+.stage.gap :is(strong, svg) { color: var(--danger); }
+.stage span { padding-inline-start: 22px; color: var(--muted); }
 .next { margin: 12px 0 0; }
 </style>

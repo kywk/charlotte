@@ -112,14 +112,14 @@ watch([() => props.selected, () => props.spatial, () => props.nodes], centerSele
 .controls,.controls label,.key,.key span { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .controls label { margin:0 8px 10px 0; }
 .controls input { width:100px; }
-.controls .reset { position:static; width:auto; padding:4px 10px; margin-bottom:10px; font-size:13px; box-shadow:none; cursor:pointer; }
+.controls .reset { position:static; width:auto; padding:4px 10px; margin-bottom:10px; font-size:13px; cursor:pointer; }
 .space { overflow:auto; max-height:340px; border:1px solid var(--line); border-radius:9px;
-  background:radial-gradient(var(--line) 1px,transparent 1px) 0 0 / 15px 15px,var(--soft); }
+  background:var(--soft); }
 .scene { position:relative; margin:auto; }
 .scene svg { stroke:var(--muted); }
 .propagation { stroke:var(--danger); }
 button { position:absolute; width:142px; padding:12px; text-align:left; color:inherit; background:var(--panel);
-  border:1px solid var(--field); border-radius:9px; font:inherit; box-shadow:0 3px 6px #202a4612; }
+  border:1px solid var(--field); border-radius:9px; font:inherit; }
 button>* { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 button span { font-size:13px; margin-top:3px; }
 button:hover { border-color:var(--accent); }

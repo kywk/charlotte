@@ -51,7 +51,7 @@ function review() {
 
 <template>
   <section v-if="check && (check.status !== 'not_started' || (writable && (check.canRetest || check.predictedSystem)) || check.feedback)"
-    class="repair" aria-label="修復驗證">
+    class="ds-panel repair" aria-label="修復驗證">
     <h2>修復驗證</h2>
     <p role="status">{{ outcomes[check.status] }}</p>
     <details v-if="writable && check.canRetest">
@@ -93,11 +93,11 @@ function review() {
 
 <style scoped src="../detail.css"></style>
 <style scoped>
-.repair { margin-bottom: 16px; overflow-wrap: anywhere; }
-h3 { font-size: 16px; margin: 16px 0 4px; }
+.repair { overflow-wrap: anywhere; }
+h3 { font-size: 15px; margin: 16px 0 4px; }
 details { border-top: 1px solid var(--line); padding: 10px 0; }
 summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 fieldset { display: grid; gap: 12px; max-width: 560px; margin-top: 12px; }
-.decision { border-left: 3px solid var(--accent); padding: 10px; background: var(--tint); }
+.decision { border-radius: 8px; padding: 10px 12px; background: var(--tint); }
 p { margin: 8px 0; }
 </style>

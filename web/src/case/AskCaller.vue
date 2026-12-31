@@ -27,7 +27,7 @@ function submit() {
 </script>
 
 <template>
-  <section v-if="questions?.length || waiting" aria-label="詢問報案人" class="ask">
+  <section v-if="questions?.length || waiting" aria-label="詢問報案人" class="ds-panel ask">
     <h2>{{ questions?.length ? 'AI 建議追問' : '補齊調查線索' }}</h2>
     <p v-for="q in questions" :key="q">待補問　{{ q }}</p>
     <form @submit.prevent="submit">
@@ -48,6 +48,5 @@ function submit() {
 
 <style scoped src="../detail.css"></style>
 <style scoped>
-.ask { margin-bottom: 16px; }
 .answers { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 12px; margin-bottom: 12px; }
 </style>

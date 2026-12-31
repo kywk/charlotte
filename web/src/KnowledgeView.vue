@@ -8,6 +8,8 @@ import type { Page } from './desk'
 import { articleStates, caution, type Article } from './knowledge'
 import { useDetail } from './useDetail'
 import { useSession } from './session'
+import TabList from './TabList.vue'
+import { tabId } from './tabs'
 
 type Scope = Article['status'] | 'mine'
 const route = useRoute()
@@ -16,6 +18,7 @@ const selected = computed(() => typeof route.query.id === 'string' ? route.query
 const scopes: Partial<Record<Scope, string>> = session.canReview
   ? { proposed: '待審', approved: '已核准', rejected: '已駁回', withdrawn: '已撤回' }
   : { approved: '可參考案例', mine: '我的提案' }
+const tabs = Object.entries(scopes).map(([key, label]) => ({ key, label }))
 const scope = shallowRef<Scope>(session.canReview ? 'proposed' : 'approved')
 const text = shallowRef('')
 const query = shallowRef('')
@@ -82,18 +85,14 @@ async function more() {
 
 <template>
   <div class="detail">
-    <h1>知識庫</h1>
-    <p>{{ caution }}</p>
+    <div class="ds-head"><h1 class="ds-title">知識庫</h1><p class="ds-lead">{{ caution }}</p></div>
+    <TabList id="articles" :model-value="scope" label="案例範圍" :tabs="tabs" panel="articles-panel" @update:model-value="choose($event as Scope)" />
     <div class="columns">
-      <section aria-labelledby="articles">
-        <h2 id="articles">案例</h2>
-        <div class="scopes" role="group" aria-label="案例範圍">
-          <button v-for="(name, key) in scopes" :key="key" type="button" :aria-pressed="scope === key" @click="choose(key)">{{ name }}</button>
-        </div>
+      <section id="articles-panel" class="ds-panel" role="tabpanel" :aria-labelledby="tabId('articles', scope)">
         <div v-if="scope !== 'mine'" role="search">
           <form class="find" autocomplete="off" @submit.prevent="search">
             <label>搜尋症狀、錯誤碼或解法<input v-model.trim="text" type="search" maxlength="200" enterkeyhint="search"></label>
-            <ElButton native-type="submit" type="primary">搜尋</ElButton>
+            <ElButton native-type="submit">搜尋</ElButton>
           </form>
         </div>
         <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
@@ -117,17 +116,14 @@ async function more() {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
-.columns section + section { margin-top: 0; }
-.scopes { display: flex; flex-wrap: wrap; gap: 8px; }
-.scopes button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
-.scopes button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.columns > .ds-panel { margin-top: 0; }
 .find { display: flex; flex-wrap: wrap; align-items: end; gap: 0 8px; }
 .find label { flex: 1 1 200px; margin-bottom: 0; }
 .find .el-button { margin-bottom: 12px; }
 .list { list-style: none; margin: 0 0 12px; padding: 0; }
-.list a { display: grid; gap: 2px; padding: 12px 8px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.list a { display: grid; gap: 2px; padding: 11px; border: 1px solid transparent; border-radius: 8px; color: inherit; text-decoration: none; }
 .list a:hover b { text-decoration: underline; }
-.list a[aria-current] { border-left: 4px solid var(--accent); }
+.list a[aria-current] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--tint); }
 .excerpt { overflow: hidden; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .state { color: var(--accent); }
 </style>

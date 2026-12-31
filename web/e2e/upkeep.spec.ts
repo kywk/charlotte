@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { as, shots } from './support'
+import { as, shots, tab } from './support'
 
 const tenant = 'TestUpkeepWorkbench'
 test.use({ actionTimeout: 10000 })
@@ -43,6 +43,7 @@ test('在任何頁面以追蹤碼或系統找到案件、異常與案例', async
 test('主管收緊狀態轉移後，承辦人依規則操作', async ({ browser }) => {
   const page = await as(browser, tenant, 'alice')
   await page.goto('/settings')
+  await tab(page, '狀態轉移')
   const rules = page.getByRole('region', { name: '案件狀態轉移' })
   await expect(rules.getByRole('row')).toHaveCount(14)
   await expect(rules.getByRole('checkbox', { name: '新報案 → 處理中，客服', exact: true })).toBeChecked()
@@ -57,6 +58,7 @@ test('主管收緊狀態轉移後，承辦人依規則操作', async ({ browser 
   ] })
   await expect(page.getByRole('status').filter({ hasText: '已儲存' })).toBeVisible()
   await page.reload()
+  await tab(page, '狀態轉移')
   await expect(rules.getByRole('checkbox', { name: '新報案 → 待補資料，客服', exact: true })).not.toBeChecked()
 
   const bob = await as(browser, tenant, 'bob')
@@ -65,6 +67,7 @@ test('主管收緊狀態轉移後，承辦人依規則操作', async ({ browser 
   await expect(bob.getByRole('alert')).toContainText('站點規定認領須填理由')
   await bob.getByRole('link', { name: /^CS-/ }).click()
   await expect(bob.getByRole('heading', { name: '合成閘道逾時' })).toBeVisible()
+  await tab(bob, '處理與回覆')
   await expect(bob.getByRole('option', { name: '認領' })).toHaveCount(1)
   await expect(bob.getByRole('option', { name: '要求補件' })).toHaveCount(0)
 })

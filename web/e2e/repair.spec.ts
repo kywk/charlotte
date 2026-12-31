@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { login } from './support'
+import { login, tab } from './support'
 
 test('修復後重新查詢，保留初判，工程核對與客服呈現分開', async ({ page }) => {
   await login(page, 'TestRepairWorkbench', 'dev')
   await page.getByRole('link', { name: '案件中心' }).click()
   await page.getByRole('row').filter({ hasText: '送出申請後畫面顯示錯誤' }).getByRole('link').click()
   const panel = page.getByRole('region', { name: '修復驗證' })
+  await tab(page, '處理與回覆')
   await expect(panel).toContainText('入口服務處理送件時失敗')
   await panel.getByText('以新操作重測').click()
   await panel.getByLabel('重測追蹤碼').fill('ab12cd560123456789abcdef01234567')
@@ -24,6 +25,7 @@ test('修復後重新查詢，保留初判，工程核對與客服呈現分開',
   await page.context().clearCookies()
   await login(page, 'TestRepairWorkbench', 'alice')
   await page.goto(url)
+  await tab(page, '處理與回覆')
   await expect(panel).toContainText('成功回應')
   await expect(page.locator('body')).not.toContainText('驗證規則缺漏')
   await expect(panel.locator('form')).toHaveCount(0)

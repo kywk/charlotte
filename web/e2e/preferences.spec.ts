@@ -73,7 +73,7 @@ test('主題、欄位與篩選在重新登入後套用，換人不沿用', async
 
   const picked = page.getByLabel('儲存的篩選')
   await picked.selectOption('合成檢視')
-  await page.getByRole('button', { name: '清除篩選' }).click()
+  await page.locator('#case-filters').getByRole('button', { name: '清除篩選' }).click()
   await expect(priority(page)).toHaveValue('')
   await page.getByRole('button', { name: '套用' }).click()
   await expect(priority(page)).toHaveValue('P2')

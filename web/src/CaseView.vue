@@ -6,6 +6,9 @@ import { countdown, exact, moment, useNow } from './clock'
 import { useDirectory } from './directory'
 import { useSession } from './session'
 import { actions, fields, progress, providerStates, repairs, statuses } from './detail'
+import { useI18n } from './i18n'
+import TabList from './TabList.vue'
+import TabPanel from './TabPanel.vue'
 import UiIcon from './UiIcon.vue'
 import FaultPanel from './FaultPanel.vue'
 import PagePanel from './PagePanel.vue'
@@ -31,6 +34,7 @@ import { useUnsaved } from './useUnsaved'
 
 const route = useRoute()
 const session = useSession()
+const { t } = useI18n()
 const directory = useDirectory()
 const now = useNow()
 void directory.refresh()
@@ -49,12 +53,12 @@ const { open: replying } = reply
 const files = useAttachments('caseId')
 const proposal = ref(emptyProposal())
 const proposed = shallowRef('')
-const tab = shallowRef('case')
+const tab = shallowRef('overview')
 file.onReset(() => {
   files.reset()
   proposal.value = emptyProposal()
   proposed.value = ''
-  tab.value = 'case'
+  tab.value = 'overview'
 })
 
 const detail = computed(() => data.value?.detail)
@@ -91,10 +95,10 @@ const editing = shallowRef(false)
 const copiedNumber = shallowRef(false)
 let copyTimer: number | undefined
 const editableSelector = 'input, textarea, select'
-function onColumnsFocusIn(event: FocusEvent) {
+function onFormFocusIn(event: FocusEvent) {
   if (event.target instanceof Element && event.target.matches(editableSelector)) editing.value = true
 }
-function onColumnsFocusOut(event: FocusEvent) {
+function onFormFocusOut(event: FocusEvent) {
   const next = event.relatedTarget
   if (!(next instanceof Element) || !next.matches(editableSelector) || !(event.currentTarget as Element | null)?.contains(next)) {
     editing.value = false
@@ -140,13 +144,28 @@ function propose() {
   })
 }
 
+const hasEvidence = computed(() => !!data.value?.run || canInvestigate.value)
+const hasWork = computed(() => !!(available.value.length || action.draft.action || canPropose.value || proposed.value
+  || replying.value || data.value?.run?.repair))
+const tabs = computed(() => [
+  { key: 'overview', label: t('case.tab.overview') },
+  ...hasEvidence.value ? [{ key: 'evidence', label: t('case.tab.evidence') }] : [],
+  ...hasWork.value ? [{ key: 'work', label: t('case.tab.work') }] : [],
+  { key: 'records', label: t('case.tab.records') },
+])
+// A saved change can close the last form of the open tab.
+watch(tabs, items => {
+  if (data.value && !items.some(item => item.key === tab.value)) tab.value = 'overview'
+})
+
+const places = { timeline: 'evidence', supplement: 'evidence', reply: 'work' }
 function useSuggestion(body?: string) {
-  tab.value = 'work'
   reply.suggest(body)
+  void goTo('reply')
 }
 
-async function goTo(target: string) {
-  tab.value = 'work'
+async function goTo(target: keyof typeof places) {
+  tab.value = places[target]
   await nextTick()
   const heading = document.getElementById(target)
   heading?.scrollIntoView({ block: 'start' })
@@ -157,7 +176,7 @@ async function goTo(target: string) {
 <template>
   <div class="detail">
     <div class="bar">
-      <RouterLink to="/"><UiIcon name="back" /> 返回工作台</RouterLink>
+      <RouterLink to="/"><UiIcon name="back" width="16" height="16" /> 返回工作台</RouterLink>
       <ElButton :aria-disabled="busy" @click="reload()">重新載入</ElButton>
     </div>
     <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
@@ -167,144 +186,155 @@ async function goTo(target: string) {
       <div class="case-meta">
         <strong>{{ record.number }}</strong>
         <button type="button" class="copy-id" :aria-label="'複製案號 ' + record.number" @click="copyNumber">{{ copiedNumber ? '已複製' : '複製案號' }}</button>
-        <b :class="{ critical:record.priority==='P1' }">{{ record.priority }}</b>
-        <b>{{ statuses[record.status] }}</b>
+        <span class="ds-status" :data-tone="record.priority === 'P1' ? 'danger' : undefined">{{ record.priority }}</span>
+        <span class="ds-status" data-tone="accent">{{ statuses[record.status] }}</span>
         <span>自動調查　{{ current === 'completed' && stalled ? '調查結束' : progress[current] }}</span>
         <span v-if="data.run?.providerState">AI 分析　{{ waitingForAI ? '等待回應' : providerStates[data.run.providerState] }}</span>
-        <span>版本 {{ record.version }}</span>
       </div>
-      <h1>{{ record.summary }}</h1>
-      <dl class="facts">
-        <div><dt>承辦</dt><dd>{{ record.ownerId || '待認領' }}</dd></div>
-        <div><dt>團隊</dt><dd>{{ directory.team(record.teamId) || '未分派' }}</dd></div>
-        <div><dt>系統</dt><dd>{{ directory.system(record.systemId) || '未指定' }}</dd></div>
-        <div><dt>首次回應期限</dt><dd v-if="record.firstReplyDue" :class="{ late: Date.parse(record.firstReplyDue) < now }">
-          {{ moment(record.firstReplyDue, now) }}（{{ countdown(record.firstReplyDue, now) }}）</dd><dd v-else>已回覆</dd></div>
-        <div><dt>處理期限</dt><dd v-if="record.resolutionDue" :class="{ late: Date.parse(record.resolutionDue) < now }">
-          {{ moment(record.resolutionDue, now) }}（{{ countdown(record.resolutionDue, now) }}）</dd><dd v-else>已解決</dd></div>
-      </dl>
+      <div class="ds-head"><h1 class="ds-title">{{ record.summary }}</h1></div>
       <p v-if="data.incomplete" role="alert">部分調查或異常資料暫時無法讀取，請重新載入。</p>
-      <aside v-if="data.similar?.count" aria-label="相似報案">
-        <strong>近 15 分鐘另有 {{ data.similar.count }} 件相似報案</strong>
-        <p>同一系統、相同錯誤碼，僅統計可見且尚未解決的案件。請核對是否為同一故障。</p>
-      </aside>
-      <aside v-for="impact in data.similar?.impacts" :key="impact.id" aria-label="共同故障範圍">
-        <strong>{{ impact.linked ? '已關聯異常' : '相似案件涉及的異常，待工程確認' }} · </strong>
-        <RouterLink :to="{ path: '/incidents', query: { id: impact.id, caseId: record.id } }">{{ impact.title }}</RouterLink>
-        <p>可見關聯共 {{ impact.cases }} 件，涉及 {{ impact.systems }} 個已登記系統。{{ impact.linked ? '請追蹤共同處理進度。' : '本案尚未計入，請勿直接判定根因。' }}</p>
-      </aside>
-      <InvestigationHistory v-if="data.run" :run="data.run" :received-at="record.receivedAt"
-        :running="running && !stalled" :waiting="waitingForAI" :paused="editing || hasDraft"
-        :failed-refresh="!!error" :show-next="data.run.nextStep !== detail.nextStep" />
-      <div v-if="data.graph" class="investigation" :class="{ routed:data.graph.revision }">
-        <FaultPanel :contact="contact" :suggestion="suggestion" :graph="data.graph" :engineer="engineer" :evidence="data.run?.evidence" />
-        <PagePanel v-if="data.graph.revision" :case-version="record.version" :contact="contact" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
-      </div>
-      <AskCaller v-if="canInvestigate && canReply && !running && current !== 'awaiting_candidate'"
-        :waiting="current === 'waiting_clues' || current === 'insufficient'" :clues="detail.intake?.clues"
-        :questions="assessment?.questions" :draft="supplement.draft" :busy="busy" @submit="supplement.submit" />
-      <aside v-if="guidance" aria-label="客服即時應對">
-        <strong>系統建議話術 · 請先核對再回覆</strong>
-        <p>{{ guidance }}</p>
-        <ElButton :disabled="busy || !!reply.draft.body.trim()" @click="useSuggestion(guidance)">帶入應對話術</ElButton>
-      </aside>
-      <RepairPanel v-if="data.run" :file="file" />
-      <div class="tabs">
-        <button :aria-pressed="tab === 'case'" @click="tab = 'case'">案件與歷程</button>
-        <button :aria-pressed="tab === 'work'" @click="tab = 'work'">{{ engineer ? '處理、回覆與證據' : '處理與回覆' }}</button>
-      </div>
-      <div class="columns" @focusin="onColumnsFocusIn" @focusout="onColumnsFocusOut">
-        <div :class="{ hidden: tab !== 'case' }">
-          <section>
-            <small>下一步</small>
-            <h2>{{ detail.nextStep }}</h2>
-            <div v-if="stalled" class="bar" role="group" aria-label="分析未完成的後續處理">
-              <ElButton v-if="engineer && data.run?.evidence?.length" @click="goTo('timeline')">查看事件時間線</ElButton>
-              <ElButton v-if="canInvestigate && !running" @click="goTo('supplement')">補充線索重新調查</ElButton>
-              <ElButton v-if="active && canReply" @click="goTo('reply')">前往客服回覆</ElButton>
+      <div class="ds-detail">
+        <div @focusin="onFormFocusIn" @focusout="onFormFocusOut">
+          <section class="ds-panel notices">
+            <div>
+              <small>下一步</small>
+              <h2>{{ detail.nextStep }}</h2>
+              <ElButton v-if="canInvestigate && current === 'awaiting_candidate'" @click="goTo('supplement')">{{ t('case.toCandidates') }}</ElButton>
+              <div v-if="stalled" class="bar" role="group" aria-label="分析未完成的後續處理">
+                <ElButton v-if="engineer && data.run?.evidence?.length" @click="goTo('timeline')">查看事件時間線</ElButton>
+                <ElButton v-if="canInvestigate && !running" @click="goTo('supplement')">補充線索重新調查</ElButton>
+                <ElButton v-if="active && canReply" @click="goTo('reply')">前往客服回覆</ElButton>
+              </div>
             </div>
-            <p v-for="q in canInvestigate && canReply && !running && current !== 'awaiting_candidate' ? [] : assessment?.questions" :key="q">待補問　{{ q }}</p>
-            <template v-if="assessment">
-              <h2>{{ assessment.preliminary ? '初步研判' : '研判摘要' }}</h2>
-              <p>{{ assessment.summary }}</p>
-              <p v-if="assessment.possibleSystem">可能異常系統　{{ assessment.possibleSystem }}</p>
-              <ul><li v-for="step in assessment.nextSteps" :key="step">{{ step }}</li></ul>
-            </template>
-            <details>
-              <summary>受理資料 · {{ exact(record.receivedAt) }}</summary>
-              <p>{{ detail.intake?.description }}</p>
-              <p v-if="detail.intake?.contact">聯絡資訊　{{ detail.intake.contact }}</p>
-              <p v-for="(value, key) in detail.intake?.clues" :key="key">{{ fields[key] }}　{{ value }}</p>
-              <p v-if="detail.intake?.externalRef">外部編號　{{ detail.intake.externalRef }}</p>
-            </details>
+            <div v-if="engineer && data.run?.gaps?.length">
+              <strong>調查缺口</strong>
+              <ul><li v-for="gap in data.run.gaps" :key="gap">{{ gap }}</li></ul>
+            </div>
+            <aside v-if="data.similar?.count" aria-label="相似報案">
+              <strong>近 15 分鐘另有 {{ data.similar.count }} 件相似報案</strong>
+              <p>同一系統、相同錯誤碼，僅統計可見且尚未解決的案件。請核對是否為同一故障。</p>
+            </aside>
+            <aside v-for="impact in data.similar?.impacts" :key="impact.id" aria-label="共同故障範圍">
+              <strong>{{ impact.linked ? '已關聯異常' : '相似案件涉及的異常，待工程確認' }} · </strong>
+              <RouterLink :to="{ path: '/incidents', query: { id: impact.id, caseId: record.id } }">{{ impact.title }}</RouterLink>
+              <p>可見關聯共 {{ impact.cases }} 件，涉及 {{ impact.systems }} 個已登記系統。{{ impact.linked ? '請追蹤共同處理進度。' : '本案尚未計入，請勿直接判定根因。' }}</p>
+            </aside>
           </section>
-          <section aria-labelledby="attachments">
-            <h2 id="attachments">附件</h2>
-            <AttachmentPanel :files="files" :writable="active && session.canWrite" @add="files.add($event, id)" />
-          </section>
-          <section v-if="data.run">
-            <h2>調查進度 · 第 {{ data.run.run.revision }} 版</h2>
-            <CoverageView :coverage="data.run.coverage" :technical="engineer" />
-            <ol v-if="data.run.candidates.length" aria-label="調查候選">
-              <li v-for="item in data.run.candidates" :key="item.id">
-                {{ exact(item.at) }} · 相差 {{ item.offsetSeconds }} 秒
-                {{ item.basis?.join('、') }}
-                <strong v-if="item.id === data.run.selectedId">已確認</strong>
-              </li>
-            </ol>
-            <RetryForm v-if="canRetry" v-model="retry.draft" :busy="busy" :gaps="gaps" :run-id="record.runId" @submit="retry.submit" />
-          </section>
-          <section>
-            <h2>系統異常</h2>
-            <RouterLink v-if="engineer" :to="{ path: '/incidents', query: { caseId: record.id } }">
-              選擇異常以關聯本案
-            </RouterLink>
-            <article v-for="item in data.linked" :key="item.id">
-              <RouterLink :to="{ path: '/incidents', query: { id: item.id } }">{{ item.title }}</RouterLink> · {{ repairs[item.status] }}
-              <p>{{ item.cause }} {{ item.progress }}</p>
-              <p v-if="item.suggestedReply">建議回覆　{{ item.suggestedReply }}</p>
-              <ElButton v-if="item.suggestedReply && canReply && active" :disabled="busy || !!reply.draft.body.trim()"
-                @click="useSuggestion(item.suggestedReply)">帶入異常建議回覆</ElButton>
-            </article>
-            <p v-if="!data.linked.length && !data.suggestions?.length && !data.incomplete">尚無關聯或建議。</p>
-            <p v-for="item in data.suggestions" :key="item.id">可能相關 ·
-              <RouterLink :to="{ path: '/incidents', query: { id: item.id, caseId: record.id } }">{{ item.title }}</RouterLink>
-              · 待工程師確認
-            </p>
-          </section>
-          <section>
-            <h2>處理與回覆歷程</h2>
-            <p v-if="!detail.events.length">尚無紀錄。</p>
-            <article v-for="(event, i) in detail.events" :key="i">
-              <time>{{ exact(event.at) }} · {{ event.actorId || '系統' }}</time>
-              <div><b>{{ eventNames[event.action] || event.action }}</b>
-                {{ event.from && statuses[event.from] }} {{ event.to && '→ ' + statuses[event.to] }}</div>
-              <div>{{ event.reason }}</div><div>{{ event.note }}</div>
-            </article>
-          </section>
+          <TabList id="case" v-model="tab" :label="t('case.tabs')" :tabs="tabs" />
+          <TabPanel id="case" v-model="tab" name="overview">
+            <InvestigationHistory v-if="data.run" :run="data.run" :received-at="record.receivedAt"
+              :running="running && !stalled" :waiting="waitingForAI" :paused="editing || hasDraft"
+              :failed-refresh="!!error" :show-next="data.run.nextStep !== detail.nextStep" />
+            <FaultPanel v-if="data.graph" :contact="contact" :suggestion="suggestion" :graph="data.graph" :engineer="engineer" :evidence="data.run?.evidence" />
+            <AskCaller v-if="canInvestigate && canReply && !running && current !== 'awaiting_candidate'"
+              :waiting="current === 'waiting_clues' || current === 'insufficient'" :clues="detail.intake?.clues"
+              :questions="assessment?.questions" :draft="supplement.draft" :busy="busy" @submit="supplement.submit" />
+            <aside v-if="guidance" class="ds-panel" aria-label="客服即時應對">
+              <strong>系統建議話術 · 請先核對再回覆</strong>
+              <p>{{ guidance }}</p>
+              <ElButton :disabled="busy || !!reply.draft.body.trim()" @click="useSuggestion(guidance)">帶入應對話術</ElButton>
+            </aside>
+            <section class="ds-panel">
+              <p v-for="q in canInvestigate && canReply && !running && current !== 'awaiting_candidate' ? [] : assessment?.questions" :key="q">待補問　{{ q }}</p>
+              <template v-if="assessment">
+                <h2>{{ assessment.preliminary ? '初步研判' : '研判摘要' }}</h2>
+                <p>{{ assessment.summary }}</p>
+                <p v-if="assessment.possibleSystem">可能異常系統　{{ assessment.possibleSystem }}</p>
+                <ul><li v-for="step in assessment.nextSteps" :key="step">{{ step }}</li></ul>
+              </template>
+              <details>
+                <summary>受理資料 · {{ exact(record.receivedAt) }}</summary>
+                <p>{{ detail.intake?.description }}</p>
+                <p v-if="detail.intake?.contact">聯絡資訊　{{ detail.intake.contact }}</p>
+                <p v-for="(value, key) in detail.intake?.clues" :key="key">{{ fields[key] }}　{{ value }}</p>
+                <p v-if="detail.intake?.externalRef">外部編號　{{ detail.intake.externalRef }}</p>
+              </details>
+            </section>
+            <section class="ds-panel">
+              <h2>系統異常</h2>
+              <RouterLink v-if="engineer" :to="{ path: '/incidents', query: { caseId: record.id } }">
+                選擇異常以關聯本案
+              </RouterLink>
+              <article v-for="item in data.linked" :key="item.id">
+                <RouterLink :to="{ path: '/incidents', query: { id: item.id } }">{{ item.title }}</RouterLink> · {{ repairs[item.status] }}
+                <p>{{ item.cause }} {{ item.progress }}</p>
+                <p v-if="item.suggestedReply">建議回覆　{{ item.suggestedReply }}</p>
+                <ElButton v-if="item.suggestedReply && canReply && active" :disabled="busy || !!reply.draft.body.trim()"
+                  @click="useSuggestion(item.suggestedReply)">帶入異常建議回覆</ElButton>
+              </article>
+              <p v-if="!data.linked.length && !data.suggestions?.length && !data.incomplete">尚無關聯或建議。</p>
+              <p v-for="item in data.suggestions" :key="item.id">可能相關 ·
+                <RouterLink :to="{ path: '/incidents', query: { id: item.id, caseId: record.id } }">{{ item.title }}</RouterLink>
+                · 待工程師確認
+              </p>
+            </section>
+          </TabPanel>
+          <TabPanel v-if="hasEvidence" id="case" v-model="tab" name="evidence">
+            <section v-if="data.run" class="ds-panel">
+              <h2>調查進度 · 第 {{ data.run.run.revision }} 版</h2>
+              <CoverageView :coverage="data.run.coverage" :technical="engineer" />
+              <ol v-if="data.run.candidates.length" aria-label="調查候選">
+                <li v-for="item in data.run.candidates" :key="item.id">
+                  {{ exact(item.at) }} · 相差 {{ item.offsetSeconds }} 秒
+                  {{ item.basis?.join('、') }}
+                  <strong v-if="item.id === data.run.selectedId">已確認</strong>
+                </li>
+              </ol>
+              <RetryForm v-if="canRetry" v-model="retry.draft" :busy="busy" :gaps="gaps" :run-id="record.runId" @submit="retry.submit" />
+            </section>
+            <EvidenceView v-if="engineer && data.run?.evidence?.length" :key="data.run.run.id"
+              :evidence="data.run.evidence" :coverage="data.run.coverage" :analysis="data.run.analysis" />
+            <SupplementForm v-if="canInvestigate" v-model="supplement.draft" :busy="busy" :running="running" :run="data.run"
+              :run-id="record.runId" :choosing="current === 'awaiting_candidate'" @submit="supplement.submit" />
+          </TabPanel>
+          <TabPanel v-if="hasWork" id="case" v-model="tab" name="work">
+            <RepairPanel v-if="data.run" :file="file" />
+            <ActionForm v-if="available.length || action.draft.action" v-model="action.draft" :available="available" :busy="busy" @submit="action.submit" />
+            <section v-if="canPropose || proposed" class="ds-panel">
+              <h2 id="proposal">案例知識</h2>
+              <p v-if="proposed">案例已送出審核。<RouterLink :to="{ path: '/knowledge', query: { id: proposed } }">查看提案</RouterLink></p>
+              <ProposalForm v-if="canPropose && proposal.open" v-model="proposal" :busy="busy" @submit="propose" @cancel="proposal = emptyProposal()" />
+              <template v-else-if="canPropose">
+                <p>把已確認的原因與解法分享給其他團隊，審核後才能搜尋。</p>
+                <ElButton @click="proposal.open = true">提出案例</ElButton>
+              </template>
+            </section>
+            <ReplyForm v-if="replying" v-model="reply.draft" :busy="busy" :suggestion="assessment?.suggestedReply"
+              @submit="reply.submit" @suggest="useSuggestion(assessment?.suggestedReply)" />
+          </TabPanel>
+          <TabPanel id="case" v-model="tab" name="records">
+            <section class="ds-panel" aria-labelledby="attachments">
+              <h2 id="attachments">附件</h2>
+              <AttachmentPanel :files="files" :writable="active && session.canWrite" @add="files.add($event, id)" />
+            </section>
+            <section class="ds-panel">
+              <h2>處理與回覆歷程</h2>
+              <p v-if="!detail.events.length">尚無紀錄。</p>
+              <article v-for="(event, i) in detail.events" :key="i">
+                <time>{{ exact(event.at) }} · {{ event.actorId || '系統' }}</time>
+                <div><b>{{ eventNames[event.action] || event.action }}</b>
+                  {{ event.from && statuses[event.from] }} {{ event.to && '→ ' + statuses[event.to] }}</div>
+                <div>{{ event.reason }}</div><div>{{ event.note }}</div>
+              </article>
+            </section>
+          </TabPanel>
         </div>
-        <div :class="{ hidden: tab !== 'work' }">
-          <section v-if="engineer && data.run?.gaps?.length">
-            <h2>調查缺口</h2>
-            <ul><li v-for="gap in data.run.gaps" :key="gap">{{ gap }}</li></ul>
+        <aside class="case-aside" :aria-label="t('case.info')">
+          <section class="ds-panel case-facts">
+            <div class="ds-panel-head"><h2>{{ t('case.info') }}</h2></div>
+            <dl class="ds-facts">
+              <dt>承辦</dt><dd>{{ record.ownerId || '待認領' }}</dd>
+              <dt>團隊</dt><dd>{{ directory.team(record.teamId) || '未分派' }}</dd>
+              <dt>系統</dt><dd>{{ directory.system(record.systemId) || '未指定' }}</dd>
+              <dt>首次回應期限</dt><dd v-if="record.firstReplyDue" :class="{ late: Date.parse(record.firstReplyDue) < now }">
+                {{ moment(record.firstReplyDue, now) }}（{{ countdown(record.firstReplyDue, now) }}）</dd><dd v-else>已回覆</dd>
+              <dt>處理期限</dt><dd v-if="record.resolutionDue" :class="{ late: Date.parse(record.resolutionDue) < now }">
+                {{ moment(record.resolutionDue, now) }}（{{ countdown(record.resolutionDue, now) }}）</dd><dd v-else>已解決</dd>
+              <dt>版本</dt><dd>{{ record.version }}</dd>
+            </dl>
           </section>
-          <EvidenceView v-if="engineer && data.run?.evidence?.length" :key="data.run.run.id"
-            :evidence="data.run.evidence" :coverage="data.run.coverage" :analysis="data.run.analysis" />
-          <ActionForm v-if="available.length || action.draft.action" v-model="action.draft" :available="available" :busy="busy" @submit="action.submit" />
-          <section v-if="canPropose || proposed">
-            <h2 id="proposal">案例知識</h2>
-            <p v-if="proposed">案例已送出審核。<RouterLink :to="{ path: '/knowledge', query: { id: proposed } }">查看提案</RouterLink></p>
-            <ProposalForm v-if="canPropose && proposal.open" v-model="proposal" :busy="busy" @submit="propose" @cancel="proposal = emptyProposal()" />
-            <template v-else-if="canPropose">
-              <p>把已確認的原因與解法分享給其他團隊，審核後才能搜尋。</p>
-              <ElButton @click="proposal.open = true">提出案例</ElButton>
-            </template>
-          </section>
-          <ReplyForm v-if="replying" v-model="reply.draft" :busy="busy" :suggestion="assessment?.suggestedReply"
-            @submit="reply.submit" @suggest="useSuggestion(assessment?.suggestedReply)" />
-          <SupplementForm v-if="canInvestigate" v-model="supplement.draft" :busy="busy" :running="running" :run="data.run"
-            :run-id="record.runId" :choosing="current === 'awaiting_candidate'" @submit="supplement.submit" />
-        </div>
+          <PagePanel v-if="data.graph?.revision" :case-version="record.version" :contact="contact" :path="path" :run="data.graph.runId" :revision="data.graph.revision" :number="record.number" :incidents="data.linked" />
+        </aside>
       </div>
     </template>
   </div>
@@ -312,28 +342,26 @@ async function goTo(target: string) {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
-.bar a { display:inline-flex; gap:6px; align-items:center; min-height:40px; text-decoration:none; font-weight:550; }
-.case-meta,.facts { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; }
-.case-meta span,dt { color:var(--muted); }
-.case-meta b { padding:2px 9px; border-radius:5px; background:var(--tint); color:var(--accent); }
-.case-meta .copy-id { padding:2px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--accent); font:inherit; font-size:13px; cursor:pointer; }
-.case-meta .copy-id:hover { border-color:var(--accent); background:var(--tint); }
-.case-meta .critical { color:var(--danger); background:color-mix(in srgb,var(--danger) 9%,var(--panel)); }
-.facts { gap:12px 32px; margin:0 0 20px; }
-.facts div { display:flex; flex-wrap:wrap; gap:8px; }
-dd { margin:0; }
-.late { color:var(--danger); font-weight:600; }
-h1 { margin:10px 0 12px; }
-.investigation { display:grid; gap:16px; margin-bottom:16px; align-items:start; grid-template-columns:minmax(0,1fr); }
-@media(min-width:1140px){.routed { grid-template-columns:minmax(0,1fr) minmax(312px,29%); }}
-.tabs { display: none; }
+.bar a { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; text-decoration: none; font-weight: 600; }
+.case-meta { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.case-meta > span:not(.ds-status) { color: var(--muted); }
+.copy-id { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; }
+.copy-id:hover { text-decoration: underline; text-underline-offset: 4px; }
+.late { color: var(--danger); font-weight: 600; }
+.notices { margin-bottom: 8px; }
+.notices h2 { margin: 0; }
+.notices .el-button, .notices .bar { margin: 12px 0 0; }
+.notices .bar .el-button { margin: 0; }
+.notices .bar { justify-content: flex-start; }
+.notices > * + * { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.notices :is(p, ul) { margin: 4px 0 0; color: var(--muted); }
 article { white-space: pre-line; padding-block: 12px; border-top: 1px solid var(--line); }
-time { color: var(--muted); font-size: .9rem; }
+time { color: var(--muted); font-size: 13px; }
 summary { cursor: pointer; color: var(--accent); }
+/* Deadlines and owner stay above the tabs once the two columns no longer fit. */
 @media (max-width: 960px) {
-  .hidden { display: none; }
-  .tabs { display: flex; margin-bottom: 12px; }
-  .tabs button { flex: 1; font: inherit; padding: 10px; border: 0; color: inherit; background: var(--panel); }
-  .tabs button[aria-pressed=true] { color: var(--accent); border-bottom: 3px solid; }
+  .case-aside { display: contents; }
+  .case-aside > .ds-panel { margin: 0; }
+  .case-facts { order: -1; }
 }
 </style>

@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { login } from './support'
+import { login, tab } from './support'
 
 test.describe.configure({ mode: 'parallel' })
 const tenant = 'TestRecoveryWorkbench'
@@ -87,6 +87,7 @@ test('逾時、版本衝突與無法確認登入時不丟失回覆', async ({ pa
   await login(page, tenant, 'alice')
   await page.getByRole('row').filter({ hasText: '合成回覆案件' }).getByRole('link').click()
   const reply = page.getByLabel('實際回覆內容')
+  await tab(page, '處理與回覆')
   await reply.fill('尚未送出的合成回覆')
   await page.getByRole('button', { name: '帶入目前時間' }).click()
   await page.getByLabel('已實際聯絡並確認回覆內容').check()

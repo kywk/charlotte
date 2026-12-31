@@ -66,6 +66,7 @@ try {
   await expect(page.getByText(filed.number).first()).toBeVisible()
   // No log source is configured, so only a finished worker job shows this.
   await expect(page.getByText('資料不足').first()).toBeVisible({ timeout: 30000 })
+  await page.getByRole('tab', { name: '附件與歷程' }).click()
   // The API can only return the file once the worker has read it from the same store.
   const saved = page.waitForEvent('download', { timeout: 30000 })
   await page.getByRole('button', { name: '下載 smoke.txt' }).click({ timeout: 30000 })

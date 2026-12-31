@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { tab } from './support'
 
 for (const user of ['dev', 'alice']) {
   test('故障定位與角色投影 ' + user, async ({ page }) => {
@@ -76,6 +77,7 @@ test('客服直接通知，工程師認領', async ({ page }) => {
   await open('alice')
   await page.getByLabel('通報理由').fill('已核對驗證失敗')
   const action = page.locator('section').filter({ has: page.getByRole('heading', { name: '案件操作' }) })
+  await tab(page, '處理與回覆')
   await action.getByRole('combobox').first().selectOption('claim')
   await action.getByRole('button', { name: '確認操作' }).click()
   await expect(page.locator('.case-meta')).toContainText('處理中')

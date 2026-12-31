@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { tab } from './support'
 
 test.describe.configure({ mode: 'parallel' })
 const shots = process.env.SCREENSHOT_DIR
@@ -108,6 +109,7 @@ test('上傳三種檔案，帶入並修正線索後受理', async ({ page }) => 
   await page.getByRole('button', { name: '受理', exact: true }).click()
   await page.getByRole('heading', { name: /已受理/ }).getByRole('link').click()
   await expect(page.getByRole('heading', { name: description })).toBeVisible()
+  await tab(page, '附件與歷程')
   await expect(file(page, 'screen.png')).toBeVisible()
   await expect(file(page, 'report.pdf')).toHaveCount(0)
   const download = page.waitForEvent('download')
@@ -178,6 +180,7 @@ test('接續草稿時沿用辨識結果，並可單獨刪除誤傳的附件', as
   await capture(page, 'removal')
   await page.getByRole('button', { name: '受理', exact: true }).click()
   await page.getByRole('heading', { name: /已受理/ }).getByRole('link').click()
+  await tab(page, '附件與歷程')
   await expect(right).toBeVisible()
   await expect(file(page, 'wrong.txt')).toHaveCount(0)
   page.once('dialog', dialog => dialog.accept())
@@ -210,6 +213,7 @@ test('提案經審核後可搜尋，撤回後查無', async ({ page, browser }) 
   await login(page, 'alice')
   await page.getByRole('link', { name: '案件中心' }).click()
   await page.getByRole('row').filter({ hasText: '合成閘道送出失敗' }).getByRole('link').click()
+  await tab(page, '處理與回覆')
   await page.getByRole('button', { name: '提出案例' }).click()
   await expect(page.getByText('請勿填入個人資料，也不要貼上 AI 推測。')).toBeVisible()
   for (const name of ['標題', '症狀', '已確認原因', '解決方式'])
@@ -274,7 +278,7 @@ test('提案經審核後可搜尋，撤回後查無', async ({ page, browser }) 
   expect(bob.url()).not.toContain(encodeURIComponent('閘道'))
   await capture(bob, 'knowledge')
 
-  await page.getByRole('button', { name: '我的提案' }).click()
+  await tab(page, '我的提案')
   await expect(page.getByRole('link', { name: title })).toContainText('審核理由　已核對原因與解法')
 
   await rita.getByLabel('理由（必填）').fill('解法已過時')

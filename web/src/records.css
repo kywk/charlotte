@@ -14,5 +14,3 @@ thead th { position: sticky; top: 0; z-index: 1; background: var(--soft); color:
   tbody th, tbody td { display: block; min-width: 0; padding: 4px 0; border: 0; }
   td[data-label]::before { content: attr(data-label) '　'; color: var(--muted); }
 }
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.bar h2 { margin: 0; }

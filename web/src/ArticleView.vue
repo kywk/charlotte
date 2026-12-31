@@ -46,7 +46,7 @@ function decide(decision: 'approve' | 'reject' | 'withdraw') {
 </script>
 
 <template>
-  <section aria-label="案例內容">
+  <section class="ds-panel" aria-label="案例內容">
     <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
     <p v-if="busy && !data" role="status">正在讀取案例…</p>
@@ -89,9 +89,9 @@ function decide(decision: 'approve' | 'reject' | 'withdraw') {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
-.caution { padding: 8px 12px; border-left: 4px solid var(--accent); }
+.caution { padding: 8px 12px; border-radius: 8px; background: var(--soft); color: var(--muted); }
 dl { margin: 0 0 12px; }
 dt { margin-top: 12px; color: var(--muted); }
 dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-h3 { margin: 24px 0 0; font-size: 16px; }
+h3 { margin: 24px 0 0; font-size: 15px; }
 </style>

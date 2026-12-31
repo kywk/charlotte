@@ -44,8 +44,8 @@ load()
 </script>
 
 <template>
-  <h1>投遞紀錄</h1>
-  <section class="desk">
+  <div class="ds-head"><h1 class="ds-title">投遞紀錄</h1></div>
+  <section class="ds-panel desk">
     <form @submit.prevent="load">
       <fieldset :disabled="busy" class="filters">
         <label>狀態<select v-model="filters.state">
@@ -54,7 +54,7 @@ load()
         <label>管道<select v-model="filters.channel">
           <option value="">全部</option><option v-for="(name, key) in channels" :key="key" :value="key">{{ name }}</option>
         </select></label>
-        <ElButton type="primary" native-type="submit">查詢</ElButton>
+        <ElButton native-type="submit">查詢</ElButton>
       </fieldset>
     </form>
     <p role="status">{{ notice }}</p>

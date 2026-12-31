@@ -86,6 +86,12 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     const first = page.getByRole('link', { name: 'CS-1042' })
     await expect(first).toBeVisible()
     await capture('home')
+    if (width >= 1280) {
+      // Drawn by the shared style, because the policy refuses data: URLs.
+      const arrow = await page.getByLabel('發生系統').evaluate(node => getComputedStyle(node).backgroundImage)
+      expect(arrow).toContain('linear-gradient')
+      expect(arrow).not.toContain('url(')
+    }
     if (width <= 760) {
       if (width === 390) await expect(first).toBeInViewport()
       await button('搜尋與篩選').click()
@@ -201,10 +207,20 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     if (width === 1440) {
       await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)))
       rows[0]!.version++ // Another operator saved after the detail was loaded.
+      const work = page.getByRole('tab', { name: '處理與回覆', exact: true })
+      await page.getByRole('tab', { name: '概要', exact: true }).press('End')
+      await expect(page.getByRole('tab', { name: '附件與歷程', exact: true })).toBeFocused()
+      await page.keyboard.press('ArrowLeft')
+      await expect(work).toHaveAttribute('aria-selected', 'true')
       const reply = page.getByLabel('實際回覆內容')
       const confirmed = page.getByLabel('已實際聯絡並確認回覆內容')
       await reply.fill('已電話確認申請進度')
       await button('帶入目前時間').click()
+      // What was typed stays while another tab is read.
+      await work.press('Home')
+      await expect(reply).toBeHidden()
+      await work.click()
+      await expect(reply).toHaveValue('已電話確認申請進度')
       await confirmed.check()
       await button('記錄回覆').click()
       await expect(confirmed).not.toBeChecked()

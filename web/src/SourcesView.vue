@@ -7,14 +7,16 @@ const { rows, editing, busy, error, notice, load, edit, save, cancel, test, disa
 </script>
 
 <template>
-  <h1>日誌來源管理</h1>
+  <div class="ds-head"><h1 class="ds-title">日誌來源管理</h1></div>
   <p v-if="notice" role="status">{{ notice }}</p>
   <p v-if="error && editing === undefined" role="alert">{{ error }}</p>
-  <section v-if="editing === undefined">
-    <div class="toolbar">
+  <section v-if="editing === undefined" class="ds-panel">
+    <div class="ds-panel-head">
       <h2>來源清單</h2>
-      <ElButton :loading="busy" @click="load">重新載入</ElButton>
-      <ElButton type="primary" :disabled="busy" @click="edit()">新增來源</ElButton>
+      <div class="ds-actions">
+        <ElButton :loading="busy" @click="load">重新載入</ElButton>
+        <ElButton type="primary" :disabled="busy" @click="edit()">新增來源</ElButton>
+      </div>
     </div>
     <div v-if="rows.length" class="scroll" tabindex="0" role="region" aria-label="日誌來源清單">
       <table aria-label="來源清單">
@@ -42,8 +44,6 @@ const { rows, editing, busy, error, notice, load, edit, save, cancel, test, disa
 </template>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.toolbar h2 { margin: 0 auto 0 0; }
 .scroll { overflow: auto; }
 table { width: 100%; border-spacing: 0; text-align: left; white-space: nowrap; }
 th,td { padding: 12px 8px; border-bottom: 1px solid var(--line); }
@@ -54,7 +54,7 @@ thead { background: var(--soft); color: var(--muted); }
   thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
   tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
   th, td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border: 0; }
-  th::before, td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 500; flex: none; }
+  th::before, td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 400; flex: none; }
   td.ops { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 }
 </style>

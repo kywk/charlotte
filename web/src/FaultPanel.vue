@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { ElButton } from 'element-plus'
 import ContactBrief from './case/ContactBrief.vue'
 import UiIcon from './UiIcon.vue'
 import FaultSpace from './FaultSpace.vue'
@@ -33,14 +34,16 @@ watch(() => props.graph.runId, () => { selected.value = '' })
 </script>
 
 <template>
-  <section class="fault" aria-label="故障定位">
-    <div class="modes-head">
-      <h2><UiIcon name="target" /> 故障定位</h2>
-      <div v-if="engineer" class="modes">
-        <button :aria-pressed="!list && !spatial" @click="list = false; spatial = false">呼叫圖</button>
-        <button :aria-pressed="spatial" @click="list = false; spatial = true">3D</button>
-        <button :aria-pressed="list" @click="list = true; spatial = false">清單</button>
-        <button v-if="!list" :aria-pressed="expanded" @click="expanded = !expanded">{{ expanded ? '聚焦失敗分支' : '展開所有嘗試' }}</button>
+  <section class="ds-panel fault" aria-label="故障定位">
+    <div class="ds-panel-head">
+      <h2>故障定位</h2>
+      <div v-if="engineer" class="ds-actions">
+        <ElButton v-if="!list" :aria-pressed="expanded" @click="expanded = !expanded">{{ expanded ? '聚焦失敗分支' : '展開所有嘗試' }}</ElButton>
+        <div class="ds-switch">
+          <button class="ds-option" :aria-pressed="!list && !spatial" @click="list = false; spatial = false">呼叫圖</button>
+          <button class="ds-option" :aria-pressed="spatial" @click="list = false; spatial = true">3D</button>
+          <button class="ds-option" :aria-pressed="list" @click="list = true; spatial = false">清單</button>
+        </div>
       </div>
     </div>
     <div v-if="primary" class="finding">
@@ -86,15 +89,12 @@ watch(() => props.graph.runId, () => { selected.value = '' })
 
 <style scoped>
 .fault { min-width:0; overflow-wrap:anywhere; }
-.modes-head,.modes,h2,.finding,.calls > * { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.modes-head { justify-content:space-between; margin-bottom:16px; }
-.modes { gap:4px; }
-h2 { margin:0; }
-button { background:var(--panel); color:var(--muted); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font:inherit; font-size:14px; }
-.modes button:hover,button[aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:var(--accent); }
+.finding,.calls > * { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.calls button { background:var(--panel); color:var(--muted); border:1px solid var(--line); border-radius:8px; padding:6px 11px; font:inherit; }
+.calls button:is(:hover,[aria-pressed=true]) { color:var(--accent); background:var(--tint); border-color:var(--accent); }
 .finding { color:var(--danger); background:color-mix(in srgb,var(--danger) 6%,var(--panel)); border-radius:8px; padding:13px 16px; gap:12px; flex-wrap:nowrap; margin-bottom:14px; }
 .finding small { display:block; font-size:13px; color:inherit; }
-.finding strong { font-size:19px; margin-right:12px; }
+.finding strong { font-size:18px; margin-right:12px; }
 .calls > * { width:100%; justify-content:space-between; margin:6px 0; text-align:left; }
 .calls > div { cursor:default; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 0; color:inherit; }
 aside { border-top:1px solid var(--line); margin-top:12px; padding-top:16px; display:grid; grid-template-columns:2fr 3fr; gap:18px; font-size:14px; }

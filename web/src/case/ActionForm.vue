@@ -9,7 +9,7 @@ const emit = defineEmits<{ submit: [] }>()
 </script>
 
 <template>
-  <section>
+  <section class="ds-panel">
     <h2>案件操作</h2>
     <form @submit.prevent="emit('submit')">
       <fieldset :disabled="busy">

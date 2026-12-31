@@ -66,18 +66,18 @@ function disable() {
 </script>
 
 <template>
-  <h1>分析管道</h1>
+  <div class="ds-head"><h1 class="ds-title">分析管道</h1></div>
   <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
   <p v-if="validation || error" role="alert">{{ validation || error }}</p>
-  <section aria-labelledby="provider-current">
-    <div class="bar">
+  <section class="ds-panel" aria-labelledby="provider-current">
+    <div class="ds-panel-head">
       <h2 id="provider-current">目前設定</h2>
       <ElButton :disabled="busy" @click="reload()">重新載入</ElButton>
     </div>
     <template v-if="data">
       <p><strong>{{ current ? '已啟用' : '已停用' }}</strong></p>
-      <dl v-if="current">
-        <div v-for="[name, value] in rows" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></div>
+      <dl v-if="current" class="ds-facts">
+        <template v-for="[name, value] in rows" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template>
       </dl>
       <ElButton v-if="current" type="danger" plain :disabled="busy" @click="disable">停用分析管道</ElButton>
     </template>
@@ -87,7 +87,7 @@ function disable() {
       <li>停用後，案件處理、日誌調查與事件時間線照常可用。</li>
     </ul>
   </section>
-  <section class="desk" aria-labelledby="provider-edit">
+  <section class="ds-panel desk" aria-labelledby="provider-edit">
     <h2 id="provider-edit">{{ current ? '修改管道' : '設定管道' }}</h2>
     <p>除逾時外，所有欄位都須與部署端核准的內容完全相同。儲存後即啟用。</p>
     <form autocomplete="off" @submit.prevent="submit" @input="dirty = true">
@@ -118,13 +118,9 @@ function disable() {
 </template>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px 20px; }
 .grid label { margin: 0; min-width: 0; }
 .actions { margin-top: 24px; }
-dl { margin: 0 0 16px; }
-dl div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-dt { min-width: 7rem; color: var(--muted); }
-dd { margin: 0; overflow-wrap: anywhere; }
+.ds-facts { margin-bottom: 16px; }
 ul { margin-bottom: 0; padding-left: 20px; color: var(--muted); }
 </style>

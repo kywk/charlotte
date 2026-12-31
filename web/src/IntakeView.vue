@@ -237,14 +237,14 @@ restore()
 </script>
 
 <template>
-  <h1>新增報案</h1>
-  <section v-if="receipt" role="status">
+  <div class="ds-head"><h1 class="ds-title">新增報案</h1></div>
+  <section v-if="receipt" class="ds-panel" role="status">
     <h2>已受理 · <RouterLink :to="'/cases/' + receipt.record.id">{{ receipt.record.number }}</RouterLink></h2>
     案件處理 {{ statuses[receipt.record.status] }}　自動調查 {{ progress[receipt.record.progress] }}
     <p>下一步　{{ receipt.nextStep }}</p>
     <ElButton type="primary" @click="load()">受理下一件</ElButton>
   </section>
-  <section v-else class="desk intake-form">
+  <section v-else class="ds-panel desk intake-form">
     <form autocomplete="off" @submit.prevent="submit" @keydown.ctrl.enter="quickSubmit" @keydown.meta.enter="quickSubmit">
       <fieldset :disabled="busy">
         <div class="columns">
@@ -324,7 +324,7 @@ restore()
       </fieldset>
     </form>
   </section>
-  <section>
+  <section class="ds-panel">
     <h2>我的草稿</h2>
     <p v-if="receipt && error" role="alert">{{ error }}</p>
     <p v-if="draftError" role="alert">{{ draftError }} <ElButton @click="reloadDrafts()">重新載入</ElButton></p>

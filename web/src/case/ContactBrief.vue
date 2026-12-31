@@ -34,12 +34,12 @@ async function copy() {
 </template>
 
 <style scoped>
-h3 { margin:0; font-size:16px; }
+h3 { margin:0; font-size:15px; }
 ol,li,.bar { display:flex; align-items:center; gap:10px; }
 ol,.bar { flex-wrap:wrap; }
 ol { padding:0; margin:10px 0 18px; list-style:none; }
 li,b { min-width:0; }
-b { background:var(--tint); color:var(--accent); padding:8px 14px; border-radius:7px; }
+b { background:var(--tint); color:var(--accent); padding:8px 14px; border-radius:8px; }
 li:last-child b { color:var(--danger); background:color-mix(in srgb,var(--danger) 7%,var(--panel)); }
 small { display:block; font-weight:400; color:var(--muted); }
 b small { color:inherit; }

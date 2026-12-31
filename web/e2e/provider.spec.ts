@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { tab } from './support'
 
 async function login(page: Page, username: 'admin' | 'alice' | 'dev') {
   const password = process.env.DEMO_PASSWORD
@@ -80,6 +81,7 @@ test('停用後客服仍可帶入草稿，自行確認並記錄回覆', async ({
   await expect(page.getByText('可能異常系統　core')).toBeVisible()
   await expect(page.getByText('待補問　portal 畫面是否顯示案號？')).toBeVisible()
   await expect(page.getByText(/後續服務可能沒有回應|後續服務已有紀錄|合成缺口|支持證據|反對證據/)).toHaveCount(0)
+  await tab(page, '處理與回覆')
   await page.getByRole('button', { name: '帶入建議回覆' }).click()
   const record = page.getByRole('button', { name: '記錄回覆' })
   await expect(record).toBeDisabled()
@@ -88,6 +90,7 @@ test('停用後客服仍可帶入草稿，自行確認並記錄回覆', async ({
   await page.getByRole('checkbox', { name: '已實際聯絡並確認回覆內容' }).check()
   await record.click()
   await expect(page.getByRole('status').filter({ hasText: '已儲存' })).toBeVisible()
+  await tab(page, '附件與歷程')
   const reply = page.getByRole('article').filter({ hasText: '實際回覆' })
   await expect(reply).toContainText('已致電說明，申請結果仍在確認。')
   await expect(page.getByLabel('實際回覆內容')).toHaveValue('')
@@ -96,6 +99,7 @@ test('停用後客服仍可帶入草稿，自行確認並記錄回覆', async ({
 test('工程師以鍵盤由假設核對反對證據', async ({ page }) => {
   await login(page, 'dev')
   await openCase(page, '合成申請分析完成')
+  await tab(page, '調查與證據')
   const finding = page.getByRole('region', { name: '分析結果' }).getByRole('article').filter({ hasText: '後續服務可能沒有回應' })
   await expect(finding).toContainText('反證說明　後續服務已有紀錄。')
   const citations = finding.getByRole('button', { name: /^事件 ·/ })
@@ -127,8 +131,8 @@ for (const { description, state, next } of [
     await page.getByRole('button', { name: '登出' }).click()
     await expect(page.getByRole('button', { name: '本機登入' })).toBeVisible()
     await login(page, 'alice')
-    await page.setViewportSize({ width: 800, height: 900 })
     await openCase(page, description)
+    await page.setViewportSize({ width: 800, height: 900 })
     await expect(page.getByRole('paragraph').filter({ hasText: next })).toBeVisible()
     await expect(page.getByRole('button', { name: '查看事件時間線' })).toHaveCount(0)
     await page.getByRole('button', { name: '補充線索重新調查' }).focus()

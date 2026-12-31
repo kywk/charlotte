@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { tab } from './support'
 
 test('從跨服務事件核對事發版本、例外轉換與程式位置', async ({ page }) => {
   const password = process.env.DEMO_PASSWORD
@@ -10,6 +11,7 @@ test('從跨服務事件核對事發版本、例外轉換與程式位置', async
   await page.getByRole('button', { name: '本機登入' }).click()
   await page.getByRole('link', { name: '案件中心' }).click()
   await page.getByRole('row').filter({ hasText: '事發版本驗收' }).getByRole('link').click()
+  await tab(page, '調查與證據')
   const commit = (digit: string) => page.getByText('Commit　' + digit.repeat(40), { exact: true })
   await expect(commit('1')).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: /^core ·/ }).click()

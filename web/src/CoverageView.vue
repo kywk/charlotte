@@ -34,5 +34,5 @@ const completeness = { complete: '完整', partial: '查詢不完整', unknown: 
 .phase + .phase { margin-top: 16px; }
 .gap { color: var(--danger); font-weight: 600; }
 .source { border-top: 1px solid var(--line); padding-block: 8px; }
-.window { color: var(--muted); font-size: .9rem; }
+.window { color: var(--muted); font-size: 13px; }
 </style>

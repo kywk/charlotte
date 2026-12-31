@@ -13,7 +13,7 @@ const prefixPattern = String.raw`(?:\S{6}|\S{8})`
 </script>
 
 <template>
-  <section>
+  <section class="ds-panel">
     <h2 id="supplement" tabindex="-1">補件與確認候選</h2>
     <p v-if="run">目前調查 · 第 {{ run.run.revision }} 版</p>
     <form @submit.prevent="emit('submit')">

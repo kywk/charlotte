@@ -77,8 +77,8 @@ async function show(key: string) {
 </script>
 
 <template>
-  <h1>統計</h1>
-  <section class="desk">
+  <div class="ds-head"><h1 class="ds-title">統計</h1></div>
+  <section class="ds-panel desk">
     <form @submit.prevent="submit">
       <fieldset :disabled="busy" class="filters">
         <label>期間<select v-model="filters.days">
@@ -95,7 +95,7 @@ async function show(key: string) {
         <label>團隊<select v-model="filters.teamId">
           <option value="">全部</option><option v-for="item in scope.teams" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select></label>
-        <ElButton type="primary" native-type="submit">查詢</ElButton>
+        <ElButton native-type="submit">查詢</ElButton>
       </fieldset>
     </form>
     <p v-if="wrong || error || scope.error" role="alert">{{ wrong || error || scope.error }}</p>
@@ -103,12 +103,12 @@ async function show(key: string) {
     <p v-if="busy" role="status">正在計算…</p>
   </section>
   <div v-if="data" :class="{ stale: busy }">
-    <section v-if="data.paging">
+    <section v-if="data.paging" class="ds-panel">
       <h2>值班通報</h2>
       <p>正確 {{ data.paging.correct }} · 錯派 {{ data.paging.wrong }} · 未裁定 {{ data.paging.undecided }} · 未投遞 {{ data.paging.unsent }}</p>
       <p>受理至首次正確通報 P90　{{ data.paging.p90Seconds == null ? '尚無已裁定資料' : Math.round(data.paging.p90Seconds)+' 秒' }}</p>
     </section>
-    <section aria-label="期間合計">
+    <section class="ds-panel" aria-label="期間合計">
       <dl class="tiles">
         <div><dt>案件</dt><dd>{{ data.all.cases.toLocaleString() }} 件</dd></div>
         <div v-for="[name, value] in ([['首次回應按時率', data.all.first], ['處理按時率', data.all.resolution]] as const)" :key="name">
@@ -123,10 +123,10 @@ async function show(key: string) {
       </dl>
     </section>
     <template v-if="data.all.cases">
-      <section class="charts" aria-label="趨勢">
+      <section class="ds-panel charts" aria-label="趨勢">
         <TrendChart v-for="chart in charts" :key="chart.title" v-bind="chart" :labels="data.labels" />
       </section>
-      <section aria-labelledby="spans">
+      <section class="ds-panel" aria-labelledby="spans">
         <h2 id="spans">區間統計</h2>
         <p class="sub">未列出的區間沒有案件。同一異常若跨區間，會在各區間各計一次。</p>
         <div class="records" tabindex="0" role="region" aria-labelledby="spans">
@@ -147,8 +147,8 @@ async function show(key: string) {
           </table>
         </div>
       </section>
-      <section aria-labelledby="details">
-        <div class="bar">
+      <section class="ds-panel" aria-labelledby="details">
+        <div class="ds-panel-head">
           <h2 id="details" ref="heading" tabindex="-1">案件明細 · {{ chosen ? label(chosen, data.query.bucket) : '整個期間' }}</h2>
           <ElButton v-if="chosen" size="small" @click="show('')">顯示整個期間</ElButton>
         </div>
@@ -165,7 +165,7 @@ div > section { margin-top: 20px; }
 .stale { opacity: .6; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 20px; margin: 0; }
 dt { color: var(--muted); font-size: 14px; }
-dd { margin: 0; font-size: 24px; font-weight: 600; }
+dd { margin: 0; font-size: 24px; font-weight: 700; }
 dd span { display: block; font-size: 14px; font-weight: 400; }
 dd.none { font-size: 16px; }
 dd.note { color: var(--muted); font-size: 13px; font-weight: 400; }

@@ -14,11 +14,9 @@ if (session.canRead) void directory.refresh()
 </script>
 
 <template>
-  <div class="scope">
-  <h1>{{ route.path === '/' ? '工作台' : '案件中心' }}</h1>
-  <template v-if="session.canRead">
-    <p v-if="directory.error" role="alert">{{ directory.error }} <ElButton @click="directory.refresh()">重新載入</ElButton></p>
-    <div v-else class="choices" :aria-busy="!directory.systems">
+  <div class="ds-head">
+    <h1 class="ds-title">{{ route.path === '/' ? '工作台' : '案件中心' }}</h1>
+    <div v-if="session.canRead && !directory.error" class="ds-actions scope" :aria-busy="!directory.systems">
       <label>發生系統
         <select v-model="desk.filters.systemId" :disabled="!directory.systems?.length">
           <option value="">{{ directory.systems && !directory.systems.length ? '無可選系統' : '全部系統' }}</option>
@@ -32,21 +30,23 @@ if (session.canRead) void directory.refresh()
         </select>
       </label>
     </div>
-  </template>
-  <section v-else-if="!session.canManage">目前帳號沒有可用的工作權限。</section>
   </div>
+  <p v-if="session.canRead && directory.error" role="alert">{{ directory.error }} <ElButton @click="directory.refresh()">重新載入</ElButton></p>
+  <section v-if="!session.canRead && !session.canManage" class="ds-panel">目前帳號沒有可用的工作權限。</section>
   <CaseList v-if="session.canRead" :teams="directory.teams ?? []" />
-  <section v-if="session.canManage">
+  <section v-if="session.canManage" class="ds-panel">
     <h2>租戶管理</h2>
-    <RouterLink to="/members">查看成員與帳號狀態 →</RouterLink>
+    <RouterLink to="/members">查看成員與帳號狀態</RouterLink>
   </section>
 </template>
 
 <style scoped>
-.scope, .choices, label { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
-.scope { margin-bottom:20px; justify-content:space-between; }
-h1, label { margin:0; }
-label { color:var(--muted); font-weight:500; font-size:14px; gap:8px; }
-select { padding:8px 12px; min-width:130px; max-width:100%; border:1px solid var(--field); border-radius:var(--radius-sm); background:var(--panel); color:inherit; font:inherit; }
-@media(max-width:650px){.choices,label {width:100%;justify-content:space-between} select{width:62%}}
+.scope { gap: 8px 16px; }
+label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 14px; font-weight: 400; }
+select { width: 176px; padding-left: 12px; border: 1px solid var(--field); border-radius: var(--radius-sm); background-color: var(--panel); color: var(--color-text-primary); font: inherit; }
+@media (max-width: 650px) {
+  .scope, label { width: 100%; }
+  label { justify-content: space-between; }
+  select { width: 62%; }
+}
 </style>

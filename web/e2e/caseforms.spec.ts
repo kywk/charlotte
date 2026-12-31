@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { login } from './support'
+import { login, tab } from './support'
 
 // The forms of the case page hold what was typed through failures, conflicts and new results.
 test.describe.configure({ mode: 'parallel' })
@@ -21,9 +21,12 @@ test('儲存後讀取失敗，其他表單未送出的內容仍在', async ({ pa
   await page.goto('/cases/' + record.id)
   const actions = section(page, '案件操作'), more = section(page, '補件與確認候選')
   const reply = page.getByLabel('實際回覆內容')
+  await tab(page, '處理與回覆')
   await reply.fill('未送出的合成回覆')
+  await tab(page, '調查與證據')
   await more.getByLabel('錯誤碼').fill('E-900')
   await more.getByLabel('補件原因').fill('未送出的補件')
+  await tab(page, '處理與回覆')
   await actions.getByRole('combobox').first().selectOption({ label: '認領' })
   await actions.getByLabel('原因或處理結果').fill('合成認領')
 
@@ -36,11 +39,14 @@ test('儲存後讀取失敗，其他表單未送出的內容仍在', async ({ pa
   await page.getByRole('button', { name: '重新載入' }).click()
 
   await expect(reply).toHaveValue('未送出的合成回覆')
+  await tab(page, '調查與證據')
   await expect(more.getByLabel('錯誤碼')).toHaveValue('E-900')
   await expect(more.getByLabel('補件原因')).toHaveValue('未送出的補件')
+  await tab(page, '處理與回覆')
   await expect(actions.getByRole('combobox').first()).toHaveValue('')
   await expect(actions.getByLabel('原因或處理結果')).toHaveValue('')
 
+  await tab(page, '調查與證據')
   const posted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/investigations'))
   await more.getByRole('button', { name: '送出調查' }).click()
   const body = (await posted).postDataJSON()
@@ -56,6 +62,7 @@ test('案件被別人更新後，操作的輸入仍在，須核對後再送出',
   const { record } = await send(page, '/cases', { description: '合成衝突案件' })
   await page.goto('/cases/' + record.id)
   const actions = section(page, '案件操作')
+  await tab(page, '處理與回覆')
   const choice = actions.getByRole('combobox').first()
   await choice.selectOption({ label: '分派' })
   await expect(actions.getByLabel('團隊代碼')).toBeVisible()
@@ -102,6 +109,7 @@ test('確認候選與重試來源只送出所選項目', async ({ page }) => {
   await login(page, tenant, 'dev')
   const { sent } = await investigated(page)
   const more = section(page, '補件與確認候選')
+  await tab(page, '調查與證據')
   await more.getByLabel('錯誤碼').fill('E-901')
   await more.getByLabel('候選操作').selectOption('two')
   await expect(more.getByLabel('錯誤碼')).toHaveCount(0)
@@ -126,6 +134,7 @@ test('調查換版後，原候選與來源缺口須重新確認', async ({ page 
   await login(page, tenant, 'dev')
   const { state } = await investigated(page)
   const more = section(page, '補件與確認候選')
+  await tab(page, '調查與證據')
   await more.getByLabel('候選操作').selectOption('one')
   await more.getByLabel('確認原因').fill('保留的確認原因')
   await page.getByLabel('缺漏來源').selectOption('log-a')
@@ -228,9 +237,13 @@ test('應對話術不會覆寫客服草稿或代為確認', async ({ page }) => 
   const use = page.getByRole('button', { name: '帶入應對話術' })
   await use.click()
   const body = page.getByLabel('實際回覆內容')
+  await expect(page.getByRole('tab', { name: '處理與回覆' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator(':focus')).toHaveText('客服回覆')
   await expect(body).toHaveValue(/請勿提供密碼/)
   await body.fill('人工核對中')
+  await tab(page, '概要')
   await expect(use).toBeDisabled()
+  await tab(page, '處理與回覆')
   await expect(page.getByLabel('已實際聯絡並確認回覆內容')).not.toBeChecked()
   await expect(page.getByRole('button', { name: '記錄回覆', exact: true })).toBeDisabled()
 })

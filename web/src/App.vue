@@ -196,7 +196,7 @@ onUnmounted(() => {
           <ElButton :aria-busy="session.checking" @click="session.verify()">{{ t('app.verifyAgain') }}</ElButton></p>
         <p v-if="prefs.error" role="alert">{{ prefs.error }}
           <ElButton :disabled="prefs.busy" @click="prefs.retry()">{{ t('app.retry') }}</ElButton></p>
-        <section v-if="denied" role="alert">
+        <section v-if="denied" class="ds-panel" role="alert">
           <h1>{{ t('denied.title', { subject }) }}</h1>
           <RouterLink to="/">{{ t('app.returnHome') }}</RouterLink>
         </section>

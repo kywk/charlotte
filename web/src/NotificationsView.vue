@@ -40,11 +40,11 @@ void search()
 </script>
 
 <template>
-  <div class="bar">
-    <h1>通知</h1>
-    <ElButton :disabled="busy" @click="reload">重新載入</ElButton>
+  <div class="ds-head">
+    <h1 class="ds-title">通知</h1>
+    <div class="ds-actions"><ElButton :disabled="busy" @click="reload">重新載入</ElButton></div>
   </div>
-  <section>
+  <section class="ds-panel">
     <p role="status" class="live"><template v-if="arrived">有新的通知。<ElButton size="small" @click="reload">顯示新通知</ElButton></template></p>
     <p v-if="failed || error" role="alert">{{ failed || error }}</p>
     <p v-if="busy && !rows" role="status">正在讀取通知…</p>
@@ -65,11 +65,10 @@ void search()
 </template>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 ul { list-style: none; margin: 0 0 16px; padding: 0; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 li p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.unread { border-left: 4px solid var(--accent); }
+.unread { background: var(--tint); }
 .unread a { font-weight: 700; }
 .live { margin: 0; }
 .live:not(:empty) { margin-bottom: 12px; }

@@ -31,11 +31,11 @@ const count = (rows: unknown[] | undefined, more = '') => rows ? '（' + rows.le
 </script>
 
 <template>
-  <h1>搜尋{{ desk.search ? '「' + desk.search + '」' : '' }}</h1>
+  <div class="ds-head"><h1 class="ds-title">搜尋{{ desk.search ? '「' + desk.search + '」' : '' }}</h1></div>
   <p v-if="!desk.search">請在上方輸入案號、追蹤碼、錯誤碼、系統或摘要。</p>
   <template v-else>
     <p role="status">{{ busy ? '正在搜尋…' : '搜尋完成' }}</p>
-    <section aria-labelledby="found-cases">
+    <section class="ds-panel" aria-labelledby="found-cases">
       <h2 id="found-cases">案件{{ count(caseRows, caseCursor) }}</h2>
       <p v-if="caseError" role="alert">{{ caseError }} <ElButton size="small" @click="search">重試</ElButton></p>
       <p v-else-if="caseRows && !caseRows.length">沒有符合的案件。</p>
@@ -48,7 +48,7 @@ const count = (rows: unknown[] | undefined, more = '') => rows ? '（' + rows.le
       </ul>
       <ElButton v-if="caseCursor" :disabled="caseBusy" @click="cases.more">載入更多案件</ElButton>
     </section>
-    <section aria-labelledby="found-incidents">
+    <section class="ds-panel" aria-labelledby="found-incidents">
       <h2 id="found-incidents">系統異常{{ count(incidentRows, incidentCursor) }}</h2>
       <p v-if="incidentError" role="alert">{{ incidentError }} <ElButton size="small" @click="search">重試</ElButton></p>
       <p v-else-if="incidentRows && !incidentRows.length">沒有符合的系統異常。</p>
@@ -60,7 +60,7 @@ const count = (rows: unknown[] | undefined, more = '') => rows ? '（' + rows.le
       </ul>
       <ElButton v-if="incidentCursor" :disabled="incidentBusy" @click="incidents.more">載入更多異常</ElButton>
     </section>
-    <section v-if="session.pages.knowledge" aria-labelledby="found-articles">
+    <section v-if="session.pages.knowledge" class="ds-panel" aria-labelledby="found-articles">
       <h2 id="found-articles">歷史案例{{ count(articleRows) }}</h2>
       <p>{{ caution }}</p>
       <p v-if="articleError" role="alert">{{ articleError }} <ElButton size="small" @click="search">重試</ElButton></p>

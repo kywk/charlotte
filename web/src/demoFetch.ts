@@ -1004,6 +1004,8 @@ export function installDemoFetch(preview = false) {
       return jsonResponse(d)
     }
 
+    // The demo has no duty roster, as a site where it is not in use.
+    if (path === '/routing/directory') return jsonResponse({ code: 'not_found' }, 404)
     if (path === '/audit') return jsonResponse({ items: state.audits })
 
     return jsonResponse({ items: [] })

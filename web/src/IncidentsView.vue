@@ -7,10 +7,14 @@ import { repairs, resource, type Incident } from './detail'
 import { useDetail } from './useDetail'
 import { useFeed } from './useFeed'
 import { useSession } from './session'
+import { useI18n } from './i18n'
+import TabList from './TabList.vue'
+import TabPanel from './TabPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
 const session = useSession()
+const { t } = useI18n()
 const engineer = computed(() => session.user?.roles.some(role => role === 'engineer' || role === 'engineering_lead'))
 const selected = computed(() => typeof route.query.id === 'string' ? route.query.id : '')
 const candidateId = computed(() => typeof route.query.caseId === 'string' ? route.query.caseId : undefined)
@@ -44,8 +48,15 @@ const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() =
   resetUpdate()
 })
 const item = computed(() => data.value?.item)
-watch(item, value => {
+const tab = shallowRef('progress')
+const tabs = computed(() => [
+  { key: 'progress', label: t('incident.tab.progress') },
+  { key: 'cases', label: t('incident.tab.cases'), count: item.value?.caseIds.length },
+])
+watch(item, (value, old) => {
   if (!value) return
+  // Someone who comes from a case that is not linked yet is here to link it.
+  if (value.id !== old?.id) tab.value = engineer.value && candidateId.value && !value.caseIds.includes(candidateId.value) ? 'cases' : 'progress'
   // A saved change shows in the list without reading it again.
   if (rows.value?.some(row => row.id === value.id)) rows.value = rows.value.map(row => row.id === value.id ? value : row)
   if (!update.dirty) {
@@ -95,9 +106,9 @@ function unlink(caseId: string) {
 
 <template>
   <div class="detail">
-    <div class="bar">
-      <h1>系統異常</h1>
-      <ElButton :disabled="busy" @click="find(); reload()">重新載入</ElButton>
+    <div class="ds-head">
+      <h1 class="ds-title">系統異常</h1>
+      <div class="ds-actions"><ElButton :disabled="busy" @click="find(); reload()">重新載入</ElButton></div>
     </div>
     <p v-if="candidateId && engineer && data">待確認案件　<RouterLink :to="'/cases/' + encodeURIComponent(candidateId)">{{ candidateId }}</RouterLink></p>
     <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
@@ -105,8 +116,8 @@ function unlink(caseId: string) {
     <p v-if="busy && !data" role="status">正在讀取系統異常…</p>
     <div class="columns">
       <div>
-        <section>
-          <div class="bar">
+        <section class="ds-panel">
+          <div class="ds-panel-head">
             <h2>異常清單<template v-if="rows"> · {{ rows.length }}{{ cursor ? '+' : '' }}</template></h2>
             <RouterLink v-if="engineer && selected" :to="{ path: '/incidents', query: { caseId: candidateId } }">新增異常</RouterLink>
           </div>
@@ -131,49 +142,54 @@ function unlink(caseId: string) {
         </section>
       </div>
       <div v-if="item">
-        <section>
+        <section class="ds-panel">
           <small>{{ repairs[item.status] }} · 版本 {{ item.version }}</small>
           <h2>{{ item.title }}</h2>
-          <p>{{ item.description }}</p>
-          <p>共同原因　{{ item.cause || '待查證' }}</p>
-          <p>修復進度　{{ item.progress || '尚未更新' }}</p>
-          <p>建議回覆　{{ item.suggestedReply || '尚未提供' }}</p>
-          <form v-if="engineer" @input="update.dirty = true" @submit.prevent="repair">
-            <fieldset :disabled="busy">
-              <label>修復狀態<select v-model="update.status" required>
-                <option value="investigating">調查中</option>
-                <option value="mitigated">已緩解</option>
-                <option value="fixed">已修復</option>
-              </select></label>
-              <label>共同原因<textarea v-model.trim="update.cause" /></label>
-              <label>修復進度<textarea v-model.trim="update.progress" required /></label>
-              <label>建議回覆<textarea v-model.trim="update.suggestedReply" /></label>
-              <p>進度共用於關聯案件，回覆與結案仍須逐案處理。</p>
-              <ElButton type="primary" native-type="submit" :disabled="busy || !update.progress">更新修復進度</ElButton>
-            </fieldset>
-          </form>
-        </section>
-        <section>
-          <h2>關聯案件 · {{ item.caseIds.length }}</h2>
-          <div class="list">
-            <div v-for="caseId in item.caseIds" :key="caseId" class="bar">
-              <RouterLink :to="'/cases/' + encodeURIComponent(caseId)">{{ caseId }}</RouterLink>
-              <ElButton v-if="engineer" size="small" :disabled="busy" @click="unlink(caseId)">解除關聯</ElButton>
+          <p v-if="item.description">{{ item.description }}</p>
+          <TabList id="incident" v-model="tab" :label="t('incident.tabs')" :tabs="tabs" />
+          <TabPanel id="incident" v-model="tab" name="progress">
+            <dl class="ds-facts">
+              <dt>共同原因</dt><dd>{{ item.cause || '待查證' }}</dd>
+              <dt>修復進度</dt><dd>{{ item.progress || '尚未更新' }}</dd>
+              <dt>建議回覆</dt><dd>{{ item.suggestedReply || '尚未提供' }}</dd>
+            </dl>
+            <form v-if="engineer" @input="update.dirty = true" @submit.prevent="repair">
+              <fieldset :disabled="busy">
+                <label>修復狀態<select v-model="update.status" required>
+                  <option value="investigating">調查中</option>
+                  <option value="mitigated">已緩解</option>
+                  <option value="fixed">已修復</option>
+                </select></label>
+                <label>共同原因<textarea v-model.trim="update.cause" /></label>
+                <label>修復進度<textarea v-model.trim="update.progress" required /></label>
+                <label>建議回覆<textarea v-model.trim="update.suggestedReply" /></label>
+                <p>進度共用於關聯案件，回覆與結案仍須逐案處理。</p>
+                <ElButton type="primary" native-type="submit" :disabled="busy || !update.progress">更新修復進度</ElButton>
+              </fieldset>
+            </form>
+          </TabPanel>
+          <TabPanel id="incident" v-model="tab" name="cases">
+            <h3>關聯案件 · {{ item.caseIds.length }}</h3>
+            <div class="list">
+              <div v-for="caseId in item.caseIds" :key="caseId" class="bar">
+                <RouterLink :to="'/cases/' + encodeURIComponent(caseId)">{{ caseId }}</RouterLink>
+                <ElButton v-if="engineer" size="small" :disabled="busy" @click="unlink(caseId)">解除關聯</ElButton>
+              </div>
             </div>
-          </div>
-          <form v-if="engineer" @submit.prevent="associate">
-            <fieldset :disabled="busy">
-              <label>案件識別碼（以逗號或換行分隔）<textarea v-model.trim="link.ids" rows="3" required /></label>
-              <label>關聯原因<textarea v-model.trim="link.reason" required /></label>
-              <ElButton type="primary" native-type="submit" :disabled="busy || !caseIds.length || !link.reason">
-                確認關聯 {{ caseIds.length }} 件
-              </ElButton>
-            </fieldset>
-          </form>
+            <form v-if="engineer" @submit.prevent="associate">
+              <fieldset :disabled="busy">
+                <label>案件識別碼（以逗號或換行分隔）<textarea v-model.trim="link.ids" rows="3" required /></label>
+                <label>關聯原因<textarea v-model.trim="link.reason" required /></label>
+                <ElButton type="primary" native-type="submit" :disabled="busy || !caseIds.length || !link.reason">
+                  確認關聯 {{ caseIds.length }} 件
+                </ElButton>
+              </fieldset>
+            </form>
+          </TabPanel>
         </section>
       </div>
       <div v-else-if="engineer && data && !selected">
-        <section>
+        <section class="ds-panel">
           <h2>登記系統異常</h2>
           <form @submit.prevent="register">
             <fieldset :disabled="busy">
@@ -194,10 +210,13 @@ function unlink(caseId: string) {
 .stale { opacity: .55; }
 .more { margin-top: 12px; }
 .find { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.find select { width: auto; margin: 0; }
+.find select { width: 120px; margin: 0; }
 .find input { flex: 1 1 140px; width: auto; margin: 0; }
-.list > a, .list > div { padding: 10px; border-top: 1px solid var(--line); }
-.list > a { display: block; text-decoration: none; }
+.list > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.list > a { display: block; padding: 10px 11px; border: 1px solid transparent; border-radius: 8px; color: inherit; text-decoration: none; }
+.list > a:hover b { color: var(--accent); }
 .list > a div { color: var(--muted); }
-.list > a[aria-current=true] { border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.list > a[aria-current=true] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--tint); }
+h3 { margin: 0 0 12px; font-size: 15px; }
+.ds-tabs { margin-top: 16px; }
 </style>

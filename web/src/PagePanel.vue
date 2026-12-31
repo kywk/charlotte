@@ -49,8 +49,8 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
 </script>
 
 <template>
-  <section class="paging" aria-label="值班通報">
-    <div class="bar"><h2><UiIcon name="bell" /> 值班通報</h2><ElButton text :disabled="busy" aria-label="更新通報狀態" title="更新通報狀態" @click="reload()"><UiIcon name="refresh" /></ElButton></div>
+  <section class="ds-panel paging" aria-label="值班通報">
+    <div class="ds-panel-head"><h2>值班通報</h2><ElButton text :disabled="busy" aria-label="更新通報狀態" title="更新通報狀態" @click="reload()"><UiIcon name="refresh" /></ElButton></div>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <template v-if="preview && data">
       <p v-if="data.pages.some(p => p.incidentId && p.state !== 'cancelled' && unresolved.some(i => i.id === p.incidentId))">此異常已有共用通報，請追蹤認領狀態，無須重送。</p>
@@ -92,15 +92,13 @@ const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', 
 </template>
 
 <style scoped>
-.paging { margin:0; min-width:0; font-size:14px; }
-.bar,h2,ol { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.bar { justify-content:space-between; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--line); }
-h2 { margin:0; }
-.recipient { font-size:17px; }
+.paging { font-size:14px; }
+ol { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.recipient { font-size:15px; }
 .sub { margin:4px 0 14px; color:var(--muted); }
-.message { padding:12px; border-radius:7px; background:var(--soft); }
+.message { padding:12px; border-radius:8px; background:var(--soft); }
 .paging label { margin:14px 0; }
-.paging :is(input,select,textarea) { display:block; margin-top:6px; width:100%; border:1px solid var(--field); background:var(--panel); color:inherit; font:inherit; font-weight:400; padding:9px; border-radius:7px; }
+.paging :is(input,select,textarea) { display:block; margin-top:6px; width:100%; border:1px solid var(--field); background-color:var(--panel); color:inherit; font:inherit; font-weight:400; padding-block:6px; padding-left:10px; min-height:36px; border-radius:8px; }
 textarea { resize:vertical; }
 ol { list-style:none; padding:0; margin:12px 0 6px; gap:6px; }
 li { display:flex; align-items:center; gap:6px; font-weight:600; }

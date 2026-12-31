@@ -52,7 +52,7 @@ function submit() {
 </script>
 
 <template>
-  <section class="desk">
+  <section class="ds-panel desk">
     <h2>{{ source ? '修改來源' : '新增來源' }}</h2>
     <p>端點、環境、索引及認證設定須符合本租戶的部署白名單。多筆資料請用逗號分隔。</p>
     <form autocomplete="off" @submit.prevent="submit">

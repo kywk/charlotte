@@ -55,7 +55,7 @@ onUnmounted(() => {
       <div class="line">
         <b>{{ item.name }}</b>
         <span class="hint">{{ mediaTypes[item.mediaType] ?? item.mediaType }} · {{ size(item.bytes) }}</span>
-        <span class="state" :class="item.state" role="status">{{ attachmentStates[item.state] }}</span>
+        <span class="ds-status" :data-tone="item.state === 'available' ? 'success' : item.state === 'blocked' ? 'danger' : undefined" role="status">{{ attachmentStates[item.state] }}</span>
         <ElButton v-if="item.state === 'available'" size="small" :aria-label="'下載 ' + item.name" @click="files.download(item)">下載</ElButton>
         <ElButton v-if="writable && item.removable" size="small" :disabled="disabled" :aria-label="'刪除 ' + item.name" @click="files.remove(item)">刪除</ElButton>
       </div>
@@ -78,7 +78,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.drop { padding: 12px 16px; border: 2px dashed var(--line); border-radius: 8px; }
+.drop { padding: 12px 16px; border: 1px dashed var(--line); border-radius: 8px; }
 .drop { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; font-size:14px; }
 .drop label { position:relative; margin:0; padding:8px 0; color:var(--accent); }
 .drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
@@ -90,7 +90,4 @@ onUnmounted(() => {
 .files li { padding-block: 12px; border-top: 1px solid var(--line); }
 .files p { margin: 6px 0 0; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.state { padding: 0 8px; border: 1px solid; border-radius: 6px; color: var(--muted); }
-.available { color: var(--accent); }
-.blocked { color: var(--danger); }
 </style>

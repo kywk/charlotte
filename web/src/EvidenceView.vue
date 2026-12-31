@@ -77,7 +77,7 @@ async function openCitation(id: string) {
 </script>
 
 <template>
-  <section v-if="analysis" aria-label="分析結果">
+  <section v-if="analysis" class="ds-panel" aria-label="分析結果">
     <h2>分析結果 · 初步研判</h2>
     <p>{{ analysis.summary }}</p>
     <h3>事實</h3>
@@ -111,7 +111,7 @@ async function openCitation(id: string) {
       <ul><li v-for="step in analysis.nextSteps" :key="step">{{ step }}</li></ul>
     </template>
   </section>
-  <section>
+  <section class="ds-panel">
     <h2>服務呼叫圖</h2>
     <p v-if="!events.length">尚無可查核的事件。</p>
     <div v-for="{ item, nodes, inferred } in links" :key="item.id" class="edge">
@@ -205,8 +205,8 @@ async function openCitation(id: string) {
 
 <style scoped src="./detail.css"></style>
 <style scoped>
-button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-button[aria-pressed=true] { color: var(--accent); border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+button[aria-pressed=true] { color: var(--accent); border-color: currentColor; background: var(--tint); }
 .edge { margin-bottom: 14px; color: var(--muted); }
 .nodes, .isolated { display: flex; align-items: center; gap: 24px; }
 .isolated { flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }

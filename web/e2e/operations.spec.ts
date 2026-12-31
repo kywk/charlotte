@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { as, login, shots } from './support'
+import { as, login, shots, tab } from './support'
 
 const tenant = 'TestOperationsWorkbench'
 // A missing control fails quickly instead of using up the whole test.
@@ -60,31 +60,41 @@ test('管理員設定保存天數與目的地，未核准與版本衝突時保�
   await expect(save).toBeDisabled()
   const cases = page.getByLabel('整件案件（含附件、調查與通知）')
   const drafts = page.getByLabel('草稿')
+  await tab(page, '資料保存')
   await expect(page.getByText('待設定，不會刪除資料。').first()).toBeVisible()
   await expect(page.getByText('核准範圍 30 至 730 天')).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: '稽核紀錄', exact: true })).toBeDisabled()
+  await tab(page, '外部服務')
   await expect(page.getByLabel('retired（核准已撤回，不會送出）')).toBeChecked()
   await expect(page.locator('body')).not.toContainText('synthetic-webhook-secret')
-  await shots(page, 'settings')
+  for (const name of ['工作日曆', '期限與提醒', '狀態轉移', '日誌查詢', '資料保存', '外部服務']) {
+    await tab(page, name)
+    await shots(page, 'settings-' + name)
+  }
 
   // The page still offers what was approved when it was opened.
   await page.getByLabel('mail（Email）').check()
+  await tab(page, '期限與提醒')
   await page.getByRole('group', { name: 'P2' }).getByLabel('首次回應（分鐘）').fill('25')
   await save.click()
   await expect(page.getByRole('alert')).toContainText('有通知目的地尚未獲部署端核准')
   await expect(page.getByLabel('mail（Email）')).toBeChecked()
   await expect(page.getByRole('group', { name: 'P2' }).getByLabel('首次回應（分鐘）')).toHaveValue('25')
+  await tab(page, '外部服務')
   await page.getByLabel(/retired/).uncheck()
 
   const other = await as(browser, tenant, 'alice')
   await other.getByRole('link', { name: '站點設定' }).click()
   await expect(other.getByRole('heading', { name: '資料保存天數' })).toHaveCount(0)
   await expect(other.getByRole('heading', { name: '外部服務' })).toHaveCount(0)
+  await expect(other.getByRole('tab', { name: /資料保存|外部服務/ })).toHaveCount(0)
+  await tab(other, '期限與提醒')
   await other.getByRole('group', { name: 'P2' }).getByLabel('首次回應（分鐘）').fill('20')
   await other.getByRole('group', { name: 'P3' }).getByLabel('首次回應（分鐘）').fill('50')
   await other.getByRole('button', { name: '儲存變更' }).click()
   await expect(other.getByRole('status').filter({ hasText: '已儲存' })).toBeVisible()
 
+  await tab(page, '資料保存')
   await cases.fill('365')
   await drafts.fill('30')
   await save.click()
@@ -97,6 +107,7 @@ test('管理員設定保存天數與目的地，未核准與版本衝突時保�
   await dialog.getByRole('button', { name: '確認並儲存' }).click()
   await expect(page.getByRole('status').filter({ hasText: '版本已變更，未送出內容已保留' })).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('P2 首次回應，目前為 20')
+  await tab(page, '期限與提醒')
   await expect(page.getByRole('group', { name: 'P2' }).getByLabel('首次回應（分鐘）')).toHaveValue('25')
   await expect(page.getByRole('group', { name: 'P3' }).getByLabel('首次回應（分鐘）')).toHaveValue('50')
   await expect(cases).toHaveValue('365')
@@ -112,6 +123,7 @@ test('管理員設定保存天數與目的地，未核准與版本衝突時保�
   await expect(page.getByText('沒有未儲存的變更')).toBeVisible()
 
   // A longer period deletes nothing sooner. A shorter one asks again.
+  await tab(page, '資料保存')
   await cases.fill('400')
   await save.click()
   await expect(page.getByText('沒有未儲存的變更')).toBeVisible()
@@ -121,11 +133,17 @@ test('管理員設定保存天數與目的地，未核准與版本衝突時保�
   await shots(page, 'settings-confirm')
   await dialog.getByRole('button', { name: '取消' }).click()
   await cases.fill('5000')
+  await tab(page, '工作日曆')
   await save.click()
   await expect(dialog).toBeHidden()
+  // The refused field is in another tab, which opens to show it.
+  await expect(page.getByRole('tab', { name: '資料保存' })).toHaveAttribute('aria-selected', 'true')
+  await expect(cases).toBeFocused()
   await page.getByRole('button', { name: '捨棄修改' }).click()
   await expect(cases).toHaveValue('400')
+  await tab(page, '工作日曆')
   await page.getByLabel('週一').fill('18:00-09:00')
+  await tab(page, '日誌查詢')
   await save.click()
   await expect(page.getByLabel('週一')).toBeFocused()
   await expect(page.getByText('結束須晚於開始')).toBeVisible()

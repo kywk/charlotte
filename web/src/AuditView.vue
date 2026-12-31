@@ -15,14 +15,14 @@ load()
 </script>
 
 <template>
-  <h1>稽核紀錄</h1>
-  <section class="desk">
+  <div class="ds-head"><h1 class="ds-title">稽核紀錄</h1></div>
+  <section class="ds-panel desk">
     <form autocomplete="off" @submit.prevent="load">
       <fieldset :disabled="busy" class="filters">
         <label>起始時間<input v-model="filters.from" type="datetime-local" :max="filters.to || undefined"></label>
         <label>結束時間<input v-model="filters.to" type="datetime-local" :min="filters.from || undefined"></label>
         <label>對象識別碼<input v-model.trim="filters.resourceId" placeholder="例如案件或成員識別碼"></label>
-        <ElButton type="primary" native-type="submit">查詢</ElButton>
+        <ElButton native-type="submit">查詢</ElButton>
       </fieldset>
     </form>
     <p v-if="error" role="alert">{{ error }}</p>

@@ -19,6 +19,16 @@ async function press(page: Page, target: Locator, key = 'Enter') {
   await page.keyboard.press(key)
 }
 
+/** Moves along the tabs with the arrow keys. Only the open tab is a stop for the Tab key. */
+async function openTab(page: Page, name: string) {
+  const target = page.getByRole('tab', { name, exact: true })
+  await tabTo(page, page.getByRole('tab', { selected: true }))
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 8 && await target.getAttribute('aria-selected') !== 'true'; i++) await page.keyboard.press('ArrowRight')
+  await expect(target).toBeFocused()
+  await expect(target).toHaveAttribute('aria-selected', 'true')
+}
+
 async function keyboardLogin(page: Page, username: string) {
   await page.goto('/')
   await tabTo(page, page.getByLabel('租戶代碼'))
@@ -49,6 +59,17 @@ async function audit(page: Page, name: string, found: Set<string>, loading = fal
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+async function auditTabs(page: Page, name: string, found: Set<string>) {
+  await page.waitForLoadState('networkidle')
+  const tabs = page.getByRole('tab')
+  const count = await tabs.count()
+  if (!count) return audit(page, name, found)
+  for (let i = 0; i < count; i++) {
+    await tabs.nth(i).click()
+    await audit(page, `${name} ${await tabs.nth(i).textContent()}`, found)
+  }
 }
 
 test.beforeEach(async ({ page }) => {
@@ -128,6 +149,7 @@ test('窄螢幕以鍵盤開關導覽，新增報案常駐', async ({ page }) => 
 test('以鍵盤選取服務後定位到事件與證據，背景更新不搶焦點', async ({ page }) => {
   await keyboardLogin(page, 'dev')
   await press(page, page.getByRole('row').filter({ hasText: '合成無障礙案件' }).getByRole('link'))
+  await openTab(page, '調查與證據')
   const node = page.getByRole('button', { name: /^core ·/ })
   await expect(node).toBeVisible({ timeout: 20000 })
   await press(page, node)
@@ -162,6 +184,7 @@ test('輪詢更新不搶走焦點，輸入期間暫停更新', async ({ page }) 
   await expect.poll(() => reads, { timeout: 9000 }).toBeGreaterThan(before)
   await expect(reload).toBeFocused()
 
+  await openTab(page, '處理與回覆')
   const reply = page.getByLabel('實際回覆內容')
   // Focus alone pauses the polling, before there is any draft to protect.
   await tabTo(page, reply)
@@ -181,6 +204,7 @@ test('客服的畫面與網路回應都沒有技術資料', async ({ page }) => 
   })
   await keyboardLogin(page, 'alice')
   await press(page, page.getByRole('row').filter({ hasText: '合成無障礙案件' }).getByRole('link'))
+  await openTab(page, '調查與證據')
   await expect(page.getByText('下游查證 · 完整', { exact: true })).toBeVisible({ timeout: 20000 })
   await expect(page.getByRole('heading', { name: '事件時間線' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '服務呼叫圖' })).toHaveCount(0)
@@ -201,14 +225,17 @@ for (const user of ['alice', 'bob', 'carl', 'dev', 'rita', 'admin']) {
     const nav = page.getByRole('navigation', { name: '主要導覽' })
     const paths = await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')!))
     for (const path of paths) {
-      await nav.locator(`a[href="${path}"]`).click()
-      await audit(page, user + path, found)
+      const link = nav.locator(`a[href="${path}"]`)
+      await link.click()
+      // The page before stays until the next one has loaded, and its tabs with it.
+      await expect(link).toHaveAttribute('aria-current', 'page')
+      await auditTabs(page, user + path, found)
     }
     if (paths.includes('/cases')) {
       await nav.locator('a[href="/cases"]').click()
       await page.getByRole('row').filter({ hasText: '合成無障礙案件' }).getByRole('link').click()
       await expect(page.getByRole('heading', { name: '合成無障礙案件' })).toBeVisible()
-      await audit(page, user + '/case', found)
+      await auditTabs(page, user + '/case', found)
     }
     if (['alice', 'rita'].includes(user)) {
       await page.goto('/knowledge?id=' + process.env.ARTICLE_ID)

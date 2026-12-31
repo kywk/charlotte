@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { tab } from './support'
 
 async function openCase(page: Page, username: 'alice' | 'dev') {
   const password = process.env.DEMO_PASSWORD
@@ -16,7 +17,9 @@ async function openCase(page: Page, username: 'alice' | 'dev') {
 test('客服帶入草稿時保留已輸入內容且仍須自行確認', async ({ page }) => {
   await openCase(page, 'alice')
   await expect(page.getByRole('heading', { name: '初步研判', exact: true })).toBeVisible()
+  await tab(page, '調查與證據')
   await expect(page.getByRole('region', { name: '分析結果' })).toHaveCount(0)
+  await tab(page, '處理與回覆')
   const body = page.getByLabel('實際回覆內容')
   const fill = page.getByRole('button', { name: '帶入建議回覆' })
   await expect(body).toHaveValue('')
@@ -31,6 +34,7 @@ test('客服帶入草稿時保留已輸入內容且仍須自行確認', async ({
 
 test('工程師由假設的引用跳到事件與程式位置', async ({ page }) => {
   await openCase(page, 'dev')
+  await tab(page, '調查與證據')
   const result = page.getByRole('region', { name: '分析結果' })
   await expect(result.getByText('信心　中')).toBeVisible()
   await expect(result.getByText('反對證據　尚未提供')).toBeVisible()

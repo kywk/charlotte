@@ -7,7 +7,12 @@ import { priorities } from './desk'
 import { categories, channels, type Category } from './ops'
 import { changedKeys, days, moveName, movesOf, nameOf, problems, shortened, toForm, toPatch, type Form, type PolicyView } from './policy'
 import { useDetail } from './useDetail'
+import { useI18n } from './i18n'
+import TabList from './TabList.vue'
+import TabPanel from './TabPanel.vue'
+import { panelId } from './tabs'
 
+const { t } = useI18n()
 const form = shallowRef<Form>()
 const base = shallowRef<Form>({})
 const conflicts = shallowRef<string[]>([])
@@ -63,12 +68,45 @@ function discard() {
   checked.value = false
 }
 
+const formElement = useTemplateRef('formElement')
+const routing = shallowRef(false)
+const tab = shallowRef('calendar')
+const tabs = computed(() => [
+  ...['calendar', 'targets', 'transitions', 'limits'] as const,
+  ...approved.value ? ['outbound', 'retention'] as const : [],
+  ...routing.value ? ['routing'] as const : [],
+].map(key => ({ key, label: t(`settings.tab.${key}`) })))
+watch(tabs, items => { if (!items.some(item => item.key === tab.value)) tab.value = 'calendar' })
+
+function show(field?: Element | null) {
+  const panel = field?.closest('[role=tabpanel]')
+  const owner = tabs.value.find(item => panelId('settings', item.key) === panel?.id)
+  if (owner) tab.value = owner.key
+}
+/** The browser cannot point at a field in a closed tab, so that tab opens and the browser checks again. */
+async function reveal(event: Event) {
+  const field = event.target as HTMLElement
+  if (!field.closest('[role=tabpanel][hidden]')) return
+  event.preventDefault()
+  // One submit reports every field. Only the first one decides which tab opens.
+  if (revealing) return
+  revealing = true
+  show(field)
+  await nextTick()
+  revealing = false
+  formElement.value?.reportValidity()
+}
+let revealing = false
+
 async function submit() {
   checked.value = true
   if (!form.value || !dirty.value.length) return
   if (Object.keys(problems(form.value)).length) {
     await nextTick()
-    document.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
+    const field = formElement.value?.querySelector<HTMLElement>('[aria-invalid=true]')
+    show(field)
+    await nextTick()
+    field?.focus()
     return
   }
   if (deleted.value.length) dialog.value?.showModal()
@@ -92,16 +130,16 @@ const limits = [
 </script>
 
 <template>
-  <RoutingAdmin />
-  <div class="bar">
-    <h1>站點設定</h1>
-    <ElButton :disabled="busy" @click="reload()">重新載入</ElButton>
+  <div class="ds-head">
+    <h1 class="ds-title">站點設定</h1>
+    <div class="ds-actions"><ElButton :disabled="busy" @click="reload()">重新載入</ElButton></div>
   </div>
+  <TabList v-if="form" id="settings" v-model="tab" :label="t('settings.tabs')" :tabs="tabs" />
   <p v-if="error && !form" role="alert">{{ error }}</p>
   <p v-if="busy && !form" role="status">正在載入設定…</p>
-  <form v-if="form" class="desk" autocomplete="off" @submit.prevent="submit">
+  <form v-if="form" v-show="tab !== 'routing' || dirty.length || busy" ref="formElement" class="desk" autocomplete="off" @submit.prevent="submit" @invalid.capture="reveal">
     <fieldset :disabled="busy">
-      <section aria-labelledby="calendar">
+      <TabPanel id="settings" v-model="tab" name="calendar"><section class="ds-panel" aria-labelledby="calendar">
         <h2 id="calendar">工作日曆</h2>
         <p class="hint">期限只計算工作時間。變更只套用到之後受理或重開的案件。</p>
         <div class="grid">
@@ -122,9 +160,9 @@ const limits = [
           aria-describedby="holidays-error" @input="set('holidays', $event)" /></label>
         <p id="holidays-error" class="problem">{{ invalid.holidays }}</p>
         <label class="check"><input type="checkbox" :checked="!!form.pause" @change="set('pause', $event)"> 等待報案人補件時暫停計時</label>
-      </section>
+      </section></TabPanel>
 
-      <section aria-labelledby="targets">
+      <TabPanel id="settings" v-model="tab" name="targets"><section class="ds-panel" aria-labelledby="targets">
         <h2 id="targets">期限目標與提醒</h2>
         <div class="targets">
           <fieldset v-for="p in priorities" :key="p">
@@ -136,9 +174,9 @@ const limits = [
         <div class="grid">
           <label>期限前幾分鐘提醒<input type="number" min="1" max="1440" step="1" required :value="form.remindMinutes" @input="set('remindMinutes', $event)"></label>
         </div>
-      </section>
+      </section></TabPanel>
 
-      <section aria-labelledby="transitions">
+      <TabPanel id="settings" v-model="tab" name="transitions"><section class="ds-panel" aria-labelledby="transitions">
         <h2 id="transitions">案件狀態轉移</h2>
         <p class="hint">在原有權限之外再收緊。取消勾選的角色不能進行該轉移，具有多個角色的人只要一個符合即可。</p>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="transitions">
@@ -155,9 +193,9 @@ const limits = [
             </tbody>
           </table>
         </div>
-      </section>
+      </section></TabPanel>
 
-      <section aria-labelledby="limits">
+      <TabPanel id="settings" v-model="tab" name="limits"><section class="ds-panel" aria-labelledby="limits">
         <h2 id="limits">日誌查詢限制</h2>
         <div class="grid">
           <div>
@@ -169,10 +207,10 @@ const limits = [
           <label v-for="item in limits" :key="item.key">{{ item.name }}<input type="number" min="1" :max="item.max" step="1" required
             :value="form[item.key]" @input="set(item.key, $event)"></label>
         </div>
-      </section>
+      </section></TabPanel>
 
       <template v-if="approved">
-        <section aria-labelledby="outbound">
+        <TabPanel id="settings" v-model="tab" name="outbound"><section class="ds-panel" aria-labelledby="outbound">
           <h2 id="outbound">外部服務</h2>
           <p class="hint">只能選用部署端核准的項目。分析管道另在<RouterLink to="/analysis-provider">分析管道</RouterLink>設定。</p>
           <fieldset>
@@ -198,9 +236,9 @@ const limits = [
               <option v-if="base.knowledgeRef && !models.includes(String(base.knowledgeRef))" :value="base.knowledgeRef">{{ base.knowledgeRef }}（核准已撤回）</option>
             </select></label>
           </div>
-        </section>
+        </section></TabPanel>
 
-        <section aria-labelledby="retention">
+        <TabPanel id="settings" v-model="tab" name="retention"><section class="ds-panel" aria-labelledby="retention">
           <h2 id="retention">資料保存天數</h2>
           <p class="hint">超過天數的資料會自動刪除，無法復原。留白的類別不會刪除。</p>
           <div class="grid">
@@ -217,7 +255,7 @@ const limits = [
               </p>
             </div>
           </div>
-        </section>
+        </section></TabPanel>
       </template>
 
       <div class="actions">
@@ -235,6 +273,7 @@ const limits = [
       </div>
     </fieldset>
   </form>
+  <TabPanel id="settings" v-model="tab" name="routing"><RoutingAdmin @available="routing = true" /></TabPanel>
 
   <dialog ref="dialog" aria-labelledby="shorten-title" @close="closed">
     <h1 id="shorten-title">儲存後會刪除過期資料</h1>
@@ -248,7 +287,6 @@ const limits = [
 </template>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 h3, legend { margin: 20px 0 4px; padding: 0; font-size: 15px; font-weight: 700; }
 .grid, .targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px 20px; align-items: start; }
 .targets { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); margin-bottom: 12px; }
@@ -280,7 +318,7 @@ td .check span { display: none; }
   td .check { justify-content: flex-start; }
   td .check span { display: inline; }
 }
-.actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .actions .el-button { margin: 0; }
 /* The pinned save bar must not cover the field that receives focus. */
 :global(html:has(form .actions)) { scroll-padding-bottom: 10em; }

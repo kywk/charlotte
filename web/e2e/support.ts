@@ -11,6 +11,13 @@ export async function login(page: Page, tenant: string, username: string) {
   await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible()
 }
 
+/** Opens a tab of the page, as a person does before working in it. */
+export async function tab(page: Page, name: string) {
+  const button = page.getByRole('tab', { name, exact: true })
+  await button.click()
+  await expect(button).toHaveAttribute('aria-selected', 'true')
+}
+
 export async function as(browser: Browser, tenant: string, username: string) {
   const page = await (await browser.newContext()).newPage()
   await login(page, tenant, username)

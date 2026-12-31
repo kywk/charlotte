@@ -6,6 +6,7 @@ import { countdown, moment, soon, useNow } from './clock'
 import { emptyFilters, priorities, progress, statuses, useDesk, useOperation, write,
   type BatchResult, type Page, type Summary } from './desk'
 import { keepFocus } from './focus'
+import { t } from './i18n'
 import { useCaseCounts } from './caseCounts'
 import { useSession } from './session'
 import { formFilters, usePreferences, type Column } from './preferences'
@@ -181,12 +182,13 @@ void run(async signal => {
 </script>
 
 <template>
-  <section class="desk case-list">
+  <section class="ds-panel desk case-list">
     <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">回到上次案件 {{ desk.lastNumber }}</RouterLink>
-    <div class="tools tabs">
-      <button v-for="view in views" :data-filter="view.key" :key="view.key" :disabled="busy" :aria-pressed="desk.quick === view.key" :title="'title' in view ? view.title : undefined"
-        @click="choose(view.key)">
-        <span><UiIcon :name="view.icon" />{{ view.name }}</span><b>{{ counts?.[view.key || 'all'] ?? '–' }}</b>
+    <div class="ds-tabs" role="group" :aria-label="t('cases.quick')">
+      <button v-for="view in views" :key="view.key" type="button" class="ds-tab" :data-filter="view.key" :disabled="busy"
+        :aria-pressed="desk.quick === view.key" :aria-current="desk.quick === view.key ? 'true' : undefined"
+        :title="'title' in view ? view.title : undefined" @click="choose(view.key)">
+        <UiIcon :name="view.icon" />{{ view.name }} <span class="ds-tab-count">{{ counts?.[view.key || 'all'] ?? '–' }}</span>
       </button>
     </div>
     <div v-if="uncounted" class="tools partial">
@@ -213,7 +215,7 @@ void run(async signal => {
             <label>優先級<select v-model="desk.filters.priority">
               <option value="">全部</option><option v-for="p in priorities" :key="p">{{ p }}</option>
             </select></label>
-            <ElButton native-type="submit" type="primary">查詢</ElButton>
+            <ElButton native-type="submit">查詢</ElButton>
             <ElButton @click="search(true)">清除篩選</ElButton>
           </div>
           <details :open="!!(desk.filters.from || desk.filters.to || desk.filters.due || desk.filters.teamId || desk.filters.ownerId)">
@@ -259,10 +261,10 @@ void run(async signal => {
             <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
               <div>{{ row.summary }}</div>
               <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
-            <td v-if="shown('priority')" :class="{ warn: row.priority === 'P1' }"><b class="priority">{{ row.priority }}</b></td>
+            <td v-if="shown('priority')"><span class="ds-status" :data-tone="row.priority === 'P1' ? 'danger' : undefined">{{ row.priority }}</span></td>
             <td v-if="shown('owner')" class="c-owner">{{ row.ownerId || (row.teamId && teamNames.get(row.teamId)) || row.teamId || '未分派' }}
               <ElButton v-if="session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
-            <td v-if="shown('status')" class="c-status"><span :data-state="row.status">{{ statuses[row.status] }}</span></td>
+            <td v-if="shown('status')" class="c-status"><span class="ds-status" :data-tone="row.status === 'new' ? 'accent' : undefined">{{ statuses[row.status] }}</span></td>
             <td v-if="shown('progress')" class="c-progress">{{ progress[row.progress] }}</td>
             <td v-if="shown('due')" class="c-due">
               <div v-for="item in deadlines[index]" :key="item.name"><span :class="item.tone">{{ item.name }} {{ item.left }}</span>
@@ -287,15 +289,14 @@ void run(async signal => {
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr)); gap: 0 12px; margin-bottom: 12px; }
 .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 18px 0; }
 .tools .el-button { margin: 0; }
-.tools [aria-pressed=true] { background: var(--accent); color: var(--panel); }
 .scroll { overflow: auto; max-height: 65vh; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
 th, td { padding: 9px 7px; border-bottom: 1px solid var(--line); min-width: 5em; }
 th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 td.c-select, th.c-select { min-width: 3.5em; }
 td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
-.warn { color: var(--danger); font-weight: bold; }
-.soon { color: var(--warn); font-weight: bold; }
+.warn { color: var(--danger); font-weight: 600; }
+.soon { color: var(--warn); font-weight: 600; }
 .c-due time { margin-left: 6px; color: var(--muted); white-space: nowrap; }
 .stale table { opacity: .55; }
 .ghost i { display: block; width: 34%; height: 12px; margin: 5px 0; border-radius: 4px; background: var(--line); animation: wait 1.2s ease-in-out infinite alternate; }
@@ -312,40 +313,18 @@ td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
   td.c-progress::before { content: '自動調查　'; color: var(--muted); }
 }
 summary { cursor:pointer; color:var(--accent); margin-top:14px; }
-.case-list { container-type: inline-size; }
-.tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 0 0 24px; }
-.tabs button {
-  display: grid; gap: 6px; text-align: left; font: inherit; font-weight: 550; padding: 12px;
-  border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-}
-.tabs span { display: flex; gap: 6px; align-items: center; }
-.tabs b { color: var(--el-text-color-primary); font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
-.tabs button:is(:hover,[aria-pressed=true]) { background: var(--tint); color: var(--accent); border-color: currentColor; }
-.tabs button[aria-pressed=true] { box-shadow: inset 0 0 0 1px; }
-.tabs button[aria-pressed=true] b { color: inherit; }
-:is([data-filter=urgent],[data-filter=overdue]) svg { color: var(--danger); }
-[data-filter=soon] svg { color: var(--warn); }
-@container (max-width: 830px) {
-  .tabs { grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin-bottom: 16px; }
-  .tabs button { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 8px; }
-  .tabs b { font-size: 18px; }
-  .tabs span { font-size: 13px; }
-  .tabs svg { width: 16px; }
-}
 .query { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
 .query label { flex:1 1 110px; margin:0; min-width:0; font-size:14px; }
 .query label:first-child { flex:2 1 190px; }
-.query .el-button { margin:0; height:40px; }
-.query :is(input,select) {height:40px}
+.query .el-button { margin:0; }
+.case-list .ds-tabs { margin-top:-8px; }
+.case-list .ds-tab:disabled { cursor:default; }
 .desk :deep(.views) { margin:10px 0; }
 .partial { color:var(--muted); font-weight:400; }
 .empty { color:var(--muted); text-align:center; margin:36px 0; }
 th { background:var(--soft); color:var(--muted); }
 td { padding-block:14px; }
-.c-title a { text-decoration:none; font-weight:650; }
-.c-status span,.priority { display:inline-block; border-radius:5px; padding:2px 7px; background:var(--soft); }
-.warn .priority { background:color-mix(in srgb,var(--danger) 9%,var(--panel)); }
-[data-state=new] { color:var(--accent); background:var(--tint)!important; }
+.c-title a { text-decoration:none; font-weight:600; }
 tr:hover td {background:var(--soft)}
 #app .filter-toggle { display: none; }
 @media (max-width: 760px) {

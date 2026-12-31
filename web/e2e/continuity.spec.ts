@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { login } from './support'
+import { login, tab } from './support'
 
 // Work in progress stays in place: across pages, saves, slow answers and releases.
 test.describe.configure({ mode: 'parallel' })
@@ -141,10 +141,12 @@ test('未送出的回覆在換案後仍在，儲存時案件內容不閃空', as
   await expect(page.getByText('申請系統', { exact: true })).toBeVisible()
   await expect(page.getByText('受理組', { exact: true })).toBeVisible()
   const reply = page.getByLabel('實際回覆內容')
+  await tab(page, '處理與回覆')
   await reply.fill('寫到一半的合成回覆')
   await navigate(page, '工作台')
   await page.getByRole('link', { name: first.record.number, exact: true }).first().click()
   await expect(reply).toHaveValue('寫到一半的合成回覆')
+  await tab(page, '處理與回覆')
   await expect(page.getByLabel('已實際聯絡並確認回覆內容')).not.toBeChecked()
 
   const heading = page.getByRole('heading', { name: '寫到一半的合成案件' })
