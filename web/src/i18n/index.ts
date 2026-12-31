@@ -1,68 +1,66 @@
-import { readonly, shallowRef } from 'vue'
+import { customRef, readonly, shallowRef, type Ref } from 'vue'
 import { en } from './en'
 import { zhTW, type MessageKey, type Messages } from './zh-TW'
 
 export type Locale = 'zh-TW' | 'en'
 export type { MessageKey, Messages }
+declare global {
+  interface Window { dogstackLocale: { readonly value: Locale; set(value: Locale): void } }
+}
 
 export const locales: Record<Locale, string> = {
   'zh-TW': '繁體中文',
   en: 'English',
 }
+const catalogs: Record<Locale, Messages> = { 'zh-TW': zhTW, en }
 
-const catalogs: Record<Locale, Messages> = {
-  'zh-TW': zhTW,
-  en,
+// public/theme.js owns the choice, its storage and <html lang>. This only lets the screen follow it.
+const current = shallowRef<Locale>(typeof window === 'undefined' ? 'zh-TW' : window.dogstackLocale.value)
+if (typeof window !== 'undefined') window.addEventListener('dogstack:locale', () => { current.value = window.dogstackLocale.value })
+export const setLocale = (next: Locale) => window.dogstackLocale.set(next)
+
+type Params = Record<string, string | number | undefined>
+
+/** `{n}` is replaced by a value. `{n|case|cases}` picks the first word for exactly one, and the second otherwise. */
+export function fill(template: string, params: Params) {
+  return template.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g, (whole, name: string, one?: string, many?: string) => {
+    if (!(name in params)) return whole
+    return many === undefined ? String(params[name] ?? '') : String(params[name]) === '1' ? one! : many
+  })
 }
 
-const storageKey = 'charlotte.locale'
-const current = shallowRef<Locale>('zh-TW')
-
-export function normalizeLocale(raw: string | null | undefined): Locale {
-  if (!raw) return 'zh-TW'
-  const lower = raw.trim().toLowerCase()
-  if (lower === 'en' || lower.startsWith('en-')) return 'en'
-  return 'zh-TW'
+export function t(key: MessageKey, params?: Params): string {
+  const template = catalogs[current.value][key]
+  return params ? fill(template, params) : template
 }
 
-function applyLang(next: Locale) {
-  if (typeof document !== 'undefined') {
-    document.documentElement.lang = next
-  }
+/** Words given as a function follow a change of language while they are on screen. They receive what was shown before. */
+type Words = string | ((before: string) => string)
+export function useMessage() {
+  let read = () => ''
+  return customRef((track, trigger) => ({
+    get() { track(); return read() },
+    set(words: Words) {
+      const before = read
+      read = typeof words === 'string' ? () => words : words.length ? () => words(before()) : words as () => string
+      trigger()
+    },
+  })) as Ref<string, Words>
 }
 
-export function initLocale() {
-  let saved: string | null = null
-  try {
-    if (typeof localStorage !== 'undefined') saved = localStorage.getItem(storageKey)
-  } catch { /* Browser storage may be disabled. */ }
-  const next = normalizeLocale(saved)
-  current.value = next
-  applyLang(next)
-  return next
+/** Joins label sets without fixing their language, which a spread would do. */
+export function mergeLabels<A extends object, B extends object>(a: A, b: B) {
+  return Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(a), ...Object.getOwnPropertyDescriptors(b) }) as A & B
 }
 
-export function setLocale(next: Locale) {
-  const valid = normalizeLocale(next)
-  current.value = valid
-  applyLang(valid)
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, valid)
-  } catch { /* Keep this tab usable. */ }
+const tags: Record<Locale, string> = { 'zh-TW': 'zh-TW', en: 'en-US' }
+/** One formatter per language. Building one per cell is what makes long lists slow. */
+export function dateFormat(options: Intl.DateTimeFormatOptions) {
+  const made: Partial<Record<Locale, Intl.DateTimeFormat>> = {}
+  return (at: Date | number) => (made[current.value] ??= new Intl.DateTimeFormat(tags[current.value], options)).format(at)
 }
-
-export function t(key: MessageKey, params?: Record<string, string | number>): string {
-  const template = catalogs[current.value][key] ?? zhTW[key]
-  if (!params) return template
-  return template.replace(/\{(\w+)\}/g, (_, name: string) =>
-    name in params ? String(params[name]) : `{${name}}`)
-}
+export const count = (value: number) => value.toLocaleString(tags[current.value])
 
 export function useI18n() {
-  return {
-    locale: readonly(current),
-    locales,
-    setLocale,
-    t,
-  }
+  return { locale: readonly(current), locales, setLocale, t }
 }

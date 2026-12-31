@@ -11,6 +11,7 @@ import { useResource } from './useResource'
 import { useAttachments } from './useAttachments'
 import AttachmentPanel from './AttachmentPanel.vue'
 import RecognitionPanel from './RecognitionPanel.vue'
+import { t, useMessage } from './i18n'
 import { useUnsaved } from './useUnsaved'
 
 const desk = useDesk()
@@ -28,7 +29,7 @@ const { data: drafts, error: draftError, run: reloadDrafts } = useResource(async
   return items
 })
 const { busy, error, run } = useOperation({
-  unknown_attachment: '有附件已封鎖或過期，無法隨案受理。清單已更新，請確認後再送出。',
+  get unknown_attachment() { return t('intake.error.attachment') },
 })
 const files = useAttachments('draftId')
 const { items: attachments, uploading } = files
@@ -39,7 +40,7 @@ const attachmentIds = computed(() => attachments.value
 const form = ref<Intake & { clues: Clues }>({ clues: {} })
 const current = shallowRef<Draft>()
 const receipt = shallowRef<Receipt>()
-const notice = shallowRef('')
+const notice = useMessage()
 const primaryClues = ['tracePrefix', 'occurredAt', 'errorCode', 'traceId'] as const
 const otherClues = ['screen', 'reference', 'service', 'originalTime', 'timeZone'] as const
 const suggestions = shallowRef<Clues>({})
@@ -73,7 +74,7 @@ function restore() {
   if (!kept) return
   desk.intake = undefined
   form.value = kept.form
-  notice.value = '已還原上次未送出的內容。'
+  notice.value = () => t('intake.restored')
   if (kept.draftId) void run(async signal => {
     let draft: Draft
     try {
@@ -90,16 +91,16 @@ function restore() {
 }
 
 function clear() {
-  if (window.confirm('清空目前輸入？已儲存的草稿不受影響。')) load()
+  if (window.confirm(t('intake.clearConfirm'))) load()
 }
 
 function resume(id: string) {
-  if (dirty.value && !window.confirm('以已儲存的草稿取代目前輸入？')) return
+  if (dirty.value && !window.confirm(t('intake.replaceConfirm'))) return
   void run(async signal => load(await json<Draft>('/drafts/' + encodeURIComponent(id), { signal })))
 }
 
 function discard(draft: Draft) {
-  if (!window.confirm('確定捨棄這份草稿？')) return
+  if (!window.confirm(t('intake.discardConfirm'))) return
   void run(async signal => {
     const response = await fetch('/api/v1/drafts/' + encodeURIComponent(draft.id), {
       method: 'DELETE', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
@@ -120,22 +121,22 @@ function parse() {
       if (!form.value.clues[key] && result[key]) form.value.clues[key] = result[key]
     }
     suggestions.value = result
-    notice.value = '已辨識，請確認線索、日期與時區。已填欄位保留原值。'
+    notice.value = () => t('intake.parsed')
   })
 }
 
 const prefixError = computed(() => {
   const { traceId, tracePrefix } = form.value.clues
   if (!tracePrefix) return ''
-  if (!/^(?:\S{6}|\S{8})$/u.test(tracePrefix)) return '請輸入六或八碼，不含空白。'
-  return traceId && !traceId.startsWith(tracePrefix) ? '前綴與完整追蹤碼不符。' : ''
+  if (!/^(?:\S{6}|\S{8})$/u.test(tracePrefix)) return t('intake.error.prefix')
+  return traceId && !traceId.startsWith(tracePrefix) ? t('intake.error.mismatch') : ''
 })
 const occurred = computed(() => {
   const value = form.value.clues.occurredAt
   if (!value) return ''
   const at = Date.parse(value)
-  if (Number.isNaN(at)) return '看不懂這個時間，請用下方按鈕選擇，或輸入如 2026-12-23T14:03:00+08:00。'
-  return at > Date.now() + 60000 ? '這個時間在未來，請確認日期。' : ''
+  if (Number.isNaN(at)) return t('intake.error.time')
+  return at > Date.now() + 60000 ? t('intake.error.future') : ''
 })
 function pick(event: Event) {
   const at = new Date((event.target as HTMLInputElement).value)
@@ -172,7 +173,7 @@ function save() {
   notice.value = ''
   void run(async signal => {
     await saveDraft(signal)
-    notice.value = '草稿已儲存。'
+    notice.value = () => t('intake.saved')
     await reloadDrafts()
   })
 }
@@ -181,16 +182,16 @@ async function attach(chosen: File[]) {
   if (!current.value) {
     notice.value = ''
     if (prefixError.value) {
-      error.value = '請先修正追蹤碼前綴，再重新選擇檔案。'
+      error.value = () => t('intake.error.prefixFirst')
       return
     }
     await run(async signal => {
       await saveDraft(signal)
-      notice.value = '已自動儲存草稿，附件會跟著草稿保留。'
+      notice.value = () => t('intake.autosaved')
       void reloadDrafts()
     })
     if (!current.value) {
-      if (error.value) error.value += '附件尚未上傳，請再選擇一次。'
+      if (error.value) error.value = before => before + t('intake.error.upload')
       return
     }
   }
@@ -237,103 +238,103 @@ restore()
 </script>
 
 <template>
-  <div class="ds-head"><h1 class="ds-title">新增報案</h1></div>
+  <div class="ds-head"><h1 class="ds-title">{{ t('nav.newCase') }}</h1></div>
   <section v-if="receipt" class="ds-panel" role="status">
-    <h2>已受理 · <RouterLink :to="'/cases/' + receipt.record.id">{{ receipt.record.number }}</RouterLink></h2>
-    案件處理 {{ statuses[receipt.record.status] }}　自動調查 {{ progress[receipt.record.progress] }}
-    <p>下一步　{{ receipt.nextStep }}</p>
-    <ElButton type="primary" @click="load()">受理下一件</ElButton>
+    <h2>{{ t('intake.received') }} <RouterLink :to="'/cases/' + receipt.record.id">{{ receipt.record.number }}</RouterLink></h2>
+    {{ t('intake.state', { status: statuses[receipt.record.status], progress: progress[receipt.record.progress] }) }}
+    <p>{{ t('intake.next', { text: receipt.nextStep }) }}</p>
+    <ElButton type="primary" @click="load()">{{ t('intake.another') }}</ElButton>
   </section>
   <section v-else class="ds-panel desk intake-form">
     <form autocomplete="off" @submit.prevent="submit" @keydown.ctrl.enter="quickSubmit" @keydown.meta.enter="quickSubmit">
       <fieldset :disabled="busy">
         <div class="columns">
           <div>
-            <h2>快速受理</h2>
-            <p class="hint">描述操作與結果即可建案，線索可稍後補充。</p>
+            <h2>{{ t('intake.quick') }}</h2>
+            <p class="hint">{{ t('intake.quickHint') }}</p>
             <div class="pair">
-            <label>發生系統
+            <label>{{ t('intake.system') }}
               <select v-model="form.systemId">
-                <option :value="undefined">尚未確認</option>
+                <option :value="undefined">{{ t('intake.systemUnknown') }}</option>
                 <option v-for="s in directory.systems" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
             </label>
-            <label>優先級<select v-model="form.priority">
-              <option :value="undefined">預設</option>
+            <label>{{ t('common.priority') }}<select v-model="form.priority">
+              <option :value="undefined">{{ t('intake.default') }}</option>
               <option v-for="p in priorities" :key="p">{{ p }}</option>
             </select></label>
             </div>
-            <p v-if="directory.error" role="alert">{{ directory.error }} <ElButton @click="directory.refresh()">重新載入</ElButton></p>
-            <label>操作描述<textarea v-model.trim="form.description" rows="3" placeholder="使用者做了什麼？發生什麼事？" /></label>
-            <label>錯誤訊息<textarea v-model.trim="form.clues.message" maxlength="8192" rows="3" @input="suggestions = {}" /></label>
-            <ElButton :disabled="!form.clues.message" @click="parse">辨識訊息</ElButton>
+            <p v-if="directory.error" role="alert">{{ directory.error }} <ElButton @click="directory.refresh()">{{ t('app.reload') }}</ElButton></p>
+            <label>{{ t('intake.description') }}<textarea v-model.trim="form.description" rows="3" :placeholder="t('intake.descriptionHint')" /></label>
+            <label>{{ t('clue.message') }}<textarea v-model.trim="form.clues.message" maxlength="8192" rows="3" @input="suggestions = {}" /></label>
+            <ElButton :disabled="!form.clues.message" @click="parse">{{ t('intake.parse') }}</ElButton>
             <details>
-              <summary>補充聯絡資訊與外部編號</summary>
-              <label>聯絡資訊<input v-model.trim="form.contact"></label>
-              <label>外部編號<input v-model.trim="form.externalRef"></label>
+              <summary>{{ t('intake.contactMore') }}</summary>
+              <label>{{ t('intake.contact') }}<input v-model.trim="form.contact"></label>
+              <label>{{ t('intake.external') }}<input v-model.trim="form.externalRef"></label>
             </details>
           </div>
           <div>
-            <h2>調查線索</h2>
-            <p class="hint">有追蹤碼前綴時，請一併填寫事發時間。</p>
+            <h2>{{ t('intake.clues') }}</h2>
+            <p class="hint">{{ t('intake.cluesHint') }}</p>
             <div v-for="key in primaryClues" :key="key">
             <label>{{ clueLabels[key] }}
-              <input v-model.trim="form.clues[key]" :placeholder="key === 'occurredAt' ? '2026-12-23T14:03:00+08:00' : key === 'tracePrefix' ? '六碼或八碼' : ''">
+              <input v-model.trim="form.clues[key]" :placeholder="key === 'occurredAt' ? '2026-12-23T14:03:00+08:00' : key === 'tracePrefix' ? t('intake.prefixHint') : ''">
               <span v-if="key === 'tracePrefix' && prefixError" role="alert">{{ prefixError }}</span>
-              <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">辨識值　{{ suggestions[key] }}</span>
+              <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">{{ t('intake.found', { value: suggestions[key] }) }}</span>
             </label>
             <template v-if="key === 'occurredAt'">
               <div class="when">
-                <ElButton @click="form.clues.occurredAt = stamp()">剛剛發生</ElButton>
-                <input type="datetime-local" aria-label="以日曆選擇時間" :value="picked" @change="pick">
+                <ElButton @click="form.clues.occurredAt = stamp()">{{ t('intake.now') }}</ElButton>
+                <input type="datetime-local" :aria-label="t('intake.pick')" :value="picked" @change="pick">
                 <span v-if="picked && !occurred">{{ moment(form.clues.occurredAt!) }}</span>
               </div>
               <p v-if="occurred" class="check">{{ occurred }}</p>
             </template>
             </div>
             <details :open="otherClues.some(key => !!form.clues[key] || !!suggestions[key])">
-              <summary>其他線索與原始時間</summary>
+              <summary>{{ t('intake.moreClues') }}</summary>
               <label v-for="key in otherClues" :key="key">{{ clueLabels[key] }}
                 <input v-model.trim="form.clues[key]">
-                <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">辨識值　{{ suggestions[key] }}</span>
+                <span v-if="suggestions[key] && suggestions[key] !== form.clues[key]">{{ t('intake.found', { value: suggestions[key] }) }}</span>
               </label>
             </details>
           </div>
         </div>
-        <h2 class="files">附件</h2>
+        <h2 class="files">{{ t('case.attachments') }}</h2>
         <AttachmentPanel :files="files" writable :disabled="busy" @add="attach">
           <template #item="{ item }">
             <label v-if="usable(item.state)" class="include">
-              <input type="checkbox" :checked="!excluded.has(item.id)" @change="choose(item.id, $event)"> 隨案件送出
+              <input type="checkbox" :checked="!excluded.has(item.id)" @change="choose(item.id, $event)"> {{ t('intake.attach') }}
             </label>
-            <p v-if="excluded.has(item.id)">受理後會刪除這個附件。</p>
-            <p v-if="item.state === 'scanning'">不必等候掃描，可先受理。</p>
+            <p v-if="excluded.has(item.id)">{{ t('intake.attachDropped') }}</p>
+            <p v-if="item.state === 'scanning'">{{ t('intake.scanNote') }}</p>
             <RecognitionPanel v-if="item.state === 'available'" :attachment="item" :current="form.clues" @adopt="adopt" />
           </template>
         </AttachmentPanel>
         <p v-if="notice" role="status">{{ notice }}</p>
-        <p v-if="uploading" role="status">附件上傳中，完成後即可受理。</p>
+        <p v-if="uploading" role="status">{{ t('intake.uploading') }}</p>
         <p v-if="error" role="alert">{{ error }}</p>
         <div class="actions submit-row">
-          <ElButton v-if="dirty" text @click="clear">清空內容</ElButton>
-          <ElButton :disabled="!!prefixError" @click="save">儲存草稿</ElButton>
+          <ElButton v-if="dirty" text @click="clear">{{ t('intake.clear') }}</ElButton>
+          <ElButton :disabled="!!prefixError" @click="save">{{ t('intake.save') }}</ElButton>
           <ElButton native-type="submit" type="primary" :disabled="!canSubmit || !!prefixError || uploading">
-            {{ form.clues.traceId || form.clues.occurredAt ? '受理並調查' : '受理' }}
+            {{ form.clues.traceId || form.clues.occurredAt ? t('intake.submitInvestigate') : t('intake.submit') }}
           </ElButton>
         </div>
       </fieldset>
     </form>
   </section>
   <section class="ds-panel">
-    <h2>我的草稿</h2>
+    <h2>{{ t('intake.drafts') }}</h2>
     <p v-if="receipt && error" role="alert">{{ error }}</p>
-    <p v-if="draftError" role="alert">{{ draftError }} <ElButton @click="reloadDrafts()">重新載入</ElButton></p>
-    <p v-else-if="!drafts">正在載入草稿…</p>
-    <p v-else-if="!drafts.length">尚無草稿</p>
+    <p v-if="draftError" role="alert">{{ draftError }} <ElButton @click="reloadDrafts()">{{ t('app.reload') }}</ElButton></p>
+    <p v-else-if="!drafts">{{ t('intake.loading') }}</p>
+    <p v-else-if="!drafts.length">{{ t('intake.noDrafts') }}</p>
     <div v-for="d in drafts" :key="d.id" class="actions">
-      <span>{{ (d.input.description || d.input.clues?.message || d.id).slice(0, 48) }} · 第 {{ d.version }} 版</span>
-      <ElButton :disabled="busy" @click="resume(d.id)">{{ current?.id === d.id ? '重新載入草稿' : '接續草稿' }}</ElButton>
-      <ElButton :disabled="busy" @click="discard(d)">捨棄草稿</ElButton>
+      <span>{{ t('intake.draft', { text: (d.input.description || d.input.clues?.message || d.id).slice(0, 48), n: d.version }) }}</span>
+      <ElButton :disabled="busy" @click="resume(d.id)">{{ current?.id === d.id ? t('intake.reloadDraft') : t('intake.resume') }}</ElButton>
+      <ElButton :disabled="busy" @click="discard(d)">{{ t('intake.discard') }}</ElButton>
     </div>
   </section>
 </template>

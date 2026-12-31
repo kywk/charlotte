@@ -5,6 +5,7 @@ import ContactBrief from './case/ContactBrief.vue'
 import UiIcon from './UiIcon.vue'
 import FaultSpace from './FaultSpace.vue'
 import type { FaultGraph } from './fault'
+import { t } from './i18n'
 import type { Evidence } from './detail'
 
 const props = defineProps<{ contact?: string; suggestion?: string; graph: FaultGraph; evidence?: Evidence[]; engineer: boolean }>()
@@ -12,55 +13,55 @@ const selected = shallowRef('')
 const list = shallowRef(false)
 const spatial = shallowRef(false)
 const expanded = shallowRef(false)
-const roles: Record<string,string> = { report:'回報', relay:'轉傳', suspect:'疑似來源', segment:'逾時區段',
-  rejected:'拒絕', success:'成功', excluded:'已排除', unknown:'未知' }
-const links: Record<string,string> = { call:'呼叫', propagation:'傳播', async:'非同步', association:'共用識別' }
+const roles: Record<string,string> = { get report() { return t('fault.role.report') }, get relay() { return t('fault.role.relay') }, get suspect() { return t('fault.role.suspect') }, get segment() { return t('fault.role.segment') },
+  get rejected() { return t('fault.role.rejected') }, get success() { return t('fault.role.success') }, get excluded() { return t('fault.role.excluded') }, get unknown() { return t('fault.role.unknown') } }
+const links: Record<string,string> = { get call() { return t('fault.link.call') }, get propagation() { return t('fault.link.propagation') }, get async() { return t('fault.link.async') }, get association() { return t('fault.link.association') } }
 const nodes = computed(() => new Map(props.graph.nodes.map(n => [n.id,n])))
 const focus = computed(() => nodes.value.get(selected.value) ?? nodes.value.get(props.graph.candidates[0]?.targetAttemptId ?? '') ?? props.graph.nodes[0])
 const candidate = computed(() => props.graph.candidates.find(c => c.targetAttemptId === focus.value?.id))
 const shown = computed(() => props.graph.nodes.filter(n => expanded.value || list.value || n.id === focus.value?.id || !['success','excluded','unknown'].includes(n.role)))
 const connections = computed(() => props.graph.edges.filter(e => [e.from,e.to].includes(focus.value?.id ?? '')))
 const proof = computed(() => props.evidence?.filter(e => focus.value?.evidenceIds?.includes(e.id) || candidate.value?.support?.includes(e.id) || candidate.value?.against?.includes(e.id)))
-const title = (id: string) => nodes.value.get(id)?.service || '未知服務'
+const title = (id: string) => nodes.value.get(id)?.service || t('fault.unknownService')
 const primary = computed(() => {
   const [first, second] = props.graph.candidates
   return first && first.confidence !== second?.confidence ? nodes.value.get(first.targetAttemptId) : undefined
 })
 const labels = (id: string) => {
   const c = props.graph.candidates.find(item => item.targetAttemptId === id)
-  return c ? (c.confidence === 'high' ? '高信心' : '中信心') : ''
+  return c ? (c.confidence === 'high' ? t('fault.high') : t('fault.medium')) : ''
 }
 watch(() => props.graph.runId, () => { selected.value = '' })
 </script>
 
 <template>
-  <section class="ds-panel fault" aria-label="故障定位">
+  <section class="ds-panel fault" :aria-label="t('fault.title')">
     <div class="ds-panel-head">
-      <h2>故障定位</h2>
+      <h2>{{ t('fault.title') }}</h2>
       <div v-if="engineer" class="ds-actions">
-        <ElButton v-if="!list" :aria-pressed="expanded" @click="expanded = !expanded">{{ expanded ? '聚焦失敗分支' : '展開所有嘗試' }}</ElButton>
+        <ElButton v-if="!list" :aria-pressed="expanded" @click="expanded = !expanded">{{ expanded ? t('fault.focus') : t('fault.expand') }}</ElButton>
         <div class="ds-switch">
-          <button class="ds-option" :aria-pressed="!list && !spatial" @click="list = false; spatial = false">呼叫圖</button>
+          <button class="ds-option" :aria-pressed="!list && !spatial" @click="list = false; spatial = false">{{ t('fault.graph') }}</button>
           <button class="ds-option" :aria-pressed="spatial" @click="list = false; spatial = true">3D</button>
-          <button class="ds-option" :aria-pressed="list" @click="list = true; spatial = false">清單</button>
+          <button class="ds-option" :aria-pressed="list" @click="list = true; spatial = false">{{ t('fault.list') }}</button>
         </div>
       </div>
     </div>
     <div v-if="primary" class="finding">
       <UiIcon name="alert" />
-      <div><small>初步研判 · {{ roles[primary.role] }} · {{ labels(primary.id) }}</small>
-        <strong>{{ primary.service || '未知服務' }}</strong>
+      <div><small>{{ t('fault.finding', { role: roles[primary.role], confidence: labels(primary.id) }) }}</small>
+        <strong>{{ primary.service || t('fault.unknownService') }}</strong>
         <code v-if="engineer && primary.operationId">{{ primary.operationId }}</code>
       </div>
     </div>
-    <p v-else-if="graph.candidates.length">多個候選信心相同，請先核對各分支與反證。</p>
-    <p v-else-if="!graph.gaps.length">暫無足夠證據判斷故障來源。</p>
+    <p v-else-if="graph.candidates.length">{{ t('fault.tie') }}</p>
+    <p v-else-if="!graph.gaps.length">{{ t('fault.none') }}</p>
     <ContactBrief v-if="!engineer && contact && graph.supportPath" :key="contact" :path="graph.supportPath" :text="contact" :suggestion="suggestion" />
     <div v-else-if="!engineer || list" class="calls">
       <component :is="engineer ? 'button' : 'div'" v-for="n in shown.filter(item => engineer || item.id !== primary?.id)" :key="n.id"
         :aria-pressed="engineer ? selected === n.id : undefined" @click="engineer && (selected = n.id)">
-        <span>{{ n.service || '未知服務' }} · {{ roles[n.role] }} {{ labels(n.id) }}</span>
-        <span v-if="n.attempt">第 {{ n.attempt }} 次</span>
+        <span>{{ n.service || t('fault.unknownService') }} · {{ roles[n.role] }} {{ labels(n.id) }}</span>
+        <span v-if="n.attempt">{{ t('fault.attempt', { n: n.attempt }) }}</span>
         <code v-if="engineer">{{ n.operationId }}</code>
       </component>
     </div>
@@ -69,15 +70,15 @@ watch(() => props.graph.runId, () => { selected.value = '' })
     <aside v-if="engineer && focus" aria-live="polite">
       <div>
         <strong>{{ title(focus.id) }} · {{ roles[focus.role] }}</strong>
-        <p>{{ focus.operationId || '操作待查' }}　{{ focus.statusCode }} {{ focus.errorCode }}</p>
-        <p>{{ focus.startedAt }} {{ focus.endedAt }} · 版本 {{ focus.version === 'unknown' ? '待查' : focus.version }}</p>
+        <p>{{ focus.operationId || t('fault.unknownOperation') }}　{{ focus.statusCode }} {{ focus.errorCode }}</p>
+        <p>{{ t('fault.period', { from: focus.startedAt, to: focus.endedAt, version: focus.version === 'unknown' ? t('fault.unknownVersion') : focus.version }) }}</p>
       </div>
       <div>
         <div v-for="(edge,i) in connections" :key="i" :class="edge.kind">
-          {{ title(edge.from) }} {{ edge.kind === 'association' ? '—' : '→' }} {{ title(edge.to) }} · {{ links[edge.kind] }}（{{ edge.basis }}）
+          {{ t('fault.edge', { from: title(edge.from), arrow: edge.kind === 'association' ? '—' : '→', to: title(edge.to), kind: links[edge.kind], basis: edge.basis }) }}
         </div>
         <details v-for="e in proof" :key="e.id">
-          <summary>{{ candidate?.against?.includes(e.id) ? '反證' : '引用' }} · {{ e.service }} {{ e.basis || e.at }}</summary>
+          <summary>{{ candidate?.against?.includes(e.id) ? t('fault.against') : t('fault.cite') }} · {{ e.service }} {{ e.basis || e.at }}</summary>
           {{ e.summary }} {{ e.deployment?.commit }}
           <code v-if="e.location">{{ e.location.file }}:{{ e.location.line }} {{ e.location.symbol }} · {{ e.location.commit }}</code>
         </details>

@@ -5,6 +5,7 @@ import { json, refusal } from './api'
 import { methods, outcome, poll, problem, type Attachment, type Provider, type Ticket } from './attachments'
 import { time } from './ops'
 import { clueLabels, write, type Clues } from './desk'
+import { mergeLabels, t, useMessage } from './i18n'
 import { useSession } from './session'
 
 type Key = keyof Clues
@@ -12,7 +13,7 @@ const { attachment, current } = defineProps<{ attachment: Attachment; current: C
 const emit = defineEmits<{ adopt: [key: Key, value: string] }>()
 
 const session = useSession()
-const labels: Record<Key, string> = { ...clueLabels, message: '錯誤訊息' }
+const labels: Record<Key, string> = mergeLabels(clueLabels, { get message() { return t('clue.message') } })
 const id = useId()
 const method = shallowRef<keyof typeof methods>('ocr')
 const consent = shallowRef(false)
@@ -22,7 +23,7 @@ const choices = computed(() => providers.value.filter(item => item.method === me
 const ticket = shallowRef<Ticket>()
 const earlier = shallowRef<Ticket[]>([])
 const waiting = shallowRef(false)
-const error = shallowRef('')
+const error = useMessage()
 const found = reactive<Clues>({})
 const plain = computed(() => attachment.mediaType === 'text/plain')
 const unfinished = computed(() => ['pending', 'running'].includes(ticket.value?.state ?? ''))
@@ -41,7 +42,7 @@ async function track(work: (signal: AbortSignal) => Promise<void>) {
     await work(signal)
   } catch (cause) {
     if (signal.aborted) return
-    error.value = problem(cause)
+    error.value = () => problem(cause)
     if (refusal(cause) === 'denied') await session.verify()
   } finally {
     if (!signal.aborted) waiting.value = false
@@ -54,8 +55,8 @@ function show(next?: Ticket) {
   Object.assign(found, next?.clues)
 }
 
-const label = (item: Ticket) => time(item.createdAt!) + '　' + (plain.value ? '本機讀取' : methods[item.method!]) +
-  (item.state === 'completed' ? '' : '（未完成）')
+const label = (item: Ticket) => time(item.createdAt!) + '　' + (plain.value ? t('recognition.local') : methods[item.method!]) +
+  (item.state === 'completed' ? '' : t('recognition.unfinished'))
 async function list(signal: AbortSignal) {
   const page = await json<{ items: Ticket[]; providers: Provider[] }>('/attachments/' + encodeURIComponent(attachment.id) + '/recognitions', { signal })
   if (signal.aborted) return
@@ -114,51 +115,51 @@ function stop() {
 </script>
 
 <template>
-  <div class="panel" role="group" :aria-label="'辨識 ' + attachment.name">
+  <div class="panel" role="group" :aria-label="t('recognition.named', { name: attachment.name })">
     <div v-if="!unfinished" class="line">
       <template v-if="!plain">
-        <label>辨識方式
+        <label>{{ t('recognition.method') }}
           <select v-model="method" :disabled="waiting" @change="consent = false; provider = ''">
             <option v-for="(name, key) in methods" :key="key" :value="key">{{ name }}</option>
           </select>
         </label>
-        <label v-if="choices.length > 1">辨識服務
+        <label v-if="choices.length > 1">{{ t('recognition.provider') }}
           <select v-model="provider" :disabled="waiting" @change="consent = false">
-            <option value="">請選擇</option>
-            <option v-for="item in choices" :key="item.id" :value="item.id">{{ item.id }}{{ item.external ? '（外部）' : '' }}</option>
+            <option value="">{{ t('common.choose') }}</option>
+            <option v-for="item in choices" :key="item.id" :value="item.id">{{ item.id }}{{ item.external ? t('recognition.external') : '' }}</option>
           </select>
         </label>
-        <label class="consent"><input v-model="consent" type="checkbox" :disabled="waiting"> 同意送往外部辨識服務</label>
+        <label class="consent"><input v-model="consent" type="checkbox" :disabled="waiting"> {{ t('recognition.consent') }}</label>
       </template>
-      <ElButton :loading="waiting" @click="start">{{ plain ? '讀取線索' : ticket ? '再次辨識' : '開始辨識' }}</ElButton>
-      <span class="hint">{{ plain ? '在本機讀取，不會送往外部。' : '未勾選時只使用內部服務。' }}</span>
+      <ElButton :loading="waiting" @click="start">{{ plain ? t('recognition.readClues') : ticket ? t('recognition.again') : t('recognition.start') }}</ElButton>
+      <span class="hint">{{ plain ? t('recognition.localNote') : t('recognition.internalNote') }}</span>
     </div>
-    <label v-if="earlier.length > 1 && !unfinished" class="earlier">辨識紀錄
+    <label v-if="earlier.length > 1 && !unfinished" class="earlier">{{ t('recognition.history') }}
       <select :value="ticket?.id" :disabled="waiting" @change="choose">
         <option v-for="item in earlier" :key="item.id" :value="item.id">{{ label(item) }}</option>
       </select>
     </label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div role="status">
-      <p v-if="unfinished && waiting">辨識中，可先填寫其他欄位。</p>
-      <p v-else-if="unfinished">已停止等候，辨識可能仍在進行。可直接人工輸入。</p>
-      <p v-else-if="ticket?.state === 'completed' && !keys.length">沒有找到可用線索。請改用人工輸入。</p>
-      <p v-else-if="ticket?.state === 'completed'">已辨識。請逐欄核對，按「帶入」才會填入表單。</p>
+      <p v-if="unfinished && waiting">{{ t('recognition.running') }}</p>
+      <p v-else-if="unfinished">{{ t('recognition.stopped') }}</p>
+      <p v-else-if="ticket?.state === 'completed' && !keys.length">{{ t('recognition.nothing') }}</p>
+      <p v-else-if="ticket?.state === 'completed'">{{ t('recognition.done') }}</p>
       <p v-else-if="ticket">{{ outcome(ticket) }}</p>
     </div>
-    <ElButton v-if="unfinished && waiting" @click="stop">停止等候</ElButton>
-    <ElButton v-else-if="unfinished" @click="track(follow)">繼續查看結果</ElButton>
+    <ElButton v-if="unfinished && waiting" @click="stop">{{ t('recognition.stop') }}</ElButton>
+    <ElButton v-else-if="unfinished" @click="track(follow)">{{ t('recognition.resume') }}</ElButton>
     <template v-if="ticket?.state === 'completed'">
       <div v-for="key in keys" :key="key" class="clue">
-        <label :for="id + key">{{ labels[key] }}（辨識）</label>
+        <label :for="id + key">{{ t('recognition.field', { name: labels[key] }) }}</label>
         <!-- An empty form attribute keeps Enter from submitting the case. -->
         <textarea v-if="key === 'message'" :id="id + key" v-model="found[key]" form="" rows="3" maxlength="8192" />
         <input v-else :id="id + key" v-model.trim="found[key]" form="">
-        <ElButton :disabled="!found[key] || found[key] === current[key]" :aria-label="(current[key] ? '取代' : '帶入') + labels[key]"
+        <ElButton :disabled="!found[key] || found[key] === current[key]" :aria-label="(current[key] ? t('recognition.replace') : t('recognition.use')) + labels[key]"
           @click="emit('adopt', key, found[key]!)">
-          {{ found[key] && found[key] === current[key] ? '已帶入' : current[key] ? '取代' : '帶入' }}
+          {{ found[key] && found[key] === current[key] ? t('recognition.used') : current[key] ? t('recognition.replace') : t('recognition.use') }}
         </ElButton>
-        <span v-if="current[key] && current[key] !== found[key]" class="hint">表單目前為　{{ current[key] }}</span>
+        <span v-if="current[key] && current[key] !== found[key]" class="hint">{{ t('recognition.current', { value: current[key] }) }}</span>
       </div>
     </template>
   </div>

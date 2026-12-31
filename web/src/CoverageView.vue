@@ -1,30 +1,31 @@
 <script setup lang="ts">
+import { t } from './i18n'
 import { sourceStates, type Coverage } from './detail'
 
 defineProps<{ coverage: Coverage[]; technical: boolean }>()
-const completeness = { complete: '完整', partial: '查詢不完整', unknown: '完整度未知' }
+const completeness = { get complete() { return t('coverage.complete') }, get partial() { return t('coverage.partial') }, get unknown() { return t('coverage.unknown') } }
 </script>
 
 <template>
   <div v-for="phase in coverage" :key="phase.phase" class="phase">
     <strong :class="{ gap: phase.coverage !== 'complete' }">
-      {{ phase.phase === 'candidate_search' ? '入口搜尋' : '下游查證' }} · {{ completeness[phase.coverage] }}
+      {{ phase.phase === 'candidate_search' ? t('coverage.entry') : t('coverage.downstream') }} · {{ completeness[phase.coverage] }}
     </strong>
     <template v-if="phase.phase === 'candidate_search'">
-      · 目前 {{ phase.candidateCount }} 筆候選
-      <p v-if="phase.coverage !== 'complete'">仍可能有其他操作，不能判定唯一或查無結果。</p>
-      <p v-else-if="phase.candidateCount > 1">請補問操作時間或追蹤碼後再確認候選。</p>
+      {{ t('coverage.candidates', { n: phase.candidateCount }) }}
+      <p v-if="phase.coverage !== 'complete'">{{ t('coverage.ambiguous') }}</p>
+      <p v-else-if="phase.candidateCount > 1">{{ t('coverage.ask') }}</p>
     </template>
-    <p v-else-if="phase.coverage !== 'complete'">下游紀錄有缺口，無法據此判定服務故障。</p>
+    <p v-else-if="phase.coverage !== 'complete'">{{ t('coverage.gap') }}</p>
     <template v-if="technical">
       <div v-for="source in phase.sources" :key="source.sourceId" class="source">
         <b>{{ source.sourceId }}</b> ·
         <span :class="{ gap: source.status !== 'complete' || source.truncated }">
-          {{ sourceStates[source.status] }}{{ source.truncated && source.status !== 'truncated' ? ' · 已截斷' : '' }}
+          {{ sourceStates[source.status] }}{{ source.truncated && source.status !== 'truncated' ? t('coverage.truncated') : '' }}
         </span>
-        · {{ source.hits === null ? '未取得結果' : '命中 ' + source.hits + ' 筆' }}
+        · {{ source.hits === null ? t('coverage.noResult') : t('coverage.hits', { n: source.hits }) }}
         <span v-if="source.elapsedMs != null"> · {{ source.elapsedMs }} ms</span>
-        <div v-if="source.from && source.to" class="window">查詢時間窗　{{ source.from }} 至 {{ source.to }}</div>
+        <div v-if="source.from && source.to" class="window">{{ t('coverage.window', { from: source.from, to: source.to }) }}</div>
       </div>
     </template>
   </div>

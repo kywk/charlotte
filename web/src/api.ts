@@ -1,10 +1,12 @@
+import { t } from './i18n'
+
 // docs/architecture/openapi.yaml — auth, me, systems, teams, members
 export const roles = {
-  support: '客服', support_lead: '客服主管', engineer: '工程師',
-  engineering_lead: '工程主管', reviewer: '審核人員', admin: '管理員',
+  get support() { return t('role.support') }, get support_lead() { return t('role.support_lead') }, get engineer() { return t('role.engineer') },
+  get engineering_lead() { return t('role.engineering_lead') }, get reviewer() { return t('role.reviewer') }, get admin() { return t('role.admin') },
 }
 type Role = keyof typeof roles
-export const roleNames = (items: Role[]) => items.map(role => roles[role]).join('、')
+export const roleNames = (items: Role[]) => items.map(role => roles[role]).join(t('list.separator'))
 export interface Login { tenant: string; username: string; password: string }
 export interface Session {
   tenantId: string
@@ -30,9 +32,9 @@ export class HttpError extends Error {
 
 /** Words for a request that got no usable answer, or nothing when the server did answer it. */
 export function outage(cause: unknown) {
-  if (cause instanceof HttpError) return [502, 503, 504].includes(cause.status) ? '服務暫時無法使用。' : ''
-  if (cause instanceof DOMException && cause.name === 'TimeoutError') return '等候回應逾時。'
-  return cause instanceof TypeError ? '無法連線到伺服器，請檢查網路。' : ''
+  if (cause instanceof HttpError) return [502, 503, 504].includes(cause.status) ? t('outage.unavailable') : ''
+  if (cause instanceof DOMException && cause.name === 'TimeoutError') return t('outage.timeout')
+  return cause instanceof TypeError ? t('outage.offline') : ''
 }
 
 type Refusal = 'denied' | 'missing' | 'conflict' | 'stale' | 'invalid'

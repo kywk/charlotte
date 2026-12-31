@@ -94,7 +94,7 @@ const denied = computed(() => {
 })
 const subject = computed(() => page.value ? t(pageNames[page.value]!) : route.meta.cases ? t('denied.cases') : route.meta.sources ? t('denied.sources')
   : route.meta.provider ? t('denied.provider') : t('denied.members'))
-const routeTitle = computed(() => route.meta.titleKey ? t(route.meta.titleKey as MessageKey) : (route.meta.title as string | undefined))
+const routeTitle = computed(() => route.meta.titleKey && t(route.meta.titleKey as MessageKey))
 watch(identity, () => {
   menu.value = false
   desk.$reset()
@@ -113,7 +113,7 @@ async function logout() {
   try {
     await api.logout()
   } catch {
-    session.notice = t('alert.logoutUnconfirmed')
+    session.say(() => t('alert.logoutUnconfirmed'))
   } finally {
     leaving.value = false
   }

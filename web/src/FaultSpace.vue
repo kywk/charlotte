@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { t } from './i18n'
 import type { FaultGraph, FaultNode } from './fault'
 
 const props = defineProps<{
@@ -79,11 +80,11 @@ watch([() => props.selected, () => props.spatial, () => props.nodes], centerSele
 <template>
   <div>
     <div v-if="spatial" class="controls">
-      <label>旋轉 <input type="range" min="0" max="40" v-model.number="angle"></label>
-      <label>俯角 <input type="range" min="0" max="35" v-model.number="tilt"></label>
-      <button type="button" class="reset" @click="resetView">重設視角</button>
+      <label>{{ t('fault.rotate') }} <input type="range" min="0" max="40" v-model.number="angle"></label>
+      <label>{{ t('fault.tilt') }} <input type="range" min="0" max="35" v-model.number="tilt"></label>
+      <button type="button" class="reset" @click="resetView">{{ t('fault.reset') }}</button>
     </div>
-    <div ref="viewport" class="space" tabindex="0" :aria-label="spatial ? '三維呼叫圖' : '平面呼叫圖'">
+    <div ref="viewport" class="space" tabindex="0" :aria-label="spatial ? t('fault.graph3d') : t('fault.graph2d')">
       <div class="scene" :style="{width: layout.width+'px', height: layout.height+'px'}">
         <svg width="100%" height="100%" aria-hidden="true" fill="none" stroke-width="2">
           <g v-for="(line,i) in layout.lines" :key="i" :class="line.kind">
@@ -94,15 +95,15 @@ watch([() => props.selected, () => props.spatial, () => props.nodes], centerSele
         <button v-for="n in layout.ordered" :key="n.id" :aria-pressed="selected === n.id" @click="$emit('select', n.id)"
           :data-role="n.role" :title="[n.service,n.operationId,n.attempt].filter(Boolean).join(' · ')"
           :style="{left: layout.points.get(n.id)?.x+'px',top:layout.points.get(n.id)?.y+'px',transform:'translate(-50%,-50%) scale('+layout.points.get(n.id)!.scale+')'}">
-          <strong>{{ n.service || '未知服務' }} · {{ roles[n.role] }}</strong>
-          <span>{{ n.operationId || '操作待查' }}</span>
-          <span v-if="n.attempt">第 {{ n.attempt }} 次</span>
+          <strong>{{ n.service || t('fault.unknownService') }} · {{ roles[n.role] }}</strong>
+          <span>{{ n.operationId || t('fault.unknownOperation') }}</span>
+          <span v-if="n.attempt">{{ t('fault.attempt', { n: n.attempt }) }}</span>
         </button>
       </div>
     </div>
     <div class="key">
-      <span><i></i>呼叫</span><span class="error"><i></i>錯誤傳播</span>
-      <span v-if="layout.lines.some(l=>l.kind==='async')"><i class="async"></i>非同步</span>
+      <span><i></i>{{ t('fault.link.call') }}</span><span class="error"><i></i>{{ t('fault.errorPropagation') }}</span>
+      <span v-if="layout.lines.some(l=>l.kind==='async')"><i class="async"></i>{{ t('fault.link.async') }}</span>
 
     </div>
   </div>
@@ -121,6 +122,8 @@ watch([() => props.selected, () => props.spatial, () => props.nodes], centerSele
 button { position:absolute; width:142px; padding:12px; text-align:left; color:inherit; background:var(--panel);
   border:1px solid var(--field); border-radius:9px; font:inherit; }
 button>* { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+/* The role is a status, so it wraps instead of being cut. */
+button strong { white-space:normal; overflow-wrap:anywhere; }
 button span { font-size:13px; margin-top:3px; }
 button:hover { border-color:var(--accent); }
 button[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:2px; }

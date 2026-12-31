@@ -16,8 +16,8 @@ export function useRouteFocus() {
   const { locale, t } = useI18n()
   let observer: MutationObserver | undefined
   // Titles stay in browser history, so they come from the route and never from case data.
-  watch([() => route.meta.titleKey, () => route.meta.title, locale], ([key, fallback]) => {
-    const title = key ? t(key as MessageKey) : (fallback as string | undefined)
+  watch([() => route.meta.titleKey, locale], ([key]) => {
+    const title = key && t(key as MessageKey)
     document.title = title ? `${title} · Charlotte` : 'Charlotte'
   }, { immediate: true })
   watch(() => route.path, () => {

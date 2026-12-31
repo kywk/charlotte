@@ -1,3 +1,4 @@
+import { t, useMessage } from './i18n'
 import { defineStore } from 'pinia'
 import { onScopeDispose, shallowRef } from 'vue'
 import { explain, HttpError, json, refusal } from './api'
@@ -26,9 +27,9 @@ export interface Summary {
 export interface Receipt { record: Summary; nextStep: string }
 export interface BatchResult { caseId: string; status: number; code?: string }
 export const clueLabels = {
-  traceId: '完整追蹤碼', tracePrefix: '追蹤碼前綴', errorCode: '錯誤碼',
-  occurredAt: '事發時間', originalTime: '原始時間', timeZone: '時區',
-  screen: '畫面', reference: '參考編號', service: '服務',
+  get traceId() { return t('clue.traceId') }, get tracePrefix() { return t('clue.tracePrefix') }, get errorCode() { return t('clue.errorCode') },
+  get occurredAt() { return t('clue.occurredAt') }, get originalTime() { return t('clue.originalTime') }, get timeZone() { return t('clue.timeZone') },
+  get screen() { return t('clue.page') }, get reference() { return t('clue.reference') }, get service() { return t('clue.service') },
 }
 export type Clues = Partial<Record<keyof typeof clueLabels | 'message', string>>
 export interface Intake {
@@ -58,7 +59,7 @@ export function useOperation(messages: Partial<Record<string, string>> = {}) {
   const controller = new AbortController()
   onScopeDispose(() => controller.abort())
   const busy = shallowRef(false)
-  const error = shallowRef('')
+  const error = useMessage()
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     if (busy.value || controller.signal.aborted) return
     const refocus = keepFocus()
@@ -68,15 +69,14 @@ export function useOperation(messages: Partial<Record<string, string>> = {}) {
       await action(controller.signal)
     } catch (cause) {
       if (controller.signal.aborted) return
-      const known = cause instanceof HttpError ? messages[cause.code] : undefined
-      const changed = '資料已變更或無法存取，請重新載入確認。'
-      error.value = known ?? explain(cause, {
-        denied: '權限不足，請確認登入身分。',
-        missing: changed, conflict: changed, stale: changed,
-        invalid: '請檢查輸入格式及線索是否一致。',
-        other: '無法確認操作結果，輸入內容已保留，請以相同內容重試。',
+      const known = () => cause instanceof HttpError ? messages[cause.code] : undefined
+      error.value = () => known() ?? explain(cause, {
+        denied: t('error.denied'),
+        missing: t('error.changed'), conflict: t('error.changed'), stale: t('error.changed'),
+        invalid: t('error.clues'),
+        other: t('error.keptInput'),
       })
-      if (!known && refusal(cause) === 'denied') await session.verify()
+      if (!known() && refusal(cause) === 'denied') await session.verify()
     } finally {
       busy.value = false
       void refocus()

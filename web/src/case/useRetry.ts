@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { computed, reactive, watch } from 'vue'
 import { resource } from '../detail'
 import type { CaseFile } from './useCaseFile'
@@ -21,7 +22,7 @@ export function useRetry(file: CaseFile) {
   watch(file.data, value => {
     if (!value || !draft.runId || valid()) return
     reset()
-    file.notice.value += ' 來源缺口已更新，請重新確認。'
+    file.notice.value = before => before + t('retry.changed')
   })
 
   function submit() {

@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { computed, shallowRef, triggerRef } from 'vue'
+import { computed, triggerRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { HttpError, outage } from './api'
 import { useNotices } from './notices'
 import { noticeKinds, time, type Notice } from './ops'
+import { t, useMessage } from './i18n'
 import { useFeed } from './useFeed'
 
 const notices = useNotices()
 const router = useRouter()
 const { rows, cursor, busy, error, search, more } = useFeed<Notice>('/notifications')
-const failed = shallowRef('')
+const failed = useMessage()
 const arrived = computed(() => rows.value && notices.newest && !rows.value.some(row => row.id === notices.newest))
 
 function reload() {
@@ -27,8 +28,8 @@ async function mark(item: Notice) {
     Object.assign(item, await notices.mark(item.id))
     triggerRef(rows)
   } catch (cause) {
-    failed.value = cause instanceof HttpError && cause.status === 404
-      ? '這則通知已無法存取，請重新載入。' : outage(cause) + '尚未標為已讀，請重試。'
+    failed.value = () => cause instanceof HttpError && cause.status === 404
+      ? t('notices.missing') : t('notices.markFailed', { outage: outage(cause) })
   }
 }
 
@@ -41,26 +42,26 @@ void search()
 
 <template>
   <div class="ds-head">
-    <h1 class="ds-title">通知</h1>
-    <div class="ds-actions"><ElButton :disabled="busy" @click="reload">重新載入</ElButton></div>
+    <h1 class="ds-title">{{ t('nav.notifications') }}</h1>
+    <div class="ds-actions"><ElButton :disabled="busy" @click="reload">{{ t('app.reload') }}</ElButton></div>
   </div>
   <section class="ds-panel">
-    <p role="status" class="live"><template v-if="arrived">有新的通知。<ElButton size="small" @click="reload">顯示新通知</ElButton></template></p>
+    <p role="status" class="live"><template v-if="arrived">{{ t('notices.newer') }}<ElButton size="small" @click="reload">{{ t('notices.show') }}</ElButton></template></p>
     <p v-if="failed || error" role="alert">{{ failed || error }}</p>
-    <p v-if="busy && !rows" role="status">正在讀取通知…</p>
-    <p v-else-if="rows && !rows.length">目前沒有通知。案件指派、期限將至或異常修復時，會在這裡提醒你。</p>
-    <ul v-if="rows?.length" aria-label="通知清單">
+    <p v-if="busy && !rows" role="status">{{ t('notices.loading') }}</p>
+    <p v-else-if="rows && !rows.length">{{ t('notices.none') }}</p>
+    <ul v-if="rows?.length" :aria-label="t('notices.list')">
       <li v-for="item in rows" :key="item.id" :class="{ unread: !item.read }">
         <div>
           <a :id="'notice-' + item.id" v-if="item.caseId" :href="'/cases/' + encodeURIComponent(item.caseId)"
             @click.exact.prevent="open(item)">{{ item.title }}</a>
           <span v-else :id="'notice-' + item.id" tabindex="-1">{{ item.title }}</span>
-          <p>{{ item.read ? '已讀' : '未讀' }} · {{ noticeKinds[item.kind] }} · <time :datetime="item.at">{{ time(item.at) }}</time></p>
+          <p>{{ item.read ? t('notices.read') : t('notices.unread') }} · {{ noticeKinds[item.kind] }} · <time :datetime="item.at">{{ time(item.at) }}</time></p>
         </div>
-        <ElButton v-if="!item.read" size="small" :aria-label="'將「' + item.title + '」標為已讀'" @click="mark(item)">標為已讀</ElButton>
+        <ElButton v-if="!item.read" size="small" :aria-label="t('notices.markNamed', { title: item.title })" @click="mark(item)">{{ t('notices.mark') }}</ElButton>
       </li>
     </ul>
-    <ElButton v-if="cursor" :disabled="busy" @click="more">載入更多</ElButton>
+    <ElButton v-if="cursor" :disabled="busy" @click="more">{{ t('common.more') }}</ElButton>
   </section>
 </template>
 

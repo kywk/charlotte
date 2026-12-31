@@ -309,6 +309,10 @@ test('登入頁顯示設定切換主題與語言，記住選擇並跟隨系統',
   expect(await ground()).toBe(dark)
 
   await page.getByLabel('租戶代碼').fill('demo')
+  await page.locator('#username').fill('demo')
+  await page.locator('#password').fill('synthetic')
+  await page.locator('form button[type=submit]').click()
+  await expect(page.getByRole('alert')).toContainText('登入')
   await expect(page.getByRole('group', { name: '主題' })).toHaveCount(0)
   await page.getByRole('button', { name: '顯示設定' }).click()
   const themes = page.getByRole('group', { name: '主題' })
@@ -324,10 +328,16 @@ test('登入頁顯示設定切換主題與語言，記住選擇並跟隨系統',
   await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible()
   await expect(html).toHaveAttribute('lang', 'en')
   await expect(page.locator('#tenant')).toHaveValue('demo')
+  await expect(page.locator('#username')).toHaveValue('demo')
+  // An error already on screen is translated too.
+  await expect(page.getByRole('alert')).not.toContainText(/[\u4e00-\u9fff]/)
+  await expect(page).toHaveTitle('Sign in · Charlotte')
+  expect(await page.evaluate(() => [localStorage.getItem('dogstack.locale'), localStorage.getItem('charlotte.locale')])).toEqual(['en', null])
 
   await page.reload()
+  await expect(html).toHaveAttribute('lang', 'en')
   await expect(html).toHaveAttribute('data-theme', 'light')
-  await page.getByRole('button', { name: 'Display settings' }).click()
+  await page.getByRole('button', { name: 'Display', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Light', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'System', exact: true }).click()
@@ -338,7 +348,10 @@ test('登入頁顯示設定切換主題與語言，記住選擇並跟隨系統',
   await expect(page.getByRole('group', { name: 'Theme' })).toBeHidden()
 
   // The website embeds the demo with a fixed theme, which leaves the visitor's own choice alone.
-  await page.goto('http://localhost/login?theme=light')
+  await page.goto('http://localhost/login?theme=light&lang=zh-TW')
   expect(await ground()).toBe(light)
+  await expect(html).toHaveAttribute('lang', 'zh-TW')
+  await expect(page.getByLabel('租戶代碼')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('dogstack.locale'))).toBe('en')
   expect(await page.evaluate(() => localStorage.getItem('dogstack.theme'))).toBeNull()
 })

@@ -4,6 +4,7 @@ import { ElButton } from 'element-plus'
 import type { Choice } from './api'
 import { after, duration, label, punctuality, type Bucket, type MetricCase } from './metrics'
 import { time } from './ops'
+import { t } from './i18n'
 import { useFeed } from './useFeed'
 
 const props = defineProps<{
@@ -34,27 +35,27 @@ watch(() => [props.query, props.bucket], load, { immediate: true })
 </script>
 
 <template>
-  <p v-if="error" role="alert">{{ error }} <ElButton size="small" @click="load">重試</ElButton></p>
-  <p role="status">{{ busy ? '正在讀取明細…' : visible ? '已列出 ' + visible.length + ' 件，共 ' + count + ' 件' : '' }}</p>
-  <div v-if="visible?.length" class="records" tabindex="0" role="region" aria-label="案件明細">
+  <p v-if="error" role="alert">{{ error }} <ElButton size="small" @click="load">{{ t('app.retry') }}</ElButton></p>
+  <p role="status">{{ busy ? t('metrics.loadingCases') : visible ? t('metrics.listed', { shown: visible.length, count }) : '' }}</p>
+  <div v-if="visible?.length" class="records" tabindex="0" role="region" :aria-label="t('metrics.cases')">
     <table>
-      <thead><tr><th>案件</th><th>受理時間</th><th>系統</th><th>團隊</th><th>首次回應</th><th>處理</th><th>處理時間</th><th>重開</th><th>關聯異常</th></tr></thead>
+      <thead><tr><th>{{ t('metrics.case') }}</th><th>{{ t('metrics.receivedAt') }}</th><th>{{ t('common.system') }}</th><th>{{ t('common.team') }}</th><th>{{ t('common.firstReply') }}</th><th>{{ t('common.resolution') }}</th><th>{{ t('metrics.time') }}</th><th>{{ t('action.reopen') }}</th><th>{{ t('metrics.linked') }}</th></tr></thead>
       <tbody>
         <tr v-for="row in visible" :key="row.caseId">
           <th scope="row"><RouterLink :to="'/cases/' + encodeURIComponent(row.caseId)">{{ row.number }}</RouterLink></th>
-          <td data-label="受理時間">{{ time(row.receivedAt, timeZone) }}</td>
-          <td data-label="系統">{{ nameOf(systems, row.systemId) }}</td>
-          <td data-label="團隊">{{ nameOf(teams, row.teamId) }}</td>
-          <td data-label="首次回應" :class="{ warn: row.firstReply === 'late' }">{{ punctuality[row.firstReply] }}</td>
-          <td data-label="處理" :class="{ warn: row.resolution === 'late' }">{{ punctuality[row.resolution] }}</td>
-          <td data-label="處理時間">{{ row.handlingMinutes === undefined ? '尚未解決' : duration(row.handlingMinutes) }}</td>
-          <td data-label="重開">{{ row.reopened }} 次</td>
-          <td data-label="關聯異常">{{ row.incidentIds.length }}</td>
+          <td :data-label="t('metrics.receivedAt')">{{ time(row.receivedAt, timeZone) }}</td>
+          <td :data-label="t('common.system')">{{ nameOf(systems, row.systemId) }}</td>
+          <td :data-label="t('common.team')">{{ nameOf(teams, row.teamId) }}</td>
+          <td :data-label="t('common.firstReply')" :class="{ warn: row.firstReply === 'late' }">{{ punctuality[row.firstReply] }}</td>
+          <td :data-label="t('common.resolution')" :class="{ warn: row.resolution === 'late' }">{{ punctuality[row.resolution] }}</td>
+          <td :data-label="t('metrics.time')">{{ row.handlingMinutes === undefined ? t('metrics.unresolved') : duration(row.handlingMinutes) }}</td>
+          <td :data-label="t('action.reopen')">{{ t('metrics.times', { n: row.reopened }) }}</td>
+          <td :data-label="t('metrics.linked')">{{ row.incidentIds.length }}</td>
         </tr>
       </tbody>
     </table>
   </div>
-  <ElButton v-if="cursor && !bucket" :disabled="busy" @click="more">載入更多</ElButton>
+  <ElButton v-if="cursor && !bucket" :disabled="busy" @click="more">{{ t('common.more') }}</ElButton>
 </template>
 
 <style scoped src="./records.css"></style>

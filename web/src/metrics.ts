@@ -1,4 +1,6 @@
-export const buckets = { day: '日', week: '週', month: '月' }
+import { count, t } from './i18n'
+
+export const buckets = { get day() { return t('metrics.day') }, get week() { return t('metrics.week') }, get month() { return t('metrics.month') } }
 export type Bucket = keyof typeof buckets
 export interface Metric {
   bucket: string; measure: 'first_reply' | 'resolution'
@@ -6,7 +8,7 @@ export interface Metric {
   handlingMinutes?: number; reopened?: number; resolved?: number
 }
 export interface MetricPage { paging?: { correct:number; wrong:number; undecided:number; unsent:number; p90Seconds:number|null }; items: Metric[]; nextCursor?: string; from: string; to: string; timeZone: string }
-export const punctuality = { on_time: '按時', late: '逾期', not_due: '未到期' }
+export const punctuality = { get on_time() { return t('metrics.onTime') }, get late() { return t('metrics.late') }, get not_due() { return t('metrics.notDue') } }
 export interface MetricCase {
   caseId: string; number: string; bucket: string; systemId?: string; teamId: string; receivedAt: string
   incidentIds: string[]; reopened: number; handlingMinutes?: number
@@ -41,14 +43,13 @@ export function total(spans: Iterable<Span>) {
   return all
 }
 
-export const none = '尚無可計算的案件'
 export const percent = ({ onTime, eligible }: Rate) => eligible ? onTime / eligible * 100 : undefined
 // Rounded down, so that 100% always means every case.
 export const shownPercent = (value: number) => Math.floor(value * 10 + 1e-9) / 10 + '%'
 export const average = ({ minutes, resolved }: Span) => resolved ? minutes / resolved : undefined
 export function duration(minutes: number) {
   const n = Math.round(minutes)
-  return n < 60 ? n + ' 分' : Math.floor(n / 60).toLocaleString() + ' 小時' + (n % 60 ? ' ' + n % 60 + ' 分' : '')
+  return n < 60 ? t('time.minutes', { n }) : t('metrics.hours', { n: count(Math.floor(n / 60)), rest: (n % 60 ? t('time.andMinutes', { n: n % 60 }) : '') })
 }
 
 // Bucket keys are plain dates, so they are stepped in UTC.
@@ -76,5 +77,5 @@ export function axis(keys: string[], bucket: Bucket, from: Date, to: Date, timeZ
 }
 export function label(key: string, bucket: Bucket) {
   const [year, month, day] = key.split('-').map(Number)
-  return bucket === 'month' ? year + '/' + month : month + '/' + day + (bucket === 'week' ? ' 起' : '')
+  return bucket === 'month' ? year + '/' + month : month + '/' + day + (bucket === 'week' ? t('metrics.weekFrom') : '')
 }

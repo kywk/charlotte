@@ -1,10 +1,11 @@
+import { t, useMessage } from './i18n'
 import { computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { api, refusal, type Session } from './api'
 
 export const useSession = defineStore('session', () => {
   const user = shallowRef<Session>()
-  const notice = shallowRef('')
+  const notice = useMessage()
   const checking = shallowRef(false)
   // The last check got no answer. Nothing was revoked, so work in progress stays.
   const unverified = shallowRef(false)
@@ -22,11 +23,14 @@ export const useSession = defineStore('session', () => {
   const canReview = computed(() => has('knowledge:review'))
   const canWrite = computed(() => canRead.value && user.value?.permissions.includes('cases:write'))
 
-  function set(next?: Session, message = '') {
+  function set(next?: Session, message: string | (() => string) = '') {
     user.value = next
     notice.value = message
     unverified.value = false
   }
+
+  /** Kept as a function, so what is on screen follows the language. */
+  function say(words: () => string) { notice.value = words }
 
   async function verify() {
     if (checking.value) return
@@ -41,12 +45,12 @@ export const useSession = defineStore('session', () => {
       // The server still authorizes every request, so keeping the screen grants nothing new.
       if (!denied && previous) unverified.value = true
       else set(undefined, denied
-        ? previous ? '登入已失效或帳號已停用，請重新登入。' : ''
-        : '無法確認登入狀態，請檢查連線後再試。')
+        ? previous ? () => t('session.expired') : ''
+        : () => t('session.unknown'))
     } finally {
       checking.value = false
     }
   }
 
-  return { user, notice, checking, unverified, canManage, canRead, canWrite, canReview, pages, set, verify }
+  return { user, notice, checking, unverified, canManage, canRead, canWrite, canReview, pages, set, say, verify }
 })

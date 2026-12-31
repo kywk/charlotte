@@ -4,10 +4,9 @@ import { useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import 'element-plus/theme-chalk/el-input.css'
 import { api, outage, type Login } from './api'
-import { useI18n } from './i18n'
+import { t } from './i18n'
 import { useSession } from './session'
 
-const { t, locale } = useI18n()
 const session = useSession()
 const router = useRouter()
 const form = reactive<Login>({ tenant: '', username: '', password: '' })
@@ -43,7 +42,7 @@ async function login() {
     session.set(await api[method.value](form))
     await router.replace('/')
   } catch (cause) {
-    session.notice = outage(cause) ? outage(cause) + t('login.outageSuffix') : t('login.failed')
+    session.say(() => outage(cause) ? outage(cause) + t('login.outageSuffix') : t('login.failed'))
   } finally {
     form.password = ''
     busy.value = false
@@ -64,11 +63,11 @@ function enterprise() {
     <h1>{{ t('login.heading') }}</h1>
     <p v-if="session.notice" role="alert">{{ session.notice }}</p>
     <div v-if="isDemo" class="demo-picker">
-      <label for="demo-identity">{{ locale === 'en' ? 'Demo Identity (Synthetic Data)' : '示範身分（合成資料）' }}</label>
+      <label for="demo-identity">{{ t('login.demoIdentity') }}</label>
       <select id="demo-identity" v-model="selectedIdentity" :disabled="busy" @change="applyDemoIdentity">
         <option v-for="identity in demoIdentities" :key="identity.id" :value="identity.id">{{ identity.label }}</option>
       </select>
-      <p class="demo-note">{{ locale === 'en' ? 'Select a role to populate synthetic credentials and sign in below.' : '切換角色將自動帶入對應的合成帳號，直接點擊下方登入即可體驗。' }}</p>
+      <p class="demo-note">{{ t('login.demoNote') }}</p>
     </div>
     <label for="tenant">{{ t('login.tenantLabel') }}</label>
     <ElInput id="tenant" v-model.trim="form.tenant" maxlength="128" :placeholder="t('login.tenantPlaceholder')" />

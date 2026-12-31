@@ -1,28 +1,29 @@
+import { t } from './i18n'
 import { HttpError, json } from './api'
 import type { Attachment } from './attachments'
 
 export const statuses = {
-  new: '新報案', queued: '待分派', working: '處理中', waiting: '待補資料',
-  pending_reply: '待回覆', resolved: '已解決', closed: '已結案',
+  get new() { return t('status.new') }, get queued() { return t('status.queued') }, get working() { return t('status.working') }, get waiting() { return t('status.waiting') },
+  get pending_reply() { return t('status.pending_reply') }, get resolved() { return t('status.resolved') }, get closed() { return t('status.closed') },
 }
 export const progress = {
-  waiting_clues: '等待線索', searching: '搜尋中', awaiting_candidate: '等待確認候選',
-  verifying: '查證中', analyzing: '分析中', completed: '分析完成', insufficient: '資料不足', failed: '調查失敗',
+  get waiting_clues() { return t('progress.waiting_clues') }, get searching() { return t('progress.searching') }, get awaiting_candidate() { return t('progress.awaiting_candidate') },
+  get verifying() { return t('progress.verifying') }, get analyzing() { return t('progress.analyzing') }, get completed() { return t('progress.completed') }, get insufficient() { return t('progress.insufficient') }, get failed() { return t('progress.failed') },
 }
 export const providerStates = {
-  pending: '等待送件', unknown: '無法確認受理', running: '分析中',
-  completed: '已完成', failed: '未完成', cancelled: '已取消',
+  get pending() { return t('provider.state.pending') }, get unknown() { return t('provider.state.unknown') }, get running() { return t('progress.analyzing') },
+  get completed() { return t('provider.state.completed') }, get failed() { return t('provider.state.failed') }, get cancelled() { return t('provider.state.cancelled') },
 }
 export const actions = {
-  assign: '分派', claim: '認領', transfer: '轉派', start: '開始處理', request_clues: '要求補件',
-  submit_result: '提交處理結果並交接客服', return: '退回', resolve: '標記已解決',
-  close: '結案', reopen: '重開', note: '記錄處理', reprioritize: '調整優先級',
+  get assign() { return t('action.assign') }, get claim() { return t('action.claim') }, get transfer() { return t('action.transfer') }, get start() { return t('action.start') }, get request_clues() { return t('action.request_clues') },
+  get submit_result() { return t('action.submit_result') }, get return() { return t('action.return') }, get resolve() { return t('action.resolve') },
+  get close() { return t('action.close') }, get reopen() { return t('action.reopen') }, get note() { return t('action.note') }, get reprioritize() { return t('action.reprioritize') },
 }
 export const fields = {
-  traceId: '完整追蹤碼', tracePrefix: '追蹤碼前綴（6 或 8 碼）', errorCode: '錯誤碼', message: '錯誤訊息', callerAnswer: '來電者補充',
-  occurredAt: '事發時間', originalTime: '原始時間', timeZone: '時區', screen: '操作畫面', reference: '參考編號', service: '服務',
+  get traceId() { return t('clue.traceId') }, get tracePrefix() { return t('clue.tracePrefixHint') }, get errorCode() { return t('clue.errorCode') }, get message() { return t('clue.message') }, get callerAnswer() { return t('clue.callerAnswer') },
+  get occurredAt() { return t('clue.occurredAt') }, get originalTime() { return t('clue.originalTime') }, get timeZone() { return t('clue.timeZone') }, get screen() { return t('clue.screen') }, get reference() { return t('clue.reference') }, get service() { return t('clue.service') },
 }
-export const repairs = { open: '已登記', investigating: '調查中', mitigated: '已緩解', fixed: '已修復' }
+export const repairs = { get open() { return t('incident.status.open') }, get investigating() { return t('incident.status.investigating') }, get mitigated() { return t('incident.status.mitigated') }, get fixed() { return t('incident.status.fixed') } }
 export type Action = keyof typeof actions
 type Status = keyof typeof statuses
 type Progress = keyof typeof progress
@@ -52,8 +53,8 @@ export interface CaseDetail {
   assessment?: Assessment
 }
 export const sourceStates = {
-  complete: '完整', timeout: '逾時', unavailable: '無法使用',
-  truncated: '已截斷', partial: '部分結果', unsupported: '不支援查詢',
+  get complete() { return t('coverage.complete') }, get timeout() { return t('source.state.timeout') }, get unavailable() { return t('source.state.unavailable') },
+  get truncated() { return t('source.state.truncated') }, get partial() { return t('source.state.partial') }, get unsupported() { return t('source.state.unsupported') },
 }
 export interface SourceStatus {
   sourceId: string

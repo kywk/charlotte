@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { exact } from '../clock'
 import UiIcon from '../UiIcon.vue'
+import { t } from '../i18n'
 import { progress, providerStates, type Investigation } from '../detail'
 
 const props = defineProps<{
@@ -14,42 +15,42 @@ const props = defineProps<{
   showNext: boolean
 }>()
 
-const completeness = { complete: '已查完', partial: '部分來源未查完', unknown: '完整度未知' }
+const completeness = { get complete() { return t('history.complete') }, get partial() { return t('history.partial') }, get unknown() { return t('coverage.unknown') } }
 
 const guidance = computed(() => {
   if (props.showNext) return props.run.nextStep
   if (!props.running) return ''
-  if (props.run.run.progress === 'searching') return '正在查詢日誌，比對這次操作的線索。'
-  if (props.run.run.progress === 'verifying') return '正在核對事件與可用證據。'
-  if (props.run.providerState === 'pending') return '調查資料已備妥，等待送交 AI。'
-  return '正在等待 AI 研判可能原因與後續查證建議。'
+  if (props.run.run.progress === 'searching') return t('history.searching')
+  if (props.run.run.progress === 'verifying') return t('history.verifying')
+  if (props.run.providerState === 'pending') return t('history.ready')
+  return t('history.analyzing')
 })
 
 // Rebuild from this revision's projection, never from previously visible evidence.
 const stages = computed(() => {
   const { run, coverage, providerState, selectedId, assessment } = props.run
-  const items = [{ label: '受理', result: exact(props.receivedAt), gap: false }]
+  const items = [{ label: t('event.received'), result: exact(props.receivedAt), gap: false }]
   for (const phase of coverage) {
     const entry = phase.phase === 'candidate_search'
-    const match = selectedId ? '，已確認操作' : `，${phase.candidateCount} 筆候選`
+    const match = selectedId ? t('history.confirmed') : t('history.candidates', { n: phase.candidateCount })
     items.push({
-      label: entry ? '入口日誌' : '下游日誌',
+      label: entry ? t('history.entry') : t('history.downstream'),
       result: completeness[phase.coverage] + (entry ? match : ''),
       gap: phase.coverage !== 'complete',
     })
   }
   if (providerState && run.progress !== 'verifying') {
-    let result = props.waiting ? '等待回應' : providerStates[providerState]
+    let result = props.waiting ? t('history.waiting') : providerStates[providerState]
     if (providerState === 'completed') {
-      result = assessment?.aiAssisted ? '已取得初判，仍待查證' : '本輪結束，無可顯示的初判'
+      result = assessment?.aiAssisted ? t('history.preliminary') : t('history.nothing')
     }
     items.push({
-      label: 'AI 研判', result,
+      label: t('history.ai'), result,
       gap: !props.waiting && ['unknown', 'failed', 'cancelled'].includes(providerState),
     })
   } else {
     items.push({
-      label: '自動調查', result: run.progress === 'completed' ? '調查結束' : progress[run.progress],
+      label: t('common.progress'), result: run.progress === 'completed' ? t('history.ended') : progress[run.progress],
       gap: run.progress === 'failed' || run.progress === 'insufficient',
     })
   }
@@ -62,9 +63,9 @@ const stages = computed(() => {
 <template>
   <section class="ds-panel history" aria-labelledby="investigation-history">
     <div class="heading">
-      <h2 id="investigation-history">盤查歷程</h2>
-      <small>第 {{ run.run.revision }} 版</small>
-      <progress v-if="running" aria-label="調查進行中" />
+      <h2 id="investigation-history">{{ t('history.title') }}</h2>
+      <small>{{ t('common.revision', { n: run.run.revision }) }}</small>
+      <progress v-if="running" :aria-label="t('history.running')" />
     </div>
     <ol class="stages">
       <li v-for="step in stages" :key="step.label" class="stage" :class="{ gap: step.gap }">
@@ -74,7 +75,7 @@ const stages = computed(() => {
     </ol>
     <div role="status">
       <p v-if="guidance" class="next">{{ guidance }}</p>
-      <small v-if="running">{{ failedRefresh ? '暫時無法更新，請重新載入。' : paused ? '編輯期間暫停自動更新，仍可重新載入。' : '進度會自動更新，無須重複報案。' }}</small>
+      <small v-if="running">{{ failedRefresh ? t('history.refreshFailed') : paused ? t('history.paused') : t('history.auto') }}</small>
     </div>
   </section>
 </template>

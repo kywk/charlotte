@@ -1,8 +1,9 @@
+import { t } from './i18n'
 import { roles } from './api'
 import { statuses } from './detail'
 import { categories, type Category } from './ops'
 
-export const days = { Mon: '週一', Tue: '週二', Wed: '週三', Thu: '週四', Fri: '週五', Sat: '週六', Sun: '週日' }
+export const days = { get Mon() { return t('day.Mon') }, get Tue() { return t('day.Tue') }, get Wed() { return t('day.Wed') }, get Thu() { return t('day.Thu') }, get Fri() { return t('day.Fri') }, get Sat() { return t('day.Sat') }, get Sun() { return t('day.Sun') } }
 type Day = keyof typeof days
 const priorities = ['P1', 'P2', 'P3', 'P4'] as const
 type Priority = typeof priorities[number]
@@ -39,19 +40,20 @@ const moves = ['new>queued', 'new>working', 'new>waiting', 'queued>working', 'wo
 export const moveName = (move: string) => move.split('>').map(status => statuses[status as Status]).join(' → ')
 export const movesOf = (form: Form) => Object.keys(form).filter(key => key.startsWith('reason.')).map(key => key.slice(7))
 
-export const names: Record<string, string> = {
-  timeZone: '時區', holidays: '假日', pause: '待補件時暫停計時', remindMinutes: '期限前提醒',
-  windowsMinutes: '時間窗', maxCalls: '查詢次數上限', maxRounds: '補查輪數上限', totalSeconds: '查詢總時限',
-  recognitionEnabled: '附件辨識', knowledgeRef: '向量模型',
-  ...Object.fromEntries(Object.entries(days).map(([day, name]) => ['slot.' + day, name + '工作時段'])),
-  ...Object.fromEntries(priorities.flatMap(p => [['first.' + p, p + ' 首次回應'], ['resolve.' + p, p + ' 處理']])),
-  ...Object.fromEntries(Object.entries(categories).map(([key, { name }]) => ['retention.' + key, name + '保存天數'])),
+const names: Record<string, string> = {
+  get timeZone() { return t('clue.timeZone') }, get holidays() { return t('policy.holidays') }, get pause() { return t('policy.pause') }, get remindMinutes() { return t('policy.remind') },
+  get windowsMinutes() { return t('policy.windows') }, get maxCalls() { return t('policy.maxCalls') }, get maxRounds() { return t('policy.maxRounds') }, get totalSeconds() { return t('policy.totalSeconds') },
+  get recognitionEnabled() { return t('policy.recognition') }, get knowledgeRef() { return t('policy.knowledgeRef') },
 }
-export const nameOf = (key: string) => names[key] ?? moveField(key) ?? '通知目的地 ' + key.slice('destination.'.length)
+export const nameOf = (key: string) => names[key] ?? partOf(key) ?? t('policy.destination', { id: key.slice('destination.'.length) })
 
-function moveField(key: string) {
+function partOf(key: string) {
   const [kind, move, role] = key.split('.')
-  if (kind === 'reason') return moveName(move!) + ' 須填理由'
+  if (kind === 'slot') return t('policy.slot', { day: days[move as Day] })
+  if (kind === 'first') return t('policy.first', { p: move })
+  if (kind === 'resolve') return t('policy.resolve', { p: move })
+  if (kind === 'retention') return t('policy.retention', { name: categories[move as Category].name })
+  if (kind === 'reason') return t('policy.needsReason', { move: moveName(move!) })
   if (kind === 'role') return moveName(move!) + ' ' + roles[role as Role]
 }
 const split = (text: string) => text.split(/[\s,，、]+/).filter(Boolean)
@@ -125,21 +127,21 @@ export function problems(form: Form): Record<string, string> {
   try {
     new Intl.DateTimeFormat('zh-TW', { timeZone: String(form.timeZone) })
   } catch {
-    found.timeZone = '找不到這個時區。請填寫 Asia/Taipei 這類名稱。'
+    found.timeZone = t('policy.error.zone')
   }
   let open = false
   for (const day of Object.keys(days) as Day[]) {
     const slots = split(String(form['slot.' + day])).sort()
     open ||= slots.length > 0
     if (slots.some((value, i) => !slot.test(value) || value.slice(0, 5) >= value.slice(6) || i > 0 && value.slice(0, 5) < slots[i - 1]!.slice(6)))
-      found['slot.' + day] = '請填寫 09:00-18:00 這類時段，結束須晚於開始，且時段不可重疊。'
+      found['slot.' + day] = t('policy.error.slot')
   }
-  if (!open) found['slot.Mon'] ??= '至少要有一段工作時間。'
+  if (!open) found['slot.Mon'] ??= t('policy.error.noSlot')
   const wrong = split(String(form.holidays)).find(value => !realDate(value))
-  if (wrong) found.holidays = '「' + wrong + '」不是有效日期。請填寫 2027-01-01 這類格式。'
+  if (wrong) found.holidays = t('policy.error.date', { value: wrong })
   const windows = split(String(form.windowsMinutes)).map(Number)
   if (!windows.length || windows.length > 8 || windows.some((n, i) => !Number.isInteger(n) || n < 1 || n > 1440 || i > 0 && n <= windows[i - 1]!))
-    found.windowsMinutes = '請填寫 1 到 8 個由小到大的分鐘數，每個不超過 1440。'
+    found.windowsMinutes = t('policy.error.windows')
   return found
 }
 
@@ -148,6 +150,6 @@ export function shortened(form: Form, base: Form) {
   return (Object.keys(categories) as Category[]).flatMap(key => {
     const from = base['retention.' + key], to = form['retention.' + key]
     return typeof to === 'number' && (typeof from !== 'number' || to < from)
-      ? [{ key, from: typeof from === 'number' ? from + ' 天' : '未設定', to: to + ' 天' }] : []
+      ? [{ key, from: typeof from === 'number' ? t('policy.days', { n: from }) : t('common.unset'), to: t('policy.days', { n: to }) }] : []
   })
 }

@@ -27,7 +27,7 @@ const caseIds = computed(() => [...new Set(link.ids.split(/[\s,，、]+/).filter
 const { rows, cursor, busy: listing, error: listError, search, more } = useFeed<Incident>('/incidents')
 const scope = shallowRef('active')
 const words = shallowRef('')
-const scopes = { active: '未修復', fixed: '已修復', '': '全部' }
+const scopes = { get active() { return t('incidents.active') }, get fixed() { return t('incident.status.fixed') }, get ''() { return t('common.all') } }
 function find() {
   void search({ status: scope.value, q: words.value, limit: '50' })
 }
@@ -89,7 +89,7 @@ function repair() {
 function associate() {
   if (!item.value || !caseIds.value.length || !link.reason) return
   if (caseIds.value.some(id => !/^[\w.-]{1,128}$/.test(id) || item.value?.caseIds.includes(id))) {
-    error.value = '請檢查案件識別碼，並移除已關聯的案件。'
+    error.value = () => t('incidents.error.cases')
     return
   }
   void save(resource('/incidents', item.value.id) + '/cases', {
@@ -98,7 +98,7 @@ function associate() {
 }
 
 function unlink(caseId: string) {
-  if (!item.value || !window.confirm('確定解除案件「' + caseId + '」與此異常的關聯？')) return
+  if (!item.value || !window.confirm(t('incidents.unlinkConfirm', { id: caseId }))) return
   const path = resource('/incidents', item.value.id) + '/cases'
   void save(resource(path, caseId), undefined, item.value.version, () => {}, 'DELETE')
 }
@@ -107,81 +107,81 @@ function unlink(caseId: string) {
 <template>
   <div class="detail">
     <div class="ds-head">
-      <h1 class="ds-title">系統異常</h1>
-      <div class="ds-actions"><ElButton :disabled="busy" @click="find(); reload()">重新載入</ElButton></div>
+      <h1 class="ds-title">{{ t('nav.incidents') }}</h1>
+      <div class="ds-actions"><ElButton :disabled="busy" @click="find(); reload()">{{ t('app.reload') }}</ElButton></div>
     </div>
-    <p v-if="candidateId && engineer && data">待確認案件　<RouterLink :to="'/cases/' + encodeURIComponent(candidateId)">{{ candidateId }}</RouterLink></p>
+    <p v-if="candidateId && engineer && data">{{ t('incidents.pendingCase') }}　<RouterLink :to="'/cases/' + encodeURIComponent(candidateId)">{{ candidateId }}</RouterLink></p>
     <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
-    <p v-if="error" class="flash" role="alert">{{ error }} <RouterLink v-if="selected" to="/incidents">返回清單</RouterLink></p>
-    <p v-if="busy && !data" role="status">正在讀取系統異常…</p>
+    <p v-if="error" class="flash" role="alert">{{ error }} <RouterLink v-if="selected" to="/incidents">{{ t('incidents.back') }}</RouterLink></p>
+    <p v-if="busy && !data" role="status">{{ t('incidents.loadingOne') }}</p>
     <div class="columns">
       <div>
         <section class="ds-panel">
           <div class="ds-panel-head">
-            <h2>異常清單<template v-if="rows"> · {{ rows.length }}{{ cursor ? '+' : '' }}</template></h2>
-            <RouterLink v-if="engineer && selected" :to="{ path: '/incidents', query: { caseId: candidateId } }">新增異常</RouterLink>
+            <h2>{{ t('incidents.list') }}<template v-if="rows"> · {{ rows.length }}{{ cursor ? '+' : '' }}</template></h2>
+            <RouterLink v-if="engineer && selected" :to="{ path: '/incidents', query: { caseId: candidateId } }">{{ t('incidents.new') }}</RouterLink>
           </div>
-          <form class="find" role="search" aria-label="異常" autocomplete="off" @submit.prevent="find">
-            <select v-model="scope" aria-label="修復進度篩選" @change="find">
+          <form class="find" role="search" :aria-label="t('incidents.region')" autocomplete="off" @submit.prevent="find">
+            <select v-model="scope" :aria-label="t('incidents.filter')" @change="find">
               <option v-for="(name, key) in scopes" :key="key" :value="key">{{ name }}</option>
             </select>
-            <input v-model.trim="words" type="search" maxlength="200" aria-label="搜尋標題或說明" placeholder="標題或說明">
-            <ElButton native-type="submit">搜尋</ElButton>
+            <input v-model.trim="words" type="search" maxlength="200" :aria-label="t('incidents.search')" :placeholder="t('incidents.searchHint')">
+            <ElButton native-type="submit">{{ t('nav.search') }}</ElButton>
           </form>
           <p v-if="listError && !error" role="alert">{{ listError }}</p>
-          <p v-if="listing && !rows" role="status">正在讀取清單…</p>
-          <p v-else-if="rows && !rows.length">{{ words ? '沒有符合的系統異常。' : scope === 'active' ? '目前沒有未修復的系統異常。' : '尚無系統異常。' }}</p>
+          <p v-if="listing && !rows" role="status">{{ t('incidents.loading') }}</p>
+          <p v-else-if="rows && !rows.length">{{ words ? t('incidents.noMatch') : scope === 'active' ? t('incidents.noneActive') : t('incidents.none') }}</p>
           <div class="list" :class="{ stale: listing && rows }">
             <RouterLink v-for="entry in rows" :key="entry.id" :to="{ path: '/incidents', query: { id: entry.id, caseId: candidateId } }"
               :aria-current="entry.id === selected ? 'true' : undefined">
               <b>{{ entry.title }}</b>
-              <div>{{ repairs[entry.status] }} · {{ entry.caseIds.length }} 件關聯</div>
+              <div>{{ t('incidents.linked', { state: repairs[entry.status], n: entry.caseIds.length }) }}</div>
             </RouterLink>
           </div>
-          <ElButton v-if="cursor" class="more" :disabled="listing" @click="more">載入更多</ElButton>
+          <ElButton v-if="cursor" class="more" :disabled="listing" @click="more">{{ t('common.more') }}</ElButton>
         </section>
       </div>
       <div v-if="item">
         <section class="ds-panel">
-          <small>{{ repairs[item.status] }} · 版本 {{ item.version }}</small>
+          <small>{{ t('incidents.version', { state: repairs[item.status], n: item.version }) }}</small>
           <h2>{{ item.title }}</h2>
           <p v-if="item.description">{{ item.description }}</p>
           <TabList id="incident" v-model="tab" :label="t('incident.tabs')" :tabs="tabs" />
           <TabPanel id="incident" v-model="tab" name="progress">
             <dl class="ds-facts">
-              <dt>共同原因</dt><dd>{{ item.cause || '待查證' }}</dd>
-              <dt>修復進度</dt><dd>{{ item.progress || '尚未更新' }}</dd>
-              <dt>建議回覆</dt><dd>{{ item.suggestedReply || '尚未提供' }}</dd>
+              <dt>{{ t('incidents.cause') }}</dt><dd>{{ item.cause || t('incidents.causeUnknown') }}</dd>
+              <dt>{{ t('incident.tab.progress') }}</dt><dd>{{ item.progress || t('incidents.notUpdated') }}</dd>
+              <dt>{{ t('incidents.reply') }}</dt><dd>{{ item.suggestedReply || t('incidents.notProvided') }}</dd>
             </dl>
             <form v-if="engineer" @input="update.dirty = true" @submit.prevent="repair">
               <fieldset :disabled="busy">
-                <label>修復狀態<select v-model="update.status" required>
-                  <option value="investigating">調查中</option>
-                  <option value="mitigated">已緩解</option>
-                  <option value="fixed">已修復</option>
+                <label>{{ t('incidents.status') }}<select v-model="update.status" required>
+                  <option value="investigating">{{ t('incident.status.investigating') }}</option>
+                  <option value="mitigated">{{ t('incident.status.mitigated') }}</option>
+                  <option value="fixed">{{ t('incident.status.fixed') }}</option>
                 </select></label>
-                <label>共同原因<textarea v-model.trim="update.cause" /></label>
-                <label>修復進度<textarea v-model.trim="update.progress" required /></label>
-                <label>建議回覆<textarea v-model.trim="update.suggestedReply" /></label>
-                <p>進度共用於關聯案件，回覆與結案仍須逐案處理。</p>
-                <ElButton type="primary" native-type="submit" :disabled="busy || !update.progress">更新修復進度</ElButton>
+                <label>{{ t('incidents.cause') }}<textarea v-model.trim="update.cause" /></label>
+                <label>{{ t('incident.tab.progress') }}<textarea v-model.trim="update.progress" required /></label>
+                <label>{{ t('incidents.reply') }}<textarea v-model.trim="update.suggestedReply" /></label>
+                <p>{{ t('incidents.note') }}</p>
+                <ElButton type="primary" native-type="submit" :disabled="busy || !update.progress">{{ t('incidents.save') }}</ElButton>
               </fieldset>
             </form>
           </TabPanel>
           <TabPanel id="incident" v-model="tab" name="cases">
-            <h3>關聯案件 · {{ item.caseIds.length }}</h3>
+            <h3>{{ t('incidents.linkedTitle', { n: item.caseIds.length }) }}</h3>
             <div class="list">
               <div v-for="caseId in item.caseIds" :key="caseId" class="bar">
                 <RouterLink :to="'/cases/' + encodeURIComponent(caseId)">{{ caseId }}</RouterLink>
-                <ElButton v-if="engineer" size="small" :disabled="busy" @click="unlink(caseId)">解除關聯</ElButton>
+                <ElButton v-if="engineer" size="small" :disabled="busy" @click="unlink(caseId)">{{ t('incidents.unlink') }}</ElButton>
               </div>
             </div>
             <form v-if="engineer" @submit.prevent="associate">
               <fieldset :disabled="busy">
-                <label>案件識別碼（以逗號或換行分隔）<textarea v-model.trim="link.ids" rows="3" required /></label>
-                <label>關聯原因<textarea v-model.trim="link.reason" required /></label>
+                <label>{{ t('incidents.caseIds') }}<textarea v-model.trim="link.ids" rows="3" required /></label>
+                <label>{{ t('incidents.linkReason') }}<textarea v-model.trim="link.reason" required /></label>
                 <ElButton type="primary" native-type="submit" :disabled="busy || !caseIds.length || !link.reason">
-                  確認關聯 {{ caseIds.length }} 件
+                  {{ t('incidents.link', { n: caseIds.length }) }}
                 </ElButton>
               </fieldset>
             </form>
@@ -190,12 +190,12 @@ function unlink(caseId: string) {
       </div>
       <div v-else-if="engineer && data && !selected">
         <section class="ds-panel">
-          <h2>登記系統異常</h2>
+          <h2>{{ t('incidents.register') }}</h2>
           <form @submit.prevent="register">
             <fieldset :disabled="busy">
-              <label>異常標題<input v-model.trim="create.title" required /></label>
-              <label>影響範圍與說明<textarea v-model.trim="create.description" rows="4" /></label>
-              <ElButton type="primary" native-type="submit" :disabled="busy || !create.title">登記異常</ElButton>
+              <label>{{ t('incidents.title') }}<input v-model.trim="create.title" required /></label>
+              <label>{{ t('incidents.impact') }}<textarea v-model.trim="create.description" rows="4" /></label>
+              <ElButton type="primary" native-type="submit" :disabled="busy || !create.title">{{ t('incidents.submit') }}</ElButton>
             </fieldset>
           </form>
         </section>

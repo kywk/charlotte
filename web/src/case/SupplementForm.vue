@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ElButton } from 'element-plus'
 import { exact } from '../clock'
 import { fields, type Investigation } from '../detail'
+import { t } from '../i18n'
 import type { SupplementDraft } from './useSupplement'
 
 const draft = defineModel<SupplementDraft>({ required: true })
@@ -14,28 +15,27 @@ const prefixPattern = String.raw`(?:\S{6}|\S{8})`
 
 <template>
   <section class="ds-panel">
-    <h2 id="supplement" tabindex="-1">補件與確認候選</h2>
-    <p v-if="run">目前調查 · 第 {{ run.run.revision }} 版</p>
+    <h2 id="supplement" tabindex="-1">{{ t('supplement.title') }}</h2>
+    <p v-if="run">{{ t('supplement.current', { n: run.run.revision }) }}</p>
     <form @submit.prevent="emit('submit')">
       <fieldset :disabled="busy || running">
-        <label v-if="candidates.length">候選操作
+        <label v-if="candidates.length">{{ t('supplement.candidate') }}
           <select v-model="draft.candidateId" @change="draft.previousRunId = runId || ''">
-            <option value="">僅補件</option>
+            <option value="">{{ t('supplement.cluesOnly') }}</option>
             <option v-for="(item, index) in candidates" :key="item.id" :value="item.id">
-              候選 {{ index + 1 }} ·
-              {{ exact(item.at) }} · 相差 {{ item.offsetSeconds }} 秒 · {{ item.basis?.join('、') }}
+              {{ t('supplement.option', { n: index + 1, at: exact(item.at), seconds: item.offsetSeconds, basis: item.basis?.join(t('list.separator')) }) }}
             </option>
           </select>
         </label>
-        <p v-if="draft.candidateId">只確認所選候選，不會送出其他線索。</p>
+        <p v-if="draft.candidateId">{{ t('supplement.onlyCandidate') }}</p>
         <div v-else class="clues">
           <label v-for="(name, key) in fields" :key="key">{{ name }}
             <input v-model.trim="draft.clues[key]" :type="key === 'occurredAt' ? 'datetime-local' : 'text'"
               :pattern="key === 'tracePrefix' ? prefixPattern : undefined" />
           </label>
         </div>
-        <label>{{ draft.candidateId ? '確認原因' : '補件原因' }}<textarea v-model.trim="draft.reason" required /></label>
-        <ElButton type="primary" native-type="submit" :disabled="busy || !draft.reason">{{ draft.candidateId ? '確認候選' : '送出調查' }}</ElButton>
+        <label>{{ draft.candidateId ? t('supplement.confirmReason') : t('supplement.reason') }}<textarea v-model.trim="draft.reason" required /></label>
+        <ElButton type="primary" native-type="submit" :disabled="busy || !draft.reason">{{ draft.candidateId ? t('supplement.confirm') : t('supplement.submit') }}</ElButton>
       </fieldset>
     </form>
   </section>
@@ -43,6 +43,6 @@ const prefixPattern = String.raw`(?:\S{6}|\S{8})`
 
 <style scoped src="../detail.css"></style>
 <style scoped>
-.clues { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 0 12px; }
+.clues { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 0 12px; align-items: end; }
 .clues label { margin: 6px 0; min-width: 0; }
 </style>

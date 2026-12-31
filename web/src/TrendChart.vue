@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n'
 import { computed, onMounted, onScopeDispose, shallowRef, useTemplateRef } from 'vue'
 
 const props = defineProps<{
@@ -42,7 +43,7 @@ const marks = computed(() => {
   const every = Math.ceil(props.labels.length / Math.max(2, Math.floor((width.value - left) / 80)))
   return props.labels.flatMap((name, i) => i % every ? [] : [{ i, name }])
 })
-const shown = (value?: number) => value === undefined ? '無資料' : props.format(value)
+const shown = (value?: number) => value === undefined ? t('metrics.noData') : props.format(value)
 
 function point(event: PointerEvent) {
   const at = (event.clientX - box.value!.getBoundingClientRect().left - left) / (width.value - left - right)
@@ -68,7 +69,7 @@ function move(event: KeyboardEvent) {
       <span v-for="line in series.length > 1 ? series : []" :key="line.name" class="key">
         <i :style="{ background: line.color }" aria-hidden="true"></i>{{ line.name }}</span>
     </figcaption>
-    <div ref="box" class="plot" tabindex="0" role="group" :aria-label="title + '趨勢圖，以左右鍵逐期查看，數值同下方區間統計'"
+    <div ref="box" class="plot" tabindex="0" role="group" :aria-label="t('metrics.chartHint', { title })"
       @pointermove="point" @pointerdown="point" @pointerleave="active = undefined"
       @keydown="move" @focus="active ??= labels.length - 1" @blur="active = undefined">
       <svg :width="width" :height="height" aria-hidden="true">

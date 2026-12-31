@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef } from 'vue'
+import { t } from './i18n'
 import { sourceStates, type Analysis, type Evidence, type Coverage } from './detail'
 
 const props = defineProps<{ evidence: Evidence[]; coverage: Coverage[]; analysis?: Analysis }>()
-const deploymentStates = { complete: '已確認', ambiguous_version: '版本並存', snapshot_not_ready: '尚無正式快照' }
+const deploymentStates = { get complete() { return t('case.confirmed') }, get ambiguous_version() { return t('evidence.version.ambiguous') }, get snapshot_not_ready() { return t('evidence.version.noSnapshot') } }
+// The service answers with these four words.
+const levels = { get 高() { return t('evidence.level.high') }, get 中() { return t('evidence.level.medium') }, get 低() { return t('evidence.level.low') }, get 證據不足() { return t('evidence.level.insufficient') } }
 const selectedId = shallowRef('')
 const service = shallowRef('')
 const byId = computed(() => new Map(props.evidence.map(item => [item.id, item])))
@@ -50,17 +53,17 @@ function focusEvent(node: Evidence) {
   selectedId.value = node.id
 }
 
-const names = { event: '事件', location: '程式位置', deployment: '部署', link: '關聯' }
+const names = { get event() { return t('evidence.kind.event') }, get location() { return t('evidence.kind.location') }, get deployment() { return t('evidence.kind.deployment') }, get link() { return t('evidence.kind.link') } }
 const cite = (id: string) => {
   const item = byId.value.get(id)
-  return item ? `${names[item.kind]} · ${item.service || '未知服務'} · ${item.summary}` : id
+  return item ? `${names[item.kind]} · ${item.service || t('fault.unknownService')} · ${item.summary}` : id
 }
 const statements = computed(() => {
   const { facts = [], impact } = props.analysis ?? {}
-  return [...facts.map(fact => ({ label: '事實', fact })), ...(impact ? [{ label: '影響範圍', fact: impact }] : [])]
+  return [...facts.map(fact => ({ label: t('evidence.fact'), fact })), ...(impact ? [{ label: t('evidence.impact'), fact: impact }] : [])]
 })
 const findings = computed(() => props.analysis?.hypotheses.map(item => ({
-  item, sides: [{ label: '支持證據', ids: item.support }, { label: '反對證據', ids: item.against }],
+  item, sides: [{ label: t('evidence.support'), ids: item.support }, { label: t('evidence.against'), ids: item.against }],
 })) ?? [])
 
 // A location is only listed under the event it belongs to.
@@ -77,60 +80,60 @@ async function openCitation(id: string) {
 </script>
 
 <template>
-  <section v-if="analysis" class="ds-panel" aria-label="分析結果">
-    <h2>分析結果 · 初步研判</h2>
+  <section v-if="analysis" class="ds-panel" :aria-label="t('evidence.analysis')">
+    <h2>{{ t('evidence.analysisTitle') }}</h2>
     <p>{{ analysis.summary }}</p>
-    <h3>事實</h3>
-    <p v-if="!statements.length">尚無可引用的事實。</p>
+    <h3>{{ t('evidence.facts') }}</h3>
+    <p v-if="!statements.length">{{ t('evidence.noFacts') }}</p>
     <article v-for="({ label, fact }, index) in statements" :key="index">
       <div>{{ label }}　{{ fact.statement }}</div>
       <div class="citations">
         <button v-for="id in fact.evidenceIds" :key="id" @click="openCitation(id)">{{ cite(id) }}</button>
       </div>
     </article>
-    <h3>原因假設</h3>
-    <p v-if="!findings.length">證據不足，尚無可引用的假設。</p>
+    <h3>{{ t('evidence.hypotheses') }}</h3>
+    <p v-if="!findings.length">{{ t('evidence.noHypotheses') }}</p>
     <article v-for="({ item, sides }, index) in findings" :key="index">
       <strong>{{ item.cause }}</strong>
-      <div>信心　{{ item.confidence }}　疑似系統　{{ item.suspectedSystem }}</div>
-      <div>判斷依據　{{ item.basis }}</div>
-      <div v-if="item.counterpoint">反證說明　{{ item.counterpoint }}</div>
+      <div>{{ t('evidence.confidence', { level: levels[item.confidence] ?? item.confidence, system: item.suspectedSystem }) }}</div>
+      <div>{{ t('evidence.basis', { text: item.basis }) }}</div>
+      <div v-if="item.counterpoint">{{ t('evidence.counterpoint', { text: item.counterpoint }) }}</div>
       <template v-for="{ label, ids } in sides" :key="label">
-        <div>{{ label }}<template v-if="!ids.length">　尚未提供</template></div>
+        <div>{{ label }}<template v-if="!ids.length">　{{ t('evidence.notProvided') }}</template></div>
         <div class="citations">
           <button v-for="id in ids" :key="id" @click="openCitation(id)">{{ cite(id) }}</button>
         </div>
       </template>
     </article>
     <template v-if="analysis.gaps.length">
-      <h3>待補資料</h3>
+      <h3>{{ t('evidence.gaps') }}</h3>
       <ul><li v-for="gap in analysis.gaps" :key="gap">{{ gap }}</li></ul>
     </template>
     <template v-if="analysis.nextSteps.length">
-      <h3>處理建議</h3>
+      <h3>{{ t('evidence.steps') }}</h3>
       <ul><li v-for="step in analysis.nextSteps" :key="step">{{ step }}</li></ul>
     </template>
   </section>
   <section class="ds-panel">
-    <h2>服務呼叫圖</h2>
-    <p v-if="!events.length">尚無可查核的事件。</p>
+    <h2>{{ t('evidence.graph') }}</h2>
+    <p v-if="!events.length">{{ t('evidence.noEvents') }}</p>
     <div v-for="{ item, nodes, inferred } in links" :key="item.id" class="edge">
       <div class="nodes" :class="{ inferred }">
         <button v-for="node in nodes" :key="node.id" :aria-pressed="selected?.id === node.id"
-          @click="openCitation(node.id)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
+          @click="openCitation(node.id)">{{ node.service || t('fault.unknownService') }} · {{ node.id }}</button>
       </div>
       <div v-if="item.kind === 'link' && item.basis">{{ item.summary }}</div>
-      <div>{{ inferred ? '推測路徑，待查證' : '關聯依據' }} · {{ item.basis || item.summary }}</div>
-      <div v-if="nodes.length < 2">缺少關聯端點</div>
+      <div>{{ inferred ? t('evidence.inferred') : t('evidence.linkBasis') }} · {{ item.basis || item.summary }}</div>
+      <div v-if="nodes.length < 2">{{ t('evidence.missingEnd') }}</div>
     </div>
     <div class="isolated">
       <button v-for="node in isolated" :key="node.id" :aria-pressed="selected?.id === node.id"
-        @click="openCitation(node.id)">{{ node.service || '未知服務' }} · {{ node.id }}</button>
+        @click="openCitation(node.id)">{{ node.service || t('fault.unknownService') }} · {{ node.id }}</button>
     </div>
-    <h2 id="timeline" tabindex="-1">事件時間線</h2>
-    <label>篩選服務
+    <h2 id="timeline" tabindex="-1">{{ t('evidence.timeline') }}</h2>
+    <label>{{ t('evidence.filterService') }}
       <select v-model="service">
-        <option value="">全部服務</option>
+        <option value="">{{ t('evidence.allServices') }}</option>
         <option v-for="name in services" :key="name">{{ name }}</option>
       </select>
     </label>
@@ -142,62 +145,62 @@ async function openCitation(id: string) {
       </li>
     </ol>
     <div v-if="selected" aria-live="polite">
-      <h3 :id="'evidence-' + selected.id" tabindex="-1">事件證據 · {{ selected.id }}</h3>
-      <b>{{ selected.service || '未知服務' }} · 事件時間　{{ selected.at || '未提供' }}</b>
+      <h3 :id="'evidence-' + selected.id" tabindex="-1">{{ t('evidence.event', { id: selected.id }) }}</h3>
+      <b>{{ t('evidence.eventAt', { service: selected.service || t('fault.unknownService'), at: selected.at || t('evidence.absent') }) }}</b>
       <p>{{ selected.summary }}</p>
-      <p v-if="selected.basis">辨識依據　{{ selected.basis }}</p>
+      <p v-if="selected.basis">{{ t('evidence.identified', { text: selected.basis }) }}</p>
       <div v-for="{ phase, source } in selectedSources" :key="phase + ':' + source.sourceId">
-        {{ phase === 'downstream' ? '下游' : '入口' }} · {{ source.sourceId }} · {{ sourceStates[source.status] }}
+        {{ phase === 'downstream' ? t('evidence.downstream') : t('evidence.entry') }} · {{ source.sourceId }} · {{ sourceStates[source.status] }}
       </div>
-      <div v-if="!selectedSources.length && selected.sourceIds?.length">來源　{{ selected.sourceIds.join('、') }}</div>
+      <div v-if="!selectedSources.length && selected.sourceIds?.length">{{ t('evidence.source', { sources: selected.sourceIds.join(t('list.separator')) }) }}</div>
       <ul>
         <li v-for="origin in selected.origins" :key="JSON.stringify(origin)">
-          {{ origin.sourceId }} · 索引 {{ origin.index }} · 文件 {{ origin.documentId }}
-          <div>原始時間　{{ origin.originalTime }}</div>
+          {{ t('evidence.origin', { source: origin.sourceId, index: origin.index, document: origin.documentId }) }}
+          <div>{{ t('evidence.originalTime', { at: origin.originalTime }) }}</div>
         </li>
       </ul>
-      <h3>事發版本候選</h3>
-      <p v-if="!deployments.length">尚無可查證的部署紀錄。</p>
+      <h3>{{ t('evidence.versions') }}</h3>
+      <p v-if="!deployments.length">{{ t('evidence.noDeployment') }}</p>
       <article v-for="{ id, summary, basis, deployment, at } in deployments" :key="id">
         <strong>{{ summary }}</strong> · {{ id }}
-        <div v-if="at">證據時間　{{ at }}</div>
+        <div v-if="at">{{ t('evidence.at', { at }) }}</div>
         <template v-if="deployment">
-          <div>部署狀態　{{ deploymentStates[deployment.status] }}</div>
-          <div>部署時段　{{ deployment.startedAt || '起始時間未知' }} 至 {{ deployment.endedAt || '結束時間未提供' }}</div>
-          <div>Commit　{{ deployment.commit || '未確認' }}</div>
-          <div v-if="deployment.release">發行版本　{{ deployment.release }}</div>
-          <div v-if="deployment.instance">實例　{{ deployment.instance }}</div>
-          <div v-if="deployment.artifact">建置產物　{{ deployment.artifact }}</div>
+          <div>{{ t('evidence.deployState', { state: deploymentStates[deployment.status] }) }}</div>
+          <div>{{ t('evidence.deployPeriod', { from: deployment.startedAt || t('evidence.noStart'), to: deployment.endedAt || t('evidence.noEnd') }) }}</div>
+          <div>Commit　{{ deployment.commit || t('evidence.unconfirmed') }}</div>
+          <div v-if="deployment.release">{{ t('evidence.release', { name: deployment.release }) }}</div>
+          <div v-if="deployment.instance">{{ t('evidence.instance', { name: deployment.instance }) }}</div>
+          <div v-if="deployment.artifact">{{ t('evidence.artifact', { name: deployment.artifact }) }}</div>
         </template>
-        <div v-if="basis">版本依據　{{ basis }}</div>
+        <div v-if="basis">{{ t('evidence.versionBasis', { text: basis }) }}</div>
       </article>
-      <h3>程式位置</h3>
-      <p v-if="!locations.length">尚無可查證的程式位置。</p>
-      <p v-else>靜態分析只指出可能路徑，實際是否執行仍待查證。</p>
+      <h3>{{ t('evidence.kind.location') }}</h3>
+      <p v-if="!locations.length">{{ t('evidence.noLocation') }}</p>
+      <p v-else>{{ t('evidence.static') }}</p>
       <article v-for="{ id, summary, basis, location, at } in locations" :id="'evidence-' + id" :key="id" tabindex="-1">
         <strong>{{ summary }}</strong> · {{ id }}
-        <div v-if="at">證據時間　{{ at }}</div>
+        <div v-if="at">{{ t('evidence.at', { at }) }}</div>
         <template v-if="location">
           <div>{{ location.service }} · Commit　{{ location.commit }}</div>
           <code>{{ location.file }}<template v-if="location.line != null">:{{ location.line }}</template> {{ location.symbol }}</code>
           <details>
-            <summary>快照參照與摘要</summary>
+            <summary>{{ t('evidence.snapshot') }}</summary>
             <div>{{ location.snapshotRef }}</div>
             <code>{{ location.digest }}</code>
           </details>
         </template>
-        <div v-if="basis">定位依據　{{ basis }}</div>
+        <div v-if="basis">{{ t('evidence.locationBasis', { text: basis }) }}</div>
       </article>
-      <h3>相關假設與反證</h3>
-      <p v-if="deployments.some(item => item.deployment?.status === 'ambiguous_version')">同時有其他版本提供服務。請比對事件的實例或建置產物，才能確認是哪一版。</p>
-      <p v-else-if="locations.some(item => item.basis?.includes('raises'))">若執行軌跡顯示沒有進入拋錯分支，就能排除該位置。請核對同一請求的堆疊。</p>
-      <p v-else-if="!hypotheses.length">尚無引用此事件或相關證據的假設。</p>
+      <h3>{{ t('evidence.related') }}</h3>
+      <p v-if="deployments.some(item => item.deployment?.status === 'ambiguous_version')">{{ t('evidence.otherVersions') }}</p>
+      <p v-else-if="locations.some(item => item.basis?.includes('raises'))">{{ t('evidence.disprove') }}</p>
+      <p v-else-if="!hypotheses.length">{{ t('evidence.noRelated') }}</p>
       <article v-for="(item, index) in hypotheses" :key="index">
-        <strong>{{ item.cause }}</strong> · 信心 {{ item.confidence }}
-        <div>假設依據　{{ item.basis }}</div>
-        <div v-if="item.counterpoint">反證說明　{{ item.counterpoint }}</div>
-        <div v-for="id in item.against" :key="id">反證　{{ id }} · {{ byId.get(id)?.summary || '無可讀摘要' }}</div>
-        <div v-if="!item.against.length && !item.counterpoint">尚未提供反證。</div>
+        <strong>{{ item.cause }}</strong> {{ t('evidence.withConfidence', { level: levels[item.confidence] ?? item.confidence }) }}
+        <div>{{ t('evidence.hypothesisBasis', { text: item.basis }) }}</div>
+        <div v-if="item.counterpoint">{{ t('evidence.counterpoint', { text: item.counterpoint }) }}</div>
+        <div v-for="id in item.against" :key="id">{{ t('evidence.counterItem', { id, text: byId.get(id)?.summary || t('evidence.noSummary') }) }}</div>
+        <div v-if="!item.against.length && !item.counterpoint">{{ t('evidence.noCounter') }}</div>
       </article>
     </div>
   </section>

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { computed, reactive, watch } from 'vue'
 import type { Clues } from '../detail'
 import type { CaseFile } from './useCaseFile'
@@ -18,7 +19,7 @@ export function useSupplement(file: CaseFile) {
   watch(file.data, value => {
     if (!value || !draft.candidateId || valid()) return
     draft.candidateId = draft.previousRunId = ''
-    file.notice.value += ' 原候選已失效，請重新確認調查結果。'
+    file.notice.value = before => before + t('supplement.expired')
   })
 
   function submit() {
@@ -28,7 +29,7 @@ export function useSupplement(file: CaseFile) {
     const endpoint = file.path.value + '/investigations'
     if (candidateId) {
       if (!valid()) {
-        file.error.value = '調查已更新，請重新選擇候選。'
+        file.error.value = () => t('supplement.changed')
         return
       }
       void file.save(endpoint, { previousRunId, candidateId, reason }, record.version, reset)
@@ -36,7 +37,7 @@ export function useSupplement(file: CaseFile) {
     }
     const clues = Object.fromEntries(Object.entries(draft.clues).filter(([, value]) => value))
     if (!Object.keys(clues).length) {
-      file.error.value = '請提供至少一項線索或確認候選。'
+      file.error.value = () => t('supplement.empty')
       return
     }
     if (clues.occurredAt) clues.occurredAt = new Date(clues.occurredAt).toISOString()

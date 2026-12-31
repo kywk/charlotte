@@ -5,12 +5,11 @@ import 'element-plus/theme-chalk/el-button.css'
 import './style.css'
 import './dogstack.css'
 import App from './App.vue'
-import { initLocale, t } from './i18n'
+import { t } from './i18n'
 import { createPages, preload, warm } from './router'
 import { useSession } from './session'
 import { api } from './api'
 
-initLocale()
 const app = createApp(App).use(createPinia())
 const session = useSession()
 
@@ -24,7 +23,7 @@ async function start() {
       if (!code || !state) throw new Error()
       session.set(await api.callback(code, state))
     } catch {
-      session.set(undefined, t('alert.oidcIncomplete'))
+      session.set(undefined, () => t('alert.oidcIncomplete'))
     } finally {
       history.replaceState(null, '', '/')
     }

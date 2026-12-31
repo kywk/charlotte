@@ -1,3 +1,4 @@
+import { t, useMessage } from './i18n'
 import { onScopeDispose, shallowRef } from 'vue'
 import { explain, json, refusal } from './api'
 import { useSession } from './session'
@@ -46,8 +47,8 @@ export function useSources() {
   const rows = shallowRef<Row[]>([])
   const editing = shallowRef<Source | null>()
   const busy = shallowRef(false)
-  const error = shallowRef('')
-  const notice = shallowRef('')
+  const error = useMessage()
+  const notice = useMessage()
   let pending: { request: string; key: string } | undefined
 
   async function run(action: () => Promise<void>) {
@@ -63,12 +64,11 @@ export function useSources() {
         rows.value = []
         editing.value = undefined
       }
-      const changed = '來源資料可能已變更，請重新載入後再試。'
-      error.value = explain(cause, {
-        denied: '無權操作日誌來源，請確認目前權限。',
-        missing: changed, conflict: changed, stale: changed,
-        invalid: '請核對來源設定、欄位對照及部署白名單。',
-        other: '無法確認操作結果，請檢查連線後重試或重新載入。',
+      error.value = () => explain(cause, {
+        denied: t('sources.error.denied'),
+        missing: t('sources.error.changed'), conflict: t('sources.error.changed'), stale: t('sources.error.changed'),
+        invalid: t('sources.error.invalid'),
+        other: t('sources.error.other'),
       })
       if (denied) await session.verify()
     } finally {
@@ -113,12 +113,12 @@ export function useSources() {
       pending = undefined
       rows.value = [saved, ...rows.value.filter(item => item.id !== saved.id)]
       editing.value = undefined
-      notice.value = '已儲存「' + saved.name + '」。'
+      notice.value = () => t('sources.saved', { name: saved.name })
     })
   }
 
   function disable(row: Row) {
-    if (window.confirm('確定停用「' + row.name + '」？')) return write({ enabled: false }, row)
+    if (window.confirm(t('sources.disableConfirm', { name: row.name }))) return write({ enabled: false }, row)
   }
 
   function test(row: Row) {
@@ -126,8 +126,10 @@ export function useSources() {
       const result = await json<Check>(resource(row) + '/test', {
         signal, method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
       })
-      const elapsed = result.elapsedMs == null ? '' : '（' + result.elapsedMs + ' ms）'
-      const message = '「' + row.name + '」連線測試' + (result.ok ? '成功' : '失敗') + elapsed + '　' + result.message
+      const message = () => t(result.ok ? 'sources.testOk' : 'sources.testFailed', {
+        name: row.name, message: result.message,
+        elapsed: result.elapsedMs == null ? '' : t('sources.elapsed', { n: result.elapsedMs }),
+      })
       if (result.ok) notice.value = message
       else error.value = message
     })

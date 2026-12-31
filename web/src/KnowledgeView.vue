@@ -5,10 +5,11 @@ import { ElButton } from 'element-plus'
 import { json } from './api'
 import ArticleView from './ArticleView.vue'
 import type { Page } from './desk'
-import { articleStates, caution, type Article } from './knowledge'
+import { articleStates, type Article } from './knowledge'
 import { useDetail } from './useDetail'
 import { useSession } from './session'
 import TabList from './TabList.vue'
+import { t } from './i18n'
 import { tabId } from './tabs'
 
 type Scope = Article['status'] | 'mine'
@@ -16,8 +17,8 @@ const route = useRoute()
 const session = useSession()
 const selected = computed(() => typeof route.query.id === 'string' ? route.query.id : '')
 const scopes: Partial<Record<Scope, string>> = session.canReview
-  ? { proposed: '待審', approved: '已核准', rejected: '已駁回', withdrawn: '已撤回' }
-  : { approved: '可參考案例', mine: '我的提案' }
+  ? { get proposed() { return t('knowledge.tab.proposed') }, get approved() { return t('article.status.approved') }, get rejected() { return t('article.status.rejected') }, get withdrawn() { return t('article.status.withdrawn') } }
+  : { get approved() { return t('knowledge.tab.reference') }, get mine() { return t('knowledge.tab.mine') } }
 const tabs = Object.entries(scopes).map(([key, label]) => ({ key, label }))
 const scope = shallowRef<Scope>(session.canReview ? 'proposed' : 'approved')
 const text = shallowRef('')
@@ -49,9 +50,9 @@ async function load(signal: AbortSignal) {
 
 // The search text stays in memory and never enters the address bar.
 const { data, busy, error, reload } = useDetail(() => JSON.stringify([scope.value, query.value]), load, () => {},
-  { 400: '搜尋文字請在 200 字以內。' })
-const empty = computed(() => query.value ? '沒有符合的案例。請依本案證據繼續查證。'
-  : scope.value === 'proposed' ? '目前沒有待審案例。' : scope.value === 'mine' ? '尚未提出案例。可在已解決或結案的案件中提出。' : '尚無案例。')
+  { get 400() { return t('knowledge.error.query') } })
+const empty = computed(() => query.value ? t('knowledge.noMatch')
+  : scope.value === 'proposed' ? t('knowledge.noneToReview') : scope.value === 'mine' ? t('knowledge.noneMine') : t('knowledge.none'))
 
 function search() {
   if (query.value === text.value) void reload()
@@ -85,29 +86,29 @@ async function more() {
 
 <template>
   <div class="detail">
-    <div class="ds-head"><h1 class="ds-title">知識庫</h1><p class="ds-lead">{{ caution }}</p></div>
-    <TabList id="articles" :model-value="scope" label="案例範圍" :tabs="tabs" panel="articles-panel" @update:model-value="choose($event as Scope)" />
+    <div class="ds-head"><h1 class="ds-title">{{ t('nav.knowledge') }}</h1><p class="ds-lead">{{ t('article.caution') }}</p></div>
+    <TabList id="articles" :model-value="scope" :label="t('knowledge.scope')" :tabs="tabs" panel="articles-panel" @update:model-value="choose($event as Scope)" />
     <div class="columns">
       <section id="articles-panel" class="ds-panel" role="tabpanel" :aria-labelledby="tabId('articles', scope)">
         <div v-if="scope !== 'mine'" role="search">
           <form class="find" autocomplete="off" @submit.prevent="search">
-            <label>搜尋症狀、錯誤碼或解法<input v-model.trim="text" type="search" maxlength="200" enterkeyhint="search"></label>
-            <ElButton native-type="submit">搜尋</ElButton>
+            <label>{{ t('knowledge.search') }}<input v-model.trim="text" type="search" maxlength="200" enterkeyhint="search"></label>
+            <ElButton native-type="submit">{{ t('nav.search') }}</ElButton>
           </form>
         </div>
-        <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
-        <p role="status">{{ data ? data.items.length ? data.items.length + (data.more ? ' 筆以上' : ' 筆') : empty : busy ? '正在讀取案例…' : '' }}</p>
+        <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">{{ t('app.reload') }}</ElButton></p>
+        <p role="status">{{ data ? data.items.length ? t(data.more ? 'knowledge.countMore' : 'knowledge.count', { n: data.items.length }) : empty : busy ? t('article.loadingList') : '' }}</p>
         <ul v-if="data?.items.length" class="list">
           <li v-for="item in data.items" :key="item.id">
             <RouterLink :to="{ path: '/knowledge', query: { id: item.id } }" :aria-current="item.id === selected ? 'true' : undefined">
               <b>{{ item.title }}</b>
               <span v-if="scope === 'mine'" class="state">{{ articleStates[item.status] }}</span>
               <span class="excerpt">{{ item.symptoms }}</span>
-              <span v-if="scope === 'mine' && item.reviewReason">審核理由　{{ item.reviewReason }}</span>
+              <span v-if="scope === 'mine' && item.reviewReason">{{ t('knowledge.reason', { text: item.reviewReason }) }}</span>
             </RouterLink>
           </li>
         </ul>
-        <ElButton v-if="data?.more" :disabled="busy || loadingMore" :loading="loadingMore" @click="more">載入更多</ElButton>
+        <ElButton v-if="data?.more" :disabled="busy || loadingMore" :loading="loadingMore" @click="more">{{ t('common.more') }}</ElButton>
       </section>
       <ArticleView v-if="selected" :id="selected" @changed="reload()" />
     </div>

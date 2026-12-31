@@ -1,3 +1,4 @@
+import { t, useMessage } from './i18n'
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { json, refusal, request } from './api'
@@ -6,7 +7,7 @@ import { useSession } from './session'
 
 // Mirrors the server's list. Number and summary share one cell and cannot be hidden.
 export const columns = {
-  number: '案號', summary: '摘要', priority: '優先級', owner: '承辦', status: '案件處理', progress: '自動調查', due: '期限',
+  get number() { return t('column.number') }, get summary() { return t('column.summary') }, get priority() { return t('common.priority') }, get owner() { return t('common.assignee') }, get status() { return t('common.status') }, get progress() { return t('common.progress') }, get due() { return t('cases.deadline') },
 }
 export type Column = keyof typeof columns
 export const fixedColumns: Column[] = ['number', 'summary']
@@ -34,7 +35,7 @@ export const usePreferences = defineStore('preferences', () => {
   const session = useSession()
   // Undefined until this session's preferences have been read.
   const data = shallowRef<Saved>()
-  const error = shallowRef('')
+  const error = useMessage()
   const busy = shallowRef(false)
   // The change that was not saved, so that it can be applied again.
   const pending = shallowRef<(current: Settings) => Settings>()
@@ -54,7 +55,7 @@ export const usePreferences = defineStore('preferences', () => {
     const { signal } = controller
     error.value = ''
     ready = read(signal).catch(() => {
-      if (!signal.aborted) error.value = '無法讀取個人偏好，目前使用預設值，案件處理不受影響。'
+      if (!signal.aborted) error.value = () => t('prefs.error.read')
     })
     return ready
   }
@@ -102,15 +103,15 @@ export const usePreferences = defineStore('preferences', () => {
       if (kind === 'stale') {
         attempt = undefined
         await read(signal).catch(() => {})
-        error.value = '偏好已在其他地方更新，已載入最新內容。按「重試」套用剛才的變更。'
+        error.value = () => t('prefs.error.stale')
       } else if (kind === 'invalid') {
         pending.value = undefined
-        error.value = '偏好內容不符合規定，請檢查名稱與篩選。名稱 1 至 50 字且不可重複，最多 20 組。'
+        error.value = () => t('prefs.error.invalid')
       } else if (kind === 'denied') {
-        error.value = '登入或權限已變更，偏好未儲存。'
+        error.value = () => t('prefs.error.denied')
         await session.verify()
       } else {
-        error.value = '偏好未能儲存，請檢查連線後重試。'
+        error.value = () => t('prefs.error.other')
       }
       return false
     } finally {

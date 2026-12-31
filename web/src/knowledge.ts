@@ -1,6 +1,7 @@
+import { t } from './i18n'
+
 // docs/architecture/openapi.yaml — knowledge
-export const articleStates = { proposed: '待審核', approved: '已核准', rejected: '已駁回', withdrawn: '已撤回' }
-export const caution = '歷史案例只供查證方向，不代表本案原因相同。'
+export const articleStates = { get proposed() { return t('article.status.proposed') }, get approved() { return t('article.status.approved') }, get rejected() { return t('article.status.rejected') }, get withdrawn() { return t('article.status.withdrawn') } }
 export interface Article {
   id: string
   version: number
@@ -25,4 +26,4 @@ export function audiences(proposal: Proposal) {
   return [...new Set([...proposal.teams, ...proposal.others.split(/[\s,，、]+/).filter(Boolean)])]
 }
 
-export const audienceText = (items: string[] = []) => items.includes('*') ? '租戶內所有承辦團隊' : items.join('、')
+export const audienceText = (items: string[] = []) => items.includes('*') ? t('article.everyone') : items.join(t('list.separator'))

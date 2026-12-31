@@ -1,5 +1,5 @@
 ---
-design-version: 1.6.0
+design-version: 1.7.0
 navigation-pattern: sidebar
 ---
 
@@ -107,8 +107,34 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 案件狀態轉移表的列是轉移方向，欄是角色和「須填理由」。761px 起捲動區最高 50dvh、固定欄首，避免焦點被頁首與底部儲存列遮住。760px 以下每個轉移獨立一組，角色名稱跟著勾選框。Tab 正向走訪及 Shift+Tab 返回時應看得出操作的是哪項權限。
 
+## 語言
+
+介面提供繁體中文與英文。語言狀態由 DogStack 的 `window.dogstackLocale` 管理，工作台只跟隨 `dogstack:locale` 事件，不另存偏好。文案規則與新增步驟見[多語系指南](docs/guides/i18n.md)。
+
+- 案件內容、AI 研判、日誌、知識庫、系統與團隊名稱、後端回傳的下一步與調查缺口維持原文。送往後端的內容不隨介面語言改變，包括值班訊息與補問線索的預設理由。
+- 句子整句翻譯，數值用欄位代入。日期與數字依介面語言顯示，時區不變。
+- 英文採 sentence case。按鈕、導覽與狀態不得截斷，欄位標題可以換行。定位圖節點放不下時換行顯示角色。480px 以下的英文頁首，通知只顯示圖示與數量，名稱留給螢幕報讀，避免頁首多占一列。
+- 官網內嵌預覽以 `?lang=` 帶入官網語言，切換時同步，不寫入訪客的選擇。
+
+共用詞依 DogStack 譯法表。以下是 Charlotte 專屬用詞。
+
+| 中文 | English | 中文 | English |
+| --- | --- | --- | --- |
+| 工作台 | Workbench | 案件 | Case |
+| 系統異常 | Incident | 故障定位 | Fault location |
+| 值班通報 | On-call alert | 投遞紀錄 | Deliveries |
+| 認領 | Claim | 承辦 | Owner |
+| 線索 | Clues | 追蹤碼 | Trace ID |
+| 候選 | Candidate | 研判 | Assessment |
+| 分析管道 | Analysis provider | 案例 | Article |
+| 待分派 | To assign | 待補資料 | Needs info |
+| 待回覆 | Needs reply | 裁定錯派 | Misrouted |
+| 責任目錄 | Duty directory | 輪班 | Shifts |
+| 部署端 | The deployment | 重新驗證 | Check sign-in |
+
 ## 版本紀錄
 
+- **1.7.0**：語言改接 DogStack 共用狀態，移除自有的語言儲存。補齊全部頁面的英文、日期與單複數，新增用詞表。
 - **1.6.0**：深色主題改用 DogStack 共用底盤與 `theme.js`。主題與語言合併到「更多功能」，登入頁改為「顯示設定」，移除頁首主題下拉。
 - **1.5.0**：改用 DogStack 共用元件。案件、異常與設定改為分頁，快速篩選改為單列，移除左側色條、陰影與外框堆疊，統一下拉選單。
 

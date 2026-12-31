@@ -1,3 +1,4 @@
+import { t, useMessage } from './i18n'
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { api, outage, refusal, type Choice } from './api'
@@ -9,7 +10,7 @@ export const useDirectory = defineStore('directory', () => {
   const session = useSession()
   const systems = shallowRef<Choice[]>()
   const teams = shallowRef<Choice[]>()
-  const error = shallowRef('')
+  const error = useMessage()
   let controller = new AbortController()
   let reading: Promise<void> | undefined
 
@@ -24,10 +25,10 @@ export const useDirectory = defineStore('directory', () => {
       if (signal.aborted) return
       if (refusal(cause) === 'denied') {
         systems.value = teams.value = undefined
-        error.value = '無權讀取系統與團隊，請確認目前權限。'
+        error.value = () => t('directory.denied')
         await session.verify()
       } else if (!systems.value) {
-        error.value = outage(cause) + '無法讀取系統與團隊，請重新載入。'
+        error.value = () => t('directory.failed', { outage: outage(cause) })
       }
     }
   }

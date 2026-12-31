@@ -2,13 +2,14 @@
 import { ElButton } from 'element-plus'
 import { api, roleNames, type Member } from './api'
 import { useSession } from './session'
+import { t } from './i18n'
 import { useResource } from './useResource'
 
 const session = useSession()
 const { data, busy, error, run } = useResource(api.members)
 
 function disable(member: Member) {
-  if (!window.confirm(`確定停用「${member.principalId}」？此成員將無法繼續使用工作台。`)) return
+  if (!window.confirm(t('members.disableConfirm', { id: member.principalId }))) return
   void run(async signal => {
     const updated = await api.disable(member, signal)
     return data.value!.map(row => row.id === updated.id ? updated : row)
@@ -17,24 +18,24 @@ function disable(member: Member) {
 </script>
 
 <template>
-  <div class="ds-head"><h1 class="ds-title">成員管理</h1></div>
+  <div class="ds-head"><h1 class="ds-title">{{ t('nav.members') }}</h1></div>
   <section class="ds-panel">
-    <h2>成員清單</h2>
-    <p v-if="error" role="alert">{{ error }} <ElButton @click="run()">重新載入</ElButton></p>
-    <p v-else-if="!data" role="status">正在載入成員…</p>
-    <p v-else-if="!data.length">目前沒有成員。</p>
-    <div v-else class="scroll" tabindex="0" role="region" aria-label="成員清單">
-      <table aria-label="成員清單">
-        <thead><tr><th>帳號識別碼</th><th>角色</th><th>團隊代碼</th><th>狀態</th><th>操作</th></tr></thead>
+    <h2>{{ t('members.list') }}</h2>
+    <p v-if="error" role="alert">{{ error }} <ElButton @click="run()">{{ t('app.reload') }}</ElButton></p>
+    <p v-else-if="!data" role="status">{{ t('members.loading') }}</p>
+    <p v-else-if="!data.length">{{ t('members.none') }}</p>
+    <div v-else class="scroll" tabindex="0" role="region" :aria-label="t('members.list')">
+      <table :aria-label="t('members.list')">
+        <thead><tr><th>{{ t('members.id') }}</th><th>{{ t('members.role') }}</th><th>{{ t('action.team') }}</th><th>{{ t('deliveries.state') }}</th><th>{{ t('common.action') }}</th></tr></thead>
         <tbody>
           <tr v-for="member in data" :key="member.id">
-            <th scope="row" data-label="帳號識別碼">{{ member.principalId }}</th>
-            <td data-label="角色">{{ roleNames(member.roles) }}</td>
-            <td data-label="團隊代碼">{{ member.teamIds.join('、') || '—' }}</td>
-            <td data-label="狀態" :class="{ inactive: !member.active }">{{ member.active ? '使用中' : '已停用' }}</td>
-            <td data-label="操作">
+            <th scope="row" :data-label="t('members.id')">{{ member.principalId }}</th>
+            <td :data-label="t('members.role')">{{ roleNames(member.roles) }}</td>
+            <td :data-label="t('action.team')">{{ member.teamIds.join(t('list.separator')) || '—' }}</td>
+            <td :data-label="t('deliveries.state')" :class="{ inactive: !member.active }">{{ member.active ? t('members.active') : t('common.disabled') }}</td>
+            <td :data-label="t('common.action')">
               <ElButton v-if="member.active && member.principalId !== session.user?.userId"
-                type="danger" plain size="small" :disabled="busy" @click="disable(member)">停用</ElButton>
+                type="danger" plain size="small" :disabled="busy" @click="disable(member)">{{ t('common.disable') }}</ElButton>
             </td>
           </tr>
         </tbody>

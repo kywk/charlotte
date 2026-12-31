@@ -1,9 +1,10 @@
+import { t, useMessage } from './i18n'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { HttpError, json, refusal, request } from './api'
 import { maxBytes, poll, problem, type Attachment } from './attachments'
 import { useSession } from './session'
 
-interface Upload { key: string; owner: string; file: File; error: string; retry: boolean }
+interface Upload { key: string; owner: string; file: File; error?: () => string; retry: boolean }
 const transfer = 120000
 
 // One draft or case at a time. Selecting another one stops all pending work.
@@ -11,7 +12,7 @@ export function useAttachments(field: 'draftId' | 'caseId') {
   const session = useSession()
   const items = shallowRef<Attachment[]>([])
   const uploads = shallowRef<Upload[]>([])
-  const error = shallowRef('')
+  const error = useMessage()
   const uploading = computed(() => uploads.value.some(item => !item.error))
   let controller = new AbortController()
   let sending = false
@@ -58,9 +59,9 @@ export function useAttachments(field: 'draftId' | 'caseId') {
           if (!signal.aborted) error.value = ''
         } catch (cause) {
           if (signal.aborted) throw cause
-          error.value = '暫時無法更新附件狀態，仍會繼續嘗試。'
+          error.value = () => t('files.error.refresh')
           if (cause instanceof HttpError && [401, 403, 404].includes(cause.status)) {
-            error.value = problem(cause)
+            error.value = () => problem(cause)
             await denied(cause)
             return true
           }
@@ -98,7 +99,7 @@ export function useAttachments(field: 'draftId' | 'caseId') {
       } catch (cause) {
         if (signal.aborted) return
         // The same key makes a retry safe when the answer was lost.
-        change(key, { error: problem(cause), retry: !(cause instanceof HttpError) || cause.status >= 500 })
+        change(key, { error: () => problem(cause), retry: !(cause instanceof HttpError) || cause.status >= 500 })
         await denied(cause)
       }
     }
@@ -108,13 +109,13 @@ export function useAttachments(field: 'draftId' | 'caseId') {
   function add(files: File[], owner: string) {
     uploads.value = [...uploads.value, ...files.map(file => ({
       key: crypto.randomUUID(), owner, file, retry: false,
-      error: file.size > maxBytes ? problem(new HttpError(413, 'too_large')) : file.size ? '' : '檔案沒有內容，請重新選擇。',
+      error: file.size > maxBytes ? () => problem(new HttpError(413, 'too_large')) : file.size ? undefined : () => t('files.error.empty'),
     }))]
     void send()
   }
 
   function retry(key: string) {
-    change(key, { error: '' })
+    change(key, { error: undefined })
     void send()
   }
 
@@ -137,12 +138,12 @@ export function useAttachments(field: 'draftId' | 'caseId') {
       if (signal.aborted) return
       await denied(cause)
       if (cause instanceof HttpError && [409, 410].includes(cause.status)) await refresh(item.id, signal).catch(() => {})
-      if (!signal.aborted) error.value = item.name + '　' + problem(cause)
+      if (!signal.aborted) error.value = () => item.name + '　' + problem(cause)
     }
   }
 
   async function remove(item: Attachment) {
-    if (!window.confirm('確定刪除「' + item.name + '」？刪除後無法復原。')) return
+    if (!window.confirm(t('files.deleteConfirm', { name: item.name }))) return
     const { signal } = controller
     error.value = ''
     try {
@@ -154,7 +155,7 @@ export function useAttachments(field: 'draftId' | 'caseId') {
       // Already gone, for example because an earlier answer was lost.
       if (!(cause instanceof HttpError && cause.status === 404)) {
         await denied(cause)
-        if (!signal.aborted) error.value = item.name + '　' + problem(cause)
+        if (!signal.aborted) error.value = () => item.name + '　' + problem(cause)
         return
       }
     }

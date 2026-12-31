@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef } from 'vue'
+import { computed, reactive } from 'vue'
 import { ElButton } from 'element-plus'
 import { identifier, validEndpoint } from './endpoint'
+import { t, useMessage } from './i18n'
 import { fieldNames, type SourceInput } from './useSources'
 
 const { source, busy, error } = defineProps<{ source: SourceInput | null; busy: boolean; error: string }>()
@@ -25,7 +26,7 @@ const draft = reactive({
   correlationFields: source?.correlationFields?.join(', ') ?? '',
 })
 const split = (text: string) => [...new Set(text.split(/[,，]/).map(item => item.trim()).filter(Boolean))]
-const validation = shallowRef('')
+const validation = useMessage()
 const needsRef = computed(() => draft.authMode !== 'none')
 
 function submit() {
@@ -33,11 +34,11 @@ function submit() {
   const systemIds = split(draft.systemIds)
   const fields = Object.fromEntries(fieldNames.filter(key => draft.fields[key]).map(key => [key, draft.fields[key]]))
   if (!validEndpoint(draft.endpoint)) {
-    validation.value = '端點須使用 HTTPS 或本機回送 HTTP，且不得包含帳密、查詢參數或片段。'
+    validation.value = () => t('provider.error.endpoint')
   } else if (!indices.length || !systemIds.length || systemIds.some(id => !new RegExp('^' + identifier + '$').test(id))) {
-    validation.value = '至少填寫一個索引及一個有效的系統代碼。'
+    validation.value = () => t('sources.error.scope')
   } else if (!fields.timestamp || !(fields.traceId || fields.errorCode)) {
-    validation.value = '請對照 timestamp，並至少填寫 traceId 或 errorCode。'
+    validation.value = () => t('sources.error.fields')
   } else {
     validation.value = ''
     emit('save', {
@@ -53,44 +54,44 @@ function submit() {
 
 <template>
   <section class="ds-panel desk">
-    <h2>{{ source ? '修改來源' : '新增來源' }}</h2>
-    <p>端點、環境、索引及認證設定須符合本租戶的部署白名單。多筆資料請用逗號分隔。</p>
+    <h2>{{ source ? t('sources.edit') : t('sources.add') }}</h2>
+    <p>{{ t('sources.hint') }}</p>
     <form autocomplete="off" @submit.prevent="submit">
       <fieldset :disabled="busy">
         <div class="grid">
-          <label>來源名稱<input v-model.trim="draft.name" required /></label>
-          <label>環境<input v-model.trim="draft.environment" :pattern="identifier" required /></label>
-          <label>端點<input v-model.trim="draft.endpoint" type="url" required placeholder="https://logs.example.org" /></label>
-          <label>索引或別名<input v-model.trim="draft.indices" required /></label>
-          <label>認證方式
+          <label>{{ t('sources.name') }}<input v-model.trim="draft.name" required /></label>
+          <label>{{ t('routing.environment') }}<input v-model.trim="draft.environment" :pattern="identifier" required /></label>
+          <label>{{ t('provider.endpoint') }}<input v-model.trim="draft.endpoint" type="url" required placeholder="https://logs.example.org" /></label>
+          <label>{{ t('sources.indices') }}<input v-model.trim="draft.indices" required /></label>
+          <label>{{ t('sources.auth') }}
             <select v-model="draft.authMode">
-              <option value="none">無認證</option>
+              <option value="none">{{ t('sources.noAuth') }}</option>
               <option value="basic">Basic</option>
               <option value="bearer">Bearer</option>
               <option value="apiKey">API Key</option>
             </select>
           </label>
-          <label v-if="needsRef">憑證參照<input v-model.trim="draft.credentialRef" :pattern="identifier"
-            placeholder="僅填部署端參照名稱，勿輸入密鑰" required /></label>
+          <label v-if="needsRef">{{ t('provider.credential') }}<input v-model.trim="draft.credentialRef" :pattern="identifier"
+            :placeholder="t('provider.credentialHint')" required /></label>
         </div>
-        <h3>查詢範圍</h3>
+        <h3>{{ t('sources.scope') }}</h3>
         <div class="grid">
-          <label>系統代碼<input v-model.trim="draft.systemIds" required /></label>
-          <label>服務<input v-model.trim="draft.services" /></label>
-          <label>時區<input v-model.trim="draft.timeZone" required /></label>
-          <label>逾時（毫秒）<input v-model.number="draft.timeoutMs" type="number" min="1" max="20000" required /></label>
-          <label>筆數上限<input v-model.number="draft.maxHits" type="number" min="1" max="1000" required /></label>
-          <label>Trace ID 共用範圍<input v-model.trim="draft.traceScope" :pattern="identifier" /></label>
-          <label>關聯欄位<input v-model.trim="draft.correlationFields" placeholder="requestId, messageId" /></label>
+          <label>{{ t('sources.systems') }}<input v-model.trim="draft.systemIds" required /></label>
+          <label>{{ t('clue.service') }}<input v-model.trim="draft.services" /></label>
+          <label>{{ t('clue.timeZone') }}<input v-model.trim="draft.timeZone" required /></label>
+          <label>{{ t('provider.timeoutMs') }}<input v-model.number="draft.timeoutMs" type="number" min="1" max="20000" required /></label>
+          <label>{{ t('sources.maxHits') }}<input v-model.number="draft.maxHits" type="number" min="1" max="1000" required /></label>
+          <label>{{ t('sources.traceScope') }}<input v-model.trim="draft.traceScope" :pattern="identifier" /></label>
+          <label>{{ t('sources.correlation') }}<input v-model.trim="draft.correlationFields" placeholder="requestId, messageId" /></label>
         </div>
         <div class="flags">
-          <label><input v-model="draft.entry" type="checkbox" /> 入口來源</label>
-          <label><input v-model="draft.enabled" type="checkbox" /> 啟用來源</label>
+          <label><input v-model="draft.entry" type="checkbox" /> {{ t('sources.entry') }}</label>
+          <label><input v-model="draft.enabled" type="checkbox" /> {{ t('sources.enable') }}</label>
         </div>
-        <h3>欄位對照</h3>
-        <p>填寫索引中的實際欄位名稱。timestamp 必填，traceId 和 errorCode 至少填一項。</p>
-        <p>可選填執行結果（outcome）與訊息（message）。訊息遮罩後最多保留 300 字，兩欄均不供搜尋或關聯。</p>
-        <p>可對照實例（instance）與建置產物（artifact）查證事發版本，並用符號（symbol）與操作（operation）查找程式位置。</p>
+        <h3>{{ t('sources.fields') }}</h3>
+        <p>{{ t('sources.fieldsHint') }}</p>
+        <p>{{ t('sources.fieldsOutcome') }}</p>
+        <p>{{ t('sources.fieldsVersion') }}</p>
         <div class="grid">
           <label v-for="key in fieldNames" :key="key">{{ key }}
             <input v-model.trim="draft.fields[key]" :required="key === 'timestamp'" />
@@ -98,8 +99,8 @@ function submit() {
         </div>
         <p v-if="validation || error" role="alert">{{ validation || error }}</p>
         <div class="actions">
-          <ElButton type="primary" native-type="submit" :loading="busy">儲存來源</ElButton>
-          <ElButton :disabled="busy" @click="emit('cancel')">取消</ElButton>
+          <ElButton type="primary" native-type="submit" :loading="busy">{{ t('sources.save') }}</ElButton>
+          <ElButton :disabled="busy" @click="emit('cancel')">{{ t('common.cancel') }}</ElButton>
         </div>
       </fieldset>
     </form>

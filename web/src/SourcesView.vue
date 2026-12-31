@@ -1,44 +1,45 @@
 <script setup lang="ts">
 import { ElButton } from 'element-plus'
 import SourceForm from './SourceForm.vue'
+import { t } from './i18n'
 import { useSources } from './useSources'
 
 const { rows, editing, busy, error, notice, load, edit, save, cancel, test, disable } = useSources()
 </script>
 
 <template>
-  <div class="ds-head"><h1 class="ds-title">日誌來源管理</h1></div>
+  <div class="ds-head"><h1 class="ds-title">{{ t('nav.logSources') }}</h1></div>
   <p v-if="notice" role="status">{{ notice }}</p>
   <p v-if="error && editing === undefined" role="alert">{{ error }}</p>
   <section v-if="editing === undefined" class="ds-panel">
     <div class="ds-panel-head">
-      <h2>來源清單</h2>
+      <h2>{{ t('sources.list') }}</h2>
       <div class="ds-actions">
-        <ElButton :loading="busy" @click="load">重新載入</ElButton>
-        <ElButton type="primary" :disabled="busy" @click="edit()">新增來源</ElButton>
+        <ElButton :loading="busy" @click="load">{{ t('app.reload') }}</ElButton>
+        <ElButton type="primary" :disabled="busy" @click="edit()">{{ t('sources.add') }}</ElButton>
       </div>
     </div>
-    <div v-if="rows.length" class="scroll" tabindex="0" role="region" aria-label="日誌來源清單">
-      <table aria-label="來源清單">
-        <thead><tr><th>來源名稱</th><th>環境</th><th>系統</th><th>狀態</th><th>操作</th></tr></thead>
+    <div v-if="rows.length" class="scroll" tabindex="0" role="region" :aria-label="t('sources.region')">
+      <table :aria-label="t('sources.list')">
+        <thead><tr><th>{{ t('sources.name') }}</th><th>{{ t('routing.environment') }}</th><th>{{ t('common.system') }}</th><th>{{ t('deliveries.state') }}</th><th>{{ t('common.action') }}</th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id">
-            <th scope="row" data-label="來源名稱">{{ row.name }}</th>
-            <td data-label="環境">{{ row.environment }}</td>
-            <td data-label="系統">{{ row.systemIds.join('、') }}</td>
-            <td data-label="狀態">{{ row.enabled ? '已啟用' : '已停用' }}</td>
-            <td data-label="操作" class="ops">
-              <ElButton size="small" :disabled="busy" @click="edit(row)">修改</ElButton>
-              <ElButton size="small" :disabled="busy" @click="test(row)">測試連線</ElButton>
+            <th scope="row" :data-label="t('sources.name')">{{ row.name }}</th>
+            <td :data-label="t('routing.environment')">{{ row.environment }}</td>
+            <td :data-label="t('common.system')">{{ row.systemIds.join(t('list.separator')) }}</td>
+            <td :data-label="t('deliveries.state')">{{ row.enabled ? t('common.enabled') : t('common.disabled') }}</td>
+            <td :data-label="t('common.action')" class="ops">
+              <ElButton size="small" :disabled="busy" @click="edit(row)">{{ t('sources.change') }}</ElButton>
+              <ElButton size="small" :disabled="busy" @click="test(row)">{{ t('sources.test') }}</ElButton>
               <ElButton v-if="row.enabled" size="small" type="danger" plain :disabled="busy"
-                @click="disable(row)">停用</ElButton>
+                @click="disable(row)">{{ t('common.disable') }}</ElButton>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p v-else-if="busy" role="status">正在載入來源…</p>
-    <p v-else-if="!error">目前沒有日誌來源。</p>
+    <p v-else-if="busy" role="status">{{ t('sources.loading') }}</p>
+    <p v-else-if="!error">{{ t('sources.none') }}</p>
   </section>
   <SourceForm v-else :source="editing" :error="error" :busy="busy" @save="save" @cancel="cancel" />
 </template>

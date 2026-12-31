@@ -3,6 +3,7 @@ import { computed, reactive, shallowRef, watch } from 'vue'
 import { ElButton } from 'element-plus'
 import { json } from './api'
 import { identifier, validEndpoint } from './endpoint'
+import { t, useMessage } from './i18n'
 import { useDetail } from './useDetail'
 
 interface Provider {
@@ -16,11 +17,11 @@ interface Provider {
 }
 interface Settings { version: number; settings: { provider?: Provider } }
 
-const modes = { llm: 'OpenAI 相容模型', a2a: 'A2A Agent', corgi: '經 Corgi 呼叫的 Agent' }
+const modes = { get llm() { return t('provider.mode.llm') }, a2a: 'A2A Agent', get corgi() { return t('provider.mode.corgi') } }
 const empty = { mode: 'llm' as Provider['mode'], endpoint: '', model: '', project: '', alias: '', credentialRef: '', timeoutMs: 60000 }
 const draft = reactive({ ...empty })
 const dirty = shallowRef(false)
-const validation = shallowRef('')
+const validation = useMessage()
 
 function restore(provider?: Provider) {
   Object.assign(draft, empty, provider)
@@ -30,15 +31,15 @@ function restore(provider?: Provider) {
 
 const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() => 'provider',
   signal => json<Settings>('/settings', { signal }), () => restore(), {
-    400: '請核對管道欄位的格式。',
-    422: '部署端尚未核准這組設定，輸入內容已保留。請核對各欄位是否與部署端核准的內容一致。',
+    get 400() { return t('provider.error.format') },
+    get 422() { return t('provider.error.approval') },
   })
 const current = computed(() => data.value?.settings.provider)
 const rows = computed(() => {
   const p = current.value
   return p ? [
-    ['管道', modes[p.mode]], ['端點', p.endpoint], ['模型', p.model], ['專案', p.project], ['Agent 別名', p.alias],
-    ['憑證參照', p.credentialRef || '未使用'], ['逾時', p.timeoutMs + ' 毫秒'],
+    [t('provider.kind'), modes[p.mode]], [t('provider.endpoint'), p.endpoint], [t('provider.model'), p.model], [t('provider.project'), p.project], [t('provider.agent'), p.alias],
+    [t('provider.credential'), p.credentialRef || t('provider.unused')], [t('provider.timeout'), t('provider.ms', { n: p.timeoutMs })],
   ].filter(([, value]) => value) : []
 })
 
@@ -49,7 +50,7 @@ watch(current, provider => {
 
 function submit() {
   if (!data.value) return
-  validation.value = validEndpoint(draft.endpoint) ? '' : '端點須使用 HTTPS 或本機回送 HTTP，且不得包含帳密、查詢參數或片段。'
+  validation.value = () => validEndpoint(draft.endpoint) ? '' : t('provider.error.endpoint')
   if (validation.value) return
   const { mode, endpoint, model, project, alias, credentialRef, timeoutMs } = draft
   const provider: Provider = {
@@ -60,57 +61,57 @@ function submit() {
 }
 
 function disable() {
-  if (!data.value || !window.confirm('確定停用分析管道？新的調查將不再送往外部分析。')) return
+  if (!data.value || !window.confirm(t('provider.disableConfirm'))) return
   void save('/settings', { provider: null }, data.value.version, () => {}, 'PATCH')
 }
 </script>
 
 <template>
-  <div class="ds-head"><h1 class="ds-title">分析管道</h1></div>
+  <div class="ds-head"><h1 class="ds-title">{{ t('nav.provider') }}</h1></div>
   <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
   <p v-if="validation || error" role="alert">{{ validation || error }}</p>
   <section class="ds-panel" aria-labelledby="provider-current">
     <div class="ds-panel-head">
-      <h2 id="provider-current">目前設定</h2>
-      <ElButton :disabled="busy" @click="reload()">重新載入</ElButton>
+      <h2 id="provider-current">{{ t('provider.current') }}</h2>
+      <ElButton :disabled="busy" @click="reload()">{{ t('app.reload') }}</ElButton>
     </div>
     <template v-if="data">
-      <p><strong>{{ current ? '已啟用' : '已停用' }}</strong></p>
+      <p><strong>{{ current ? t('common.enabled') : t('common.disabled') }}</strong></p>
       <dl v-if="current" class="ds-facts">
         <template v-for="[name, value] in rows" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template>
       </dl>
-      <ElButton v-if="current" type="danger" plain :disabled="busy" @click="disable">停用分析管道</ElButton>
+      <ElButton v-if="current" type="danger" plain :disabled="busy" @click="disable">{{ t('provider.disable') }}</ElButton>
     </template>
-    <p v-else-if="busy" role="status">正在載入設定…</p>
+    <p v-else-if="busy" role="status">{{ t('provider.loading') }}</p>
     <ul>
-      <li>每個租戶只使用一種管道。分析失敗時保留已取得的證據，不會自動轉送其他管道。</li>
-      <li>停用後，案件處理、日誌調查與事件時間線照常可用。</li>
+      <li>{{ t('provider.note1') }}</li>
+      <li>{{ t('provider.note2') }}</li>
     </ul>
   </section>
   <section class="ds-panel desk" aria-labelledby="provider-edit">
-    <h2 id="provider-edit">{{ current ? '修改管道' : '設定管道' }}</h2>
-    <p>除逾時外，所有欄位都須與部署端核准的內容完全相同。儲存後即啟用。</p>
+    <h2 id="provider-edit">{{ current ? t('provider.edit') : t('provider.setUp') }}</h2>
+    <p>{{ t('provider.hint') }}</p>
     <form autocomplete="off" @submit.prevent="submit" @input="dirty = true">
       <fieldset :disabled="busy">
         <div class="grid">
-          <label>管道類型
+          <label>{{ t('provider.type') }}
             <select v-model="draft.mode">
               <option v-for="(name, key) in modes" :key="key" :value="key">{{ name }}</option>
             </select>
           </label>
-          <label>端點<input v-model.trim="draft.endpoint" type="url" required placeholder="https://analysis.example.org" /></label>
-          <label v-if="draft.mode === 'llm'">模型<input v-model.trim="draft.model" required /></label>
+          <label>{{ t('provider.endpoint') }}<input v-model.trim="draft.endpoint" type="url" required placeholder="https://analysis.example.org" /></label>
+          <label v-if="draft.mode === 'llm'">{{ t('provider.model') }}<input v-model.trim="draft.model" required /></label>
           <template v-if="draft.mode === 'corgi'">
-            <label>專案<input v-model.trim="draft.project" :pattern="identifier" required placeholder="Corgi 的 Project ID，勿填 slug" /></label>
-            <label>Agent 別名<input v-model.trim="draft.alias" :pattern="identifier" required /></label>
+            <label>{{ t('provider.project') }}<input v-model.trim="draft.project" :pattern="identifier" required :placeholder="t('provider.projectHint')" /></label>
+            <label>{{ t('provider.agent') }}<input v-model.trim="draft.alias" :pattern="identifier" required /></label>
           </template>
-          <label>憑證參照{{ draft.mode === 'corgi' ? '' : '（選填）' }}<input v-model.trim="draft.credentialRef" :pattern="identifier"
-            :required="draft.mode === 'corgi'" placeholder="僅填部署端參照名稱，勿輸入密鑰" /></label>
-          <label>逾時（毫秒）<input v-model.number="draft.timeoutMs" type="number" min="1" max="600000" required /></label>
+          <label>{{ t('provider.credentialLabel', { optional: draft.mode === 'corgi' ? '' : t('common.optional') }) }}<input v-model.trim="draft.credentialRef" :pattern="identifier"
+            :required="draft.mode === 'corgi'" :placeholder="t('provider.credentialHint')" /></label>
+          <label>{{ t('provider.timeoutMs') }}<input v-model.number="draft.timeoutMs" type="number" min="1" max="600000" required /></label>
         </div>
         <div class="actions">
-          <ElButton type="primary" native-type="submit" :disabled="!data" :loading="busy">儲存並啟用</ElButton>
-          <ElButton v-if="dirty" @click="restore(current)">捨棄修改</ElButton>
+          <ElButton type="primary" native-type="submit" :disabled="!data" :loading="busy">{{ t('provider.save') }}</ElButton>
+          <ElButton v-if="dirty" @click="restore(current)">{{ t('common.discard') }}</ElButton>
         </div>
       </fieldset>
     </form>

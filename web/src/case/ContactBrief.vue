@@ -1,35 +1,35 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { t, useMessage } from '../i18n'
 import { ElButton } from 'element-plus'
 
 const props = defineProps<{ path: string[]; text: string; suggestion?: string }>()
-const feedback = shallowRef('')
+const feedback = useMessage()
 async function copy() {
   try {
     await navigator.clipboard.writeText(props.text)
-    feedback.value = '已複製，請核對後再轉述。'
+    feedback.value = () => t('contact.copied')
   } catch {
-    feedback.value = '無法使用剪貼簿，請選取下方說明手動複製。'
+    feedback.value = () => t('contact.copyFailed')
   }
 }
 </script>
 
 <template>
   <div class="brief">
-    <h3>呼叫經過</h3>
-    <ol aria-label="呼叫順序">
+    <h3>{{ t('contact.path') }}</h3>
+    <ol :aria-label="t('contact.order')">
       <li v-for="(name, i) in path" :key="i">
         <span v-if="i" aria-hidden="true">→</span>
-        <b>{{ name }}<small>{{ !i ? '回報失敗' : i === path.length - 1 ? '回傳錯誤' : '轉傳錯誤' }}</small></b>
+        <b>{{ name }}<small>{{ !i ? t('contact.reported') : i === path.length - 1 ? t('contact.returned') : t('contact.relayed') }}</small></b>
       </li>
     </ol>
     <div class="bar">
-      <h3>聯絡說明</h3>
-      <ElButton @click="copy">複製聯絡說明</ElButton>
+      <h3>{{ t('contact.title') }}</h3>
+      <ElButton @click="copy">{{ t('contact.copy') }}</ElButton>
     </div>
     <p v-if="feedback" role="status">{{ feedback }}</p>
     <p class="message">{{ text }}</p>
-    <small v-if="suggestion">含 AI 建議，請核對後使用。收件人依責任目錄與班表決定。</small>
+    <small v-if="suggestion">{{ t('contact.note') }}</small>
   </div>
 </template>
 

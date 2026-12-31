@@ -1,3 +1,4 @@
+import { t, useMessage } from './i18n'
 import { onScopeDispose, shallowRef } from 'vue'
 import { explain, refusal } from './api'
 import { useSession } from './session'
@@ -6,7 +7,7 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
   const session = useSession()
   const controller = new AbortController()
   const data = shallowRef<T>()
-  const error = shallowRef('')
+  const error = useMessage()
   const busy = shallowRef(false)
   onScopeDispose(() => controller.abort())
 
@@ -19,11 +20,10 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
     } catch (cause) {
       if (controller.signal.aborted) return
       data.value = undefined
-      const changed = '資料已更新，請重新載入後確認。'
-      error.value = explain(cause, {
-        denied: '無權讀取資料，請確認目前權限。',
-        conflict: changed, stale: changed,
-        other: '操作未完成，請重新載入以確認最新狀態。',
+      error.value = () => explain(cause, {
+        denied: t('feed.denied'),
+        conflict: t('resource.changed'), stale: t('resource.changed'),
+        other: t('resource.other'),
       })
       if (refusal(cause) === 'denied') await session.verify()
     } finally {

@@ -6,10 +6,13 @@ import { json } from './api'
 import { useSession } from './session'
 import { useDetail } from './useDetail'
 import type { PageRecord, Preview } from './routing'
+import { dateFormat, t } from './i18n'
 import type { Incident } from './detail'
 
 const props = defineProps<{ caseVersion: number; contact?: string; path: string; number: string; run: string; revision: number; incidents: Incident[] }>()
 const session = useSession()
+const format = dateFormat({ year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+const at = (value: string) => format(new Date(value))
 const reason = shallowRef('')
 const incident = shallowRef('')
 const path = computed(() => props.path + '/pages')
@@ -22,7 +25,7 @@ watch(investigation, () => { reason.value = ''; incident.value = unresolved.valu
 const { data, busy, error, notice, save, reload, refresh } = useDetail(() => investigation.value + '/' + props.caseVersion, async signal => {
   const [route, pages] = await Promise.all([json<Preview>(props.path + '/routing',{signal}),json<PageRecord[]>(path.value,{signal})])
   return { route, pages }
-}, refused => { if (refused) { reason.value = ''; incident.value = '' } }, {409:'通報或班表已變更，請更新狀態後再核對。'})
+}, refused => { if (refused) { reason.value = ''; incident.value = '' } }, {get 409() { return t('page.error.changed') }})
 const unresolved = computed(() => props.incidents.filter(i => i.status !== 'fixed'))
 watch(unresolved, items => {
   if (!items.some(i => i.id === incident.value)) incident.value = items.length === 1 ? items[0].id : ''
@@ -45,47 +48,47 @@ function confirm() {
 function change(p: PageRecord, action: 'claim'|'cancel') {
   void save(path.value+'/'+encodeURIComponent(p.id)+'/'+action, action==='claim' ? {} : {reason:reason.value}, p.version, clear)
 }
-const states = { pending:'待投遞', waiting:'待認領', claimed:'已認領', cancelled:'已撤銷', manual:'需人工接手' }
+const states = { get pending() { return t('page.state.pending') }, get waiting() { return t('page.state.waiting') }, get claimed() { return t('page.state.claimed') }, get cancelled() { return t('page.state.cancelled') }, get manual() { return t('page.state.manual') } }
 </script>
 
 <template>
-  <section class="ds-panel paging" aria-label="值班通報">
-    <div class="ds-panel-head"><h2>值班通報</h2><ElButton text :disabled="busy" aria-label="更新通報狀態" title="更新通報狀態" @click="reload()"><UiIcon name="refresh" /></ElButton></div>
+  <section class="ds-panel paging" :aria-label="t('page.region')">
+    <div class="ds-panel-head"><h2>{{ t('page.region') }}</h2><ElButton text :disabled="busy" :aria-label="t('page.refresh')" :title="t('page.refresh')" @click="reload()"><UiIcon name="refresh" /></ElButton></div>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <template v-if="preview && data">
-      <p v-if="data.pages.some(p => p.incidentId && p.state !== 'cancelled' && unresolved.some(i => i.id === p.incidentId))">此異常已有共用通報，請追蹤認領狀態，無須重送。</p>
+      <p v-if="data.pages.some(p => p.incidentId && p.state !== 'cancelled' && unresolved.some(i => i.id === p.incidentId))">{{ t('page.shared') }}</p>
       <template v-if="active">
         <strong class="recipient">{{ active.team }} · {{ states[active.state] }}</strong>
-        <p v-if="active.sent">第 {{ active.level + 1 }} 級 · {{ active.received ? '已送達（已讀回條）' : '已送出，尚無已讀回條' }}</p>
-        <ElButton v-if="engineering" :disabled="busy" type="primary" @click="change(active,'claim')">認領通報</ElButton>
+        <p v-if="active.sent">{{ t('page.level', { n: active.level + 1, state: active.received ? t('page.received') : t('page.sent') }) }}</p>
+        <ElButton v-if="engineering" :disabled="busy" type="primary" @click="change(active,'claim')">{{ t('page.claim') }}</ElButton>
         <template v-if="lead">
-          <label>更正或撤銷理由<input v-model.trim="reason" maxlength="300"></label>
-          <ElButton :disabled="!reason || busy" @click="change(active,'cancel')">撤銷通報並重新核對</ElButton>
+          <label>{{ t('page.cancelReason') }}<input v-model.trim="reason" maxlength="300"></label>
+          <ElButton :disabled="!reason || busy" @click="change(active,'cancel')">{{ t('page.cancel') }}</ElButton>
         </template>
       </template>
-      <p v-else-if="preview.manual">請由人工協調窗口接手。</p>
+      <p v-else-if="preview.manual">{{ t('page.manual') }}</p>
       <template v-else-if="staff && data.pages[0]?.state !== 'claimed'">
         <strong class="recipient">{{ preview.team }} · {{ preview.role }}</strong>
-        <p class="sub">班表有效至 {{ new Date(preview.validUntil).toLocaleString('zh-TW') }}</p>
-        <p class="message">站內訊息<br>{{ number }} 故障通報，請登入認領</p>
-        <ol aria-label="通報時程">
-          <li v-for="m in preview.minutes" :key="m">{{ m ? m+' 分' : '立即' }}</li>
+        <p class="sub">{{ t('page.validUntil', { at: at(preview.validUntil) }) }}</p>
+        <p class="message">{{ t('page.message') }}<br>{{ number }} 故障通報，請登入認領</p>
+        <ol :aria-label="t('page.schedule')">
+          <li v-for="m in preview.minutes" :key="m">{{ m ? t('time.minutes', { n: m }) : t('page.now') }}</li>
         </ol>
-        <p class="sub">未認領才逐級通知，案件承辦不變。</p>
-        <label v-if="unresolved.length">共用異常<select v-model="incident"><option disabled value="">請選擇已核對的異常</option>
+        <p class="sub">{{ t('page.escalation') }}</p>
+        <label v-if="unresolved.length">{{ t('page.incident') }}<select v-model="incident"><option disabled value="">{{ t('page.chooseIncident') }}</option>
           <option v-for="item in unresolved" :key="item.id" :value="item.id">{{ item.title }}</option>
         </select></label>
-        <ElButton v-if="contact && contact.length <= 300" :disabled="busy || !!reason" @click="reason = contact">帶入聯絡說明</ElButton>
-        <label>通報理由<textarea v-model.trim="reason" rows="2" maxlength="300" placeholder="說明已核對的線索及需要協助的事項"></textarea></label>
-        <ElButton type="primary" :disabled="busy || !reason || (unresolved.length > 0 && !incident) || preview.revision !== revision || preview.runId !== run" @click="confirm">確認通知值班人員</ElButton>
+        <ElButton v-if="contact && contact.length <= 300" :disabled="busy || !!reason" @click="reason = contact">{{ t('page.useContact') }}</ElButton>
+        <label>{{ t('page.reason') }}<textarea v-model.trim="reason" rows="2" maxlength="300" :placeholder="t('page.reasonHint')"></textarea></label>
+        <ElButton type="primary" :disabled="busy || !reason || (unresolved.length > 0 && !incident) || preview.revision !== revision || preview.runId !== run" @click="confirm">{{ t('page.submit') }}</ElButton>
       </template>
       <p class="history" v-for="p in data.pages.filter(p=>p!==active)" :key="p.id">{{ p.team }} · {{ states[p.state] }}
-        {{ p.claimedBy }} {{ new Date(p.claimedAt ?? p.confirmedAt).toLocaleString('zh-TW') }}
+        {{ p.claimedBy }} {{ at(p.claimedAt ?? p.confirmedAt) }}
         <template v-if="p.sent && p.correct == null && session.user?.roles.includes('engineering_lead')">
-          <ElButton :disabled="busy" @click="review(p,true)">裁定正確</ElButton>
-          <ElButton :disabled="busy" @click="review(p,false)">裁定錯派</ElButton>
+          <ElButton :disabled="busy" @click="review(p,true)">{{ t('page.correct') }}</ElButton>
+          <ElButton :disabled="busy" @click="review(p,false)">{{ t('page.wrong') }}</ElButton>
         </template>
-        <span v-else-if="p.correct != null">{{ p.correct ? '已裁定正確' : '已裁定錯派' }}</span>
+        <span v-else-if="p.correct != null">{{ p.correct ? t('page.isCorrect') : t('page.isWrong') }}</span>
       </p>
     </template>
   </section>

@@ -1,27 +1,27 @@
+import { dateFormat, t } from './i18n'
 import { onScopeDispose, shallowRef } from 'vue'
 
-// One formatter each. Building one per cell is what makes long lists slow.
-const near = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const far = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const near = dateFormat({ month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const far = dateFormat({ year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** Date and time on a 24-hour clock. The year only appears when it is not this one. */
 export function moment(value: string, now = Date.now()) {
   const at = new Date(value)
-  return (at.getFullYear() === new Date(now).getFullYear() ? near : far).format(at)
+  return (at.getFullYear() === new Date(now).getFullYear() ? near : far)(at)
 }
 
 function span(ms: number) {
   const minutes = Math.floor(ms / 60000)
-  if (minutes < 60) return minutes + ' 分'
+  if (minutes < 60) return t('time.minutes', { n: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return hours + ' 時' + (minutes % 60 ? ' ' + minutes % 60 + ' 分' : '')
-  return Math.floor(hours / 24) + ' 天' + (hours % 24 ? ' ' + hours % 24 + ' 時' : '')
+  if (hours < 24) return t('time.hours', { n: hours, rest: (minutes % 60 ? t('time.andMinutes', { n: minutes % 60 }) : '') })
+  return t('time.days', { n: Math.floor(hours / 24), rest: (hours % 24 ? t('time.andHours', { n: hours % 24 }) : '') })
 }
 
 /** How far a deadline is, in the words people use on the phone. */
 export function countdown(value: string, now = Date.now()) {
   const left = Date.parse(value) - now
-  return left < 0 ? '逾期 ' + span(-left) : '剩 ' + span(left)
+  return left < 0 ? t('time.overdue', { span: span(-left) }) : t('time.left', { span: span(left) })
 }
 
 /** Within the hour that the 即將逾期 filter covers. */
@@ -46,11 +46,11 @@ export function stamp(at = new Date()) {
 }
 
 /** Date and time to the second, for records. */
-const seconds = new Intl.DateTimeFormat('zh-TW', {
+const seconds = dateFormat({
   year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false,
 })
 export function exact(value?: string) {
-  if (!value) return '未設定'
+  if (!value) return t('common.unset')
   const at = Date.parse(value)
-  return Number.isNaN(at) ? 'Invalid Date' : seconds.format(at)
+  return Number.isNaN(at) ? 'Invalid Date' : seconds(at)
 }

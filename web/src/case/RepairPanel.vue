@@ -4,6 +4,7 @@ import { ElButton } from 'element-plus'
 import type { CauseVerdict } from '../detail'
 import { useSession } from '../session'
 import { useUnsaved } from '../useUnsaved'
+import { t } from '../i18n'
 import type { CaseFile } from './useCaseFile'
 
 const session = useSession()
@@ -15,13 +16,13 @@ const writable = computed(() => engineer.value && canInvestigate.value && !runni
   (data.value?.detail.allowedActions.includes('submit_result') ||
    (record.value?.status === 'pending_reply' && data.value?.detail.allowedActions.includes('note'))))
 const outcomes = {
-  not_started: '尚未重測',
-  checking: '正在查詢新操作的日誌。',
-  observed_ok: '本次重測看見原異常服務成功回應。請再核對業務結果，單次成功無法證明全面恢復。',
-  observed_error: '重測仍有錯誤或逾時，請工程人員繼續查證。',
-  inconclusive: '證據不足，尚無法確認恢復。請核對重測操作、候選與缺漏來源。',
+  get not_started() { return t('repair.status.not_started') },
+  get checking() { return t('repair.status.checking') },
+  get observed_ok() { return t('repair.status.observed_ok') },
+  get observed_error() { return t('repair.status.observed_error') },
+  get inconclusive() { return t('repair.status.inconclusive') },
 }
-const verdicts = { matched: '原因吻合', different: '原因不同', uncertain: '尚無法判斷' }
+const verdicts = { get matched() { return t('repair.verdict.matched') }, get different() { return t('repair.verdict.different') }, get uncertain() { return t('repair.verdict.uncertain') } }
 const traceId = ref('')
 const at = ref('')
 const system = ref('')
@@ -51,39 +52,39 @@ function review() {
 
 <template>
   <section v-if="check && (check.status !== 'not_started' || (writable && (check.canRetest || check.predictedSystem)) || check.feedback)"
-    class="ds-panel repair" aria-label="修復驗證">
-    <h2>修復驗證</h2>
+    class="ds-panel repair" :aria-label="t('repair.title')">
+    <h2>{{ t('repair.title') }}</h2>
     <p role="status">{{ outcomes[check.status] }}</p>
     <details v-if="writable && check.canRetest">
-      <summary>以新操作重測</summary>
-      <p>請在修復後重做相同操作。送出會建立新版調查，沿用本案查詢額度及 AI 設定，原報案線索不變。</p>
+      <summary>{{ t('repair.retest') }}</summary>
+      <p>{{ t('repair.hint') }}</p>
       <form @submit.prevent="verify">
         <fieldset :disabled="busy">
-          <label>重測追蹤碼<input v-model.trim="traceId" required maxlength="128" autocomplete="off" /></label>
-          <label>重測時間（本機）<input v-model="at" type="datetime-local" step="1" required /></label>
-          <ElButton native-type="submit" type="primary">查詢重測日誌</ElButton>
+          <label>{{ t('repair.trace') }}<input v-model.trim="traceId" required maxlength="128" autocomplete="off" /></label>
+          <label>{{ t('repair.time') }}<input v-model="at" type="datetime-local" step="1" required /></label>
+          <ElButton native-type="submit" type="primary">{{ t('repair.submit') }}</ElButton>
         </fieldset>
       </form>
     </details>
     <template v-if="engineer && check.predictedSystem">
-      <h3>原始 AI 初判</h3>
+      <h3>{{ t('repair.original') }}</h3>
       <p>{{ check.predictedSystem }} · {{ check.hypothesis }}</p>
       <div v-if="check.feedback" class="decision">
-        <strong>{{ check.systemMatch ? '系統吻合' : '系統不同' }} · {{ verdicts[check.feedback.verdict] }}</strong>
-        <p>工程核對　{{ check.feedback.system }} · {{ check.feedback.cause }}</p>
+        <strong>{{ check.systemMatch ? t('repair.systemMatch') : t('repair.systemDiffers') }} · {{ verdicts[check.feedback.verdict] }}</strong>
+        <p>{{ t('repair.checked', { system: check.feedback.system, cause: check.feedback.cause }) }}</p>
       </div>
       <details v-if="writable">
-        <summary>{{ check.feedback ? '更正研判回饋' : '回饋實際原因' }}</summary>
+        <summary>{{ check.feedback ? t('repair.correct') : t('repair.feedback') }}</summary>
         <form @submit.prevent="review">
           <fieldset :disabled="busy">
-            <label>實際負責系統<input v-model.trim="system" maxlength="128" required /></label>
-            <label>原因比對<select v-model="verdict" required>
-              <option value="">請選擇</option>
+            <label>{{ t('repair.system') }}<input v-model.trim="system" maxlength="128" required /></label>
+            <label>{{ t('repair.compare') }}<select v-model="verdict" required>
+              <option value="">{{ t('common.choose') }}</option>
               <option v-for="(name, key) in verdicts" :key="key" :value="key">{{ name }}</option>
             </select></label>
-            <label>實際原因與查證結果<textarea v-model.trim="cause" maxlength="500" required /></label>
-            <small>請勿填入個資、追蹤碼或原始日誌。回饋留在本案，不會送回模型。</small>
-            <ElButton native-type="submit">儲存研判回饋</ElButton>
+            <label>{{ t('repair.cause') }}<textarea v-model.trim="cause" maxlength="500" required /></label>
+            <small>{{ t('repair.privacy') }}</small>
+            <ElButton native-type="submit">{{ t('repair.save') }}</ElButton>
           </fieldset>
         </form>
       </details>

@@ -11,10 +11,6 @@ function demoRewrite(): Plugin {
       if (normalized.endsWith('/src/router.ts')) {
         return code.replaceAll('createWebHistory', 'createWebHashHistory')
       }
-      // Embedded language changes must never overwrite the full demo's preference.
-      if (normalized.endsWith('/src/i18n/index.ts')) {
-        return code.replace("'charlotte.locale'", "window === window.top ? 'charlotte.locale' : 'charlotte.preview.locale'")
-      }
       return null
     },
     renderChunk(code) {

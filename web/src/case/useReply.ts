@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { computed, reactive, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useDesk } from '../desk'
@@ -24,7 +25,7 @@ export function useReply(file: CaseFile) {
     if (!value || !kept || !open.value || draft.body) return
     draft.body = kept
     delete desk.replies[file.id()]
-    file.notice.value = '已還原上次未送出的回覆，請確認後再記錄。'
+    file.notice.value = () => t('reply.restored')
   })
 
   // A reply takes the longest to write. It is kept in memory when another page is opened.

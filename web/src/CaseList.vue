@@ -19,7 +19,7 @@ const desk = useDesk()
 const prefs = usePreferences()
 const visibleColumns = computed(() => prefs.data ? new Set(prefs.data.columns) : undefined)
 const shown = (column: Column) => visibleColumns.value ? visibleColumns.value.has(column) : true
-const { busy, error, run } = useOperation({ reason_required: '站點規定認領須填理由，請開啟案件後操作。' })
+const { busy, error, run } = useOperation({ get reason_required() { return t('cases.error.reason') } })
 const rows = shallowRef<Summary[]>([])
 // False until the first answer, so an empty list is never announced too early.
 const loaded = shallowRef(false)
@@ -28,7 +28,7 @@ const filterCount = computed(() => Object.entries(desk.filters)
   .filter(([key, value]) => key !== 'systemId' && value).length)
 const checked = shallowRef(new Set<string>())
 const owner = shallowRef('')
-const results = shallowRef<string[]>([])
+const results = shallowRef<(() => string)[]>([])
 const cursor = shallowRef('')
 const now = useNow()
 const mayAssign = computed(() => session.canWrite && session.user?.roles.some(role =>
@@ -47,15 +47,15 @@ function claimable(row: Summary) {
 }
 // The server lists and counts these, so that a to-do is never missed for being on a later page.
 const views = [
-  { key: '', icon: 'home', name: '全部' }, { key: 'mine', icon: 'check', name: '我的待辦' }, { key: 'unclaimed', icon: 'cases', name: '待認領' },
-  { key: 'urgent', icon: 'bolt', name: '緊急' }, { key: 'soon', icon: 'time', name: '即將逾期', title: '一小時內到期，不含暫停計時的案件' },
-  { key: 'overdue', icon: 'alert', name: '已逾期' }, { key: 'reply', icon: 'reply', name: '待回覆' },
+  { key: '', icon: 'home', get name() { return t('common.all') } }, { key: 'mine', icon: 'check', get name() { return t('cases.view.mine') } }, { key: 'unclaimed', icon: 'cases', get name() { return t('cases.view.unclaimed') } },
+  { key: 'urgent', icon: 'bolt', get name() { return t('cases.view.urgent') } }, { key: 'soon', icon: 'time', get name() { return t('cases.view.soon') }, get title() { return t('cases.view.soonHint') } },
+  { key: 'overdue', icon: 'alert', get name() { return t('cases.view.overdue') } }, { key: 'reply', icon: 'reply', get name() { return t('cases.view.reply') } },
 ] as const
 const { counts, uncounted, count } = useCaseCounts()
 
 // Typing in the form and selecting cases do not change the deadline clocks.
 function deadlinesFor(row: Summary) {
-  return [['首次回應', row.firstReplyDue], ['處理', row.resolutionDue]]
+  return [[t('common.firstReply'), row.firstReplyDue], [t('common.resolution'), row.resolutionDue]]
     .flatMap(([name, due]) => due ? [{ name, due, left: countdown(due, now.value), at: moment(due, now.value),
       tone: Date.parse(due) < now.value ? 'warn' : soon(due, now.value) ? 'soon' : '' }] : [])
 }
@@ -133,7 +133,7 @@ function claim(row: Summary) {
       { action: 'claim' }, signal, { version: row.version })
     // Only this row changed. Reading the list again would drop the loaded pages and the place in them.
     rows.value = rows.value.map(old => old.id === record.id ? record : old)
-    results.value = [row.number + ' 已認領']
+    results.value = [() => t('cases.claimed', { number: row.number })]
     void count(applied)
   })
 }
@@ -147,9 +147,9 @@ function assign() {
   results.value = []
   void run(async signal => {
     const batch = await write<BatchResult[]>('/cases/batch-assign', { assignments }, signal)
-    results.value = batch.map(item => {
-      const message = item.status >= 200 && item.status < 300 ? '分派成功'
-        : [409, 412].includes(item.status) ? '版本衝突，請重新確認' : '分派失敗 ' + (item.code || item.status)
+    results.value = batch.map(item => () => {
+      const message = item.status >= 200 && item.status < 300 ? t('cases.assigned')
+        : [409, 412].includes(item.status) ? t('cases.assignConflict') : t('cases.assignFailed', { code: (item.code || item.status) })
       return numbers.get(item.caseId) + ' · ' + message
     })
     await load(signal)
@@ -183,7 +183,7 @@ void run(async signal => {
 
 <template>
   <section class="ds-panel desk case-list">
-    <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">回到上次案件 {{ desk.lastNumber }}</RouterLink>
+    <RouterLink v-if="desk.lastCase" :to="'/cases/' + desk.lastCase">{{ t('cases.last', { number: desk.lastNumber }) }}</RouterLink>
     <div class="ds-tabs" role="group" :aria-label="t('cases.quick')">
       <button v-for="view in views" :key="view.key" type="button" class="ds-tab" :data-filter="view.key" :disabled="busy"
         :aria-pressed="desk.quick === view.key" :aria-current="desk.quick === view.key ? 'true' : undefined"
@@ -192,47 +192,47 @@ void run(async signal => {
       </button>
     </div>
     <div v-if="uncounted" class="tools partial">
-      <span role="status">數量暫時無法讀取</span>
-      <ElButton @click="retryCounts">重試讀取數量</ElButton>
+      <span role="status">{{ t('cases.countFailed') }}</span>
+      <ElButton @click="retryCounts">{{ t('cases.countRetry') }}</ElButton>
     </div>
     <div class="list-heading">
-      <h2>案件清單</h2>
+      <h2>{{ t('cases.list') }}</h2>
       <ElButton class="filter-toggle" aria-controls="case-filters" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-        {{ filtersOpen ? '收合條件' : '搜尋與篩選' }}{{ filterCount ? '（' + filterCount + '）' : '' }}
+        {{ filtersOpen ? t('cases.hideFilters') : t('cases.showFilters') }}{{ filterCount ? t('common.count', { n: filterCount }) : '' }}
       </ElButton>
     </div>
     <div id="case-filters" :class="{ folded: !filtersOpen }">
       <form autocomplete="off" @submit.prevent="search()">
         <fieldset :disabled="busy">
           <div class="query">
-          <label>搜尋案件<input v-model.trim="desk.filters.q" type="search" placeholder="案號、外部編號或摘要"></label>
-            <label>案件處理<select v-model="desk.filters.caseStatus">
-              <option value="">全部</option><option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option>
+          <label>{{ t('cases.search') }}<input v-model.trim="desk.filters.q" type="search" :placeholder="t('cases.searchHint')"></label>
+            <label>{{ t('common.status') }}<select v-model="desk.filters.caseStatus">
+              <option value="">{{ t('common.all') }}</option><option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option>
             </select></label>
-            <label>自動調查<select v-model="desk.filters.progress">
-              <option value="">全部</option><option v-for="(name, key) in progress" :key="key" :value="key">{{ name }}</option>
+            <label>{{ t('common.progress') }}<select v-model="desk.filters.progress">
+              <option value="">{{ t('common.all') }}</option><option v-for="(name, key) in progress" :key="key" :value="key">{{ name }}</option>
             </select></label>
-            <label>優先級<select v-model="desk.filters.priority">
-              <option value="">全部</option><option v-for="p in priorities" :key="p">{{ p }}</option>
+            <label>{{ t('common.priority') }}<select v-model="desk.filters.priority">
+              <option value="">{{ t('common.all') }}</option><option v-for="p in priorities" :key="p">{{ p }}</option>
             </select></label>
-            <ElButton native-type="submit">查詢</ElButton>
-            <ElButton @click="search(true)">清除篩選</ElButton>
+            <ElButton native-type="submit">{{ t('common.query') }}</ElButton>
+            <ElButton @click="search(true)">{{ t('cases.clear') }}</ElButton>
           </div>
           <details :open="!!(desk.filters.from || desk.filters.to || desk.filters.due || desk.filters.teamId || desk.filters.ownerId)">
-            <summary>更多篩選條件</summary>
+            <summary>{{ t('cases.moreFilters') }}</summary>
             <div class="filters">
-            <label>承辦團隊<select v-model="desk.filters.teamId">
-              <option value="">全部</option><option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
+            <label>{{ t('cases.team') }}<select v-model="desk.filters.teamId">
+              <option value="">{{ t('common.all') }}</option><option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
             </select></label>
-            <label>承辦人<input v-model.trim="desk.filters.ownerId"></label>
-            <label>逾期條件<select v-model="desk.filters.due">
-              <option value="">不限期限</option>
-              <option value="overdue">任一逾期</option>
-              <option value="first">首次回應逾期</option>
-              <option value="resolution">處理逾期</option>
+            <label>{{ t('common.owner') }}<input v-model.trim="desk.filters.ownerId"></label>
+            <label>{{ t('cases.due') }}<select v-model="desk.filters.due">
+              <option value="">{{ t('cases.due.any') }}</option>
+              <option value="overdue">{{ t('cases.due.overdue') }}</option>
+              <option value="first">{{ t('cases.due.first') }}</option>
+              <option value="resolution">{{ t('cases.due.resolution') }}</option>
             </select></label>
-            <label>受理起日<input v-model="desk.filters.from" type="datetime-local"></label>
-            <label>受理迄日<input v-model="desk.filters.to" type="datetime-local"></label>
+            <label>{{ t('cases.from') }}<input v-model="desk.filters.from" type="datetime-local"></label>
+            <label>{{ t('cases.to') }}<input v-model="desk.filters.to" type="datetime-local"></label>
             </div>
           </details>
         </fieldset>
@@ -240,32 +240,32 @@ void run(async signal => {
       <ViewsPanel @apply="search()" />
     </div>
     <div v-if="checked.size" class="tools">
-      <span>分派至 {{ teamNames.get(desk.team) || '請先選擇上方可分派團隊' }}</span>
-      <label>指定承辦人<input v-model.trim="owner" :disabled="busy" placeholder="選填使用者 ID"></label>
-      <ElButton :disabled="busy || !desk.team || !selected.length" type="primary" @click="assign">批次分派（{{ selected.length }}）</ElButton>
-      <ElButton :disabled="busy" @click="clearSelection">取消勾選</ElButton>
+      <span>{{ t('cases.assignTo', { team: teamNames.get(desk.team) || t('cases.assignChoose') }) }}</span>
+      <label>{{ t('cases.assignOwner') }}<input v-model.trim="owner" :disabled="busy" :placeholder="t('cases.assignOwnerHint')"></label>
+      <ElButton :disabled="busy || !desk.team || !selected.length" type="primary" @click="assign">{{ t('cases.assign', { n: selected.length }) }}</ElButton>
+      <ElButton :disabled="busy" @click="clearSelection">{{ t('cases.deselect') }}</ElButton>
     </div>
-    <div role="status"><div v-for="result in results" :key="result">{{ result }}</div></div>
-    <p v-if="error" role="alert">{{ error }} <ElButton @click="search()">重新載入</ElButton></p>
-    <div class="scroll" :class="{ stale: busy && loaded }" tabindex="0" role="region" aria-label="案件清單" :aria-busy="busy">
+    <div role="status"><div v-for="(result, i) in results" :key="i">{{ result() }}</div></div>
+    <p v-if="error" role="alert">{{ error }} <ElButton @click="search()">{{ t('app.reload') }}</ElButton></p>
+    <div class="scroll" :class="{ stale: busy && loaded }" tabindex="0" role="region" :aria-label="t('cases.list')" :aria-busy="busy">
       <table>
-        <thead><tr><th v-if="mayAssign" class="c-select">選取</th><th class="c-title">案號／摘要</th><th v-if="shown('priority')">優先級</th>
-          <th v-if="shown('owner')">承辦</th><th v-if="shown('status')">案件處理</th><th v-if="shown('progress')">自動調查</th>
-          <th v-if="shown('due')" class="c-due">期限</th></tr></thead>
+        <thead><tr><th v-if="mayAssign" class="c-select">{{ t('cases.select') }}</th><th class="c-title">{{ t('cases.numberSummary') }}</th><th v-if="shown('priority')">{{ t('common.priority') }}</th>
+          <th v-if="shown('owner')">{{ t('cases.owner') }}</th><th v-if="shown('status')">{{ t('common.status') }}</th><th v-if="shown('progress')">{{ t('common.progress') }}</th>
+          <th v-if="shown('due')" class="c-due">{{ t('cases.deadline') }}</th></tr></thead>
         <tbody v-if="busy && !loaded" aria-hidden="true">
           <tr v-for="n in 6" :key="n" class="ghost"><td colspan="7"><i></i><i></i></td></tr>
         </tbody>
         <tbody v-else>
           <tr v-for="(row, index) in rows" :key="row.id">
-            <td v-if="mayAssign" class="c-select"><input v-model="checked" type="checkbox" :value="row.id" :disabled="busy" :aria-label="'選取 ' + row.number"></td>
+            <td v-if="mayAssign" class="c-select"><input v-model="checked" type="checkbox" :value="row.id" :disabled="busy" :aria-label="t('cases.selectNamed', { number: row.number })"></td>
             <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
               <div>{{ row.summary }}</div>
-              <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
+              <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">{{ t('action.claim') }}</ElButton></td>
             <td v-if="shown('priority')"><span class="ds-status" :data-tone="row.priority === 'P1' ? 'danger' : undefined">{{ row.priority }}</span></td>
-            <td v-if="shown('owner')" class="c-owner">{{ row.ownerId || (row.teamId && teamNames.get(row.teamId)) || row.teamId || '未分派' }}
-              <ElButton v-if="session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">認領</ElButton></td>
-            <td v-if="shown('status')" class="c-status"><span class="ds-status" :data-tone="row.status === 'new' ? 'accent' : undefined">{{ statuses[row.status] }}</span></td>
-            <td v-if="shown('progress')" class="c-progress">{{ progress[row.progress] }}</td>
+            <td v-if="shown('owner')" class="c-owner">{{ row.ownerId || (row.teamId && teamNames.get(row.teamId)) || row.teamId || t('cases.unassigned') }}
+              <ElButton v-if="session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">{{ t('action.claim') }}</ElButton></td>
+            <td v-if="shown('status')" class="c-status" :data-label="t('common.status')"><span class="ds-status" :data-tone="row.status === 'new' ? 'accent' : undefined">{{ statuses[row.status] }}</span></td>
+            <td v-if="shown('progress')" class="c-progress" :data-label="t('common.progress')">{{ progress[row.progress] }}</td>
             <td v-if="shown('due')" class="c-due">
               <div v-for="item in deadlines[index]" :key="item.name"><span :class="item.tone">{{ item.name }} {{ item.left }}</span>
                 <time :datetime="item.due">{{ item.at }}</time></div>
@@ -275,13 +275,13 @@ void run(async signal => {
         </tbody>
       </table>
     </div>
-    <p v-if="busy" role="status">處理中…</p>
+    <p v-if="busy" role="status">{{ t('cases.working') }}</p>
     <p class="empty" role="status" v-else-if="loaded && !rows.length && !error">
-      {{ desk.quick === 'mine' ? '尚無待辦' : '沒有符合條件的案件' }}
-      <ElButton v-if="filterCount || desk.quick" size="small" @click="search(true)">清除篩選</ElButton>
+      {{ desk.quick === 'mine' ? t('cases.none') : t('cases.noMatch') }}
+      <ElButton v-if="filterCount || desk.quick" size="small" @click="search(true)">{{ t('cases.clear') }}</ElButton>
     </p>
-    <p v-else-if="!error" role="status" class="partial">已載入 {{ rows.length }} 件{{ cursor ? '，還有更多案件' : '' }}</p>
-    <ElButton v-if="cursor" :disabled="busy" @click="moreCases">載入更多</ElButton>
+    <p v-else-if="!error" role="status" class="partial">{{ t('cases.loaded', { n: rows.length, more: cursor ? t('cases.hasMore') : '' }) }}</p>
+    <ElButton v-if="cursor" :disabled="busy" @click="moreCases">{{ t('common.more') }}</ElButton>
   </section>
 </template>
 
@@ -309,8 +309,7 @@ td.c-title, td.c-due { min-width: 12em; overflow-wrap: anywhere; }
   tr td { min-width: 0; border: 0; padding: 5px; overflow-wrap: anywhere; }
   tr td.c-title, tr td.c-due, tr td.c-owner { grid-column: span 2; }
   td.c-title { order: -2; }
-  td.c-status::before { content: '案件處理　'; color: var(--muted); }
-  td.c-progress::before { content: '自動調查　'; color: var(--muted); }
+  td[data-label]::before { content: attr(data-label) '　'; color: var(--muted); }
 }
 summary { cursor:pointer; color:var(--accent); margin-top:14px; }
 .query { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }

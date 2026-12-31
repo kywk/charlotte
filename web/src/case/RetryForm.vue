@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ElButton } from 'element-plus'
+import { t } from '../i18n'
 import type { RetryDraft } from './useRetry'
 
 const draft = defineModel<RetryDraft>({ required: true })
@@ -10,14 +11,14 @@ const emit = defineEmits<{ submit: [] }>()
 <template>
   <form @submit.prevent="emit('submit')">
     <fieldset :disabled="busy">
-      <label>缺漏來源
+      <label>{{ t('retry.title') }}
         <select v-model="draft.sourceId" required @change="draft.runId = runId || ''">
-          <option value="">選擇重試來源</option>
+          <option value="">{{ t('retry.source') }}</option>
           <option v-for="source in gaps" :key="source" :value="source">{{ source }}</option>
         </select>
       </label>
-      <label>重試原因<textarea v-model.trim="draft.reason" required /></label>
-      <ElButton native-type="submit" :disabled="busy || !draft.sourceId || !draft.reason">重試指定來源</ElButton>
+      <label>{{ t('retry.reason') }}<textarea v-model.trim="draft.reason" required /></label>
+      <ElButton native-type="submit" :disabled="busy || !draft.sourceId || !draft.reason">{{ t('retry.submit') }}</ElButton>
     </fieldset>
   </form>
 </template>

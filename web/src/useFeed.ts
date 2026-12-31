@@ -1,3 +1,4 @@
+import { t, useMessage } from './i18n'
 import { onScopeDispose, shallowRef } from 'vue'
 import { explain, json, refusal } from './api'
 import type { Page } from './desk'
@@ -10,7 +11,7 @@ export function useFeed<T>(path: string) {
   const rows = shallowRef<T[]>()
   const cursor = shallowRef('')
   const busy = shallowRef(false)
-  const error = shallowRef('')
+  const error = useMessage()
   let controller = new AbortController()
   let applied: Record<string, string> = {}
   onScopeDispose(() => controller.abort())
@@ -30,10 +31,10 @@ export function useFeed<T>(path: string) {
       if (signal.aborted) return
       const denied = refusal(cause) === 'denied'
       if (denied) rows.value = undefined
-      error.value = explain(cause, {
-        denied: '無權讀取資料，請確認目前權限。',
-        invalid: '無法套用查詢條件，請確認後重新查詢。',
-        other: '暫時無法讀取，請稍後重試。',
+      error.value = () => explain(cause, {
+        denied: t('feed.denied'),
+        invalid: t('feed.invalid'),
+        other: t('feed.other'),
       })
       if (denied) await session.verify()
     } finally {

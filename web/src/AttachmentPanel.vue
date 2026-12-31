@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, shallowRef } from 'vue'
 import { ElButton } from 'element-plus'
 import { accepted, attachmentStates, mediaTypes, size, type Attachment } from './attachments'
+import { t } from './i18n'
 import type { useAttachments } from './useAttachments'
 
 const { files, writable = false, disabled = false } = defineProps<{
@@ -44,37 +45,37 @@ onUnmounted(() => {
 
 <template>
   <div v-if="writable" class="drop" :class="{ over }" @dragover.prevent="over = !disabled" @dragleave="over = false" @drop.prevent="drop">
-    <label>選擇檔案，或拖放到這裡
+    <label>{{ t('files.choose') }}
       <input type="file" multiple :accept="accepted" :disabled="disabled" @change="choose">
     </label>
-    <span class="hint">PNG、JPEG、PDF 或文字檔，每個 10 MB 以內，最多 20 個。</span>
+    <span class="hint">{{ t('files.limits') }}</span>
   </div>
   <p v-if="error" role="alert">{{ error }}</p>
-  <ul v-if="items.length || uploads.length" class="files" aria-label="附件清單">
+  <ul v-if="items.length || uploads.length" class="files" :aria-label="t('files.list')">
     <li v-for="item in items" :key="item.id">
       <div class="line">
         <b>{{ item.name }}</b>
         <span class="hint">{{ mediaTypes[item.mediaType] ?? item.mediaType }} · {{ size(item.bytes) }}</span>
         <span class="ds-status" :data-tone="item.state === 'available' ? 'success' : item.state === 'blocked' ? 'danger' : undefined" role="status">{{ attachmentStates[item.state] }}</span>
-        <ElButton v-if="item.state === 'available'" size="small" :aria-label="'下載 ' + item.name" @click="files.download(item)">下載</ElButton>
-        <ElButton v-if="writable && item.removable" size="small" :disabled="disabled" :aria-label="'刪除 ' + item.name" @click="files.remove(item)">刪除</ElButton>
+        <ElButton v-if="item.state === 'available'" size="small" :aria-label="t('files.downloadNamed', { name: item.name })" @click="files.download(item)">{{ t('files.download') }}</ElButton>
+        <ElButton v-if="writable && item.removable" size="small" :disabled="disabled" :aria-label="t('files.deleteNamed', { name: item.name })" @click="files.remove(item)">{{ t('common.delete') }}</ElButton>
       </div>
-      <p v-if="item.state === 'blocked'" class="hint">未通過掃描，無法下載或辨識。</p>
+      <p v-if="item.state === 'blocked'" class="hint">{{ t('files.blockedNote') }}</p>
       <slot name="item" :item="item" />
     </li>
     <li v-for="item in uploads" :key="item.key">
       <div class="line">
         <b>{{ item.file.name }}</b>
-        <span v-if="!item.error" role="status">上傳中…</span>
+        <span v-if="!item.error" role="status">{{ t('files.uploading') }}</span>
         <template v-else>
-          <span role="alert">未上傳　{{ item.error }}</span>
-          <ElButton v-if="item.retry" size="small" :aria-label="'重試 ' + item.file.name" @click="files.retry(item.key)">重試</ElButton>
-          <ElButton size="small" :aria-label="'移除 ' + item.file.name" @click="files.dismiss(item.key)">移除</ElButton>
+          <span role="alert">{{ t('files.notUploaded', { error: item.error() }) }}</span>
+          <ElButton v-if="item.retry" size="small" :aria-label="t('files.retryNamed', { name: item.file.name })" @click="files.retry(item.key)">{{ t('app.retry') }}</ElButton>
+          <ElButton size="small" :aria-label="t('files.removeNamed', { name: item.file.name })" @click="files.dismiss(item.key)">{{ t('files.remove') }}</ElButton>
         </template>
       </div>
     </li>
   </ul>
-  <p v-else class="hint">尚無附件。</p>
+  <p v-else class="hint">{{ t('files.none') }}</p>
 </template>
 
 <style scoped>

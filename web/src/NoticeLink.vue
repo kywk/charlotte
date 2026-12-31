@@ -26,7 +26,7 @@ onScopeDispose(() => {
 
 <template>
   <RouterLink to="/notifications" class="notices">
-    <UiIcon name="bell" />{{ t('nav.notifications') }}<template v-if="notices.unread">　<b>{{ notices.unread }}{{ notices.older ? '+' : '' }}<span>{{ t('notices.unreadSuffix') }}</span></b></template>
+    <UiIcon name="bell" /><span class="label">{{ t('nav.notifications') }}<template v-if="notices.unread">　</template></span><b v-if="notices.unread">{{ notices.unread }}{{ notices.older ? '+' : '' }}<span>{{ t('notices.unreadSuffix') }}</span></b>
   </RouterLink>
 </template>
 
@@ -35,6 +35,7 @@ onScopeDispose(() => {
 .notices b { padding: 2px 8px; border-radius: 10px; background: var(--danger); color: var(--panel); font-size: 13px; }
 @media (max-width: 480px) {
   .notices { margin: 0; padding: 4px; white-space: nowrap; }
-  .notices span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The English word would push the page header onto a third row. */
+  .notices b span, .notices:lang(en) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 </style>

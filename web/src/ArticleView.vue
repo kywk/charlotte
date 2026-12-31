@@ -3,8 +3,10 @@ import { nextTick, reactive, useTemplateRef, watch } from 'vue'
 import { ElButton } from 'element-plus'
 import { json } from './api'
 import { resource } from './detail'
-import { articleStates, audienceText, caution, type Article } from './knowledge'
+import { exact } from './clock'
+import { articleStates, audienceText, type Article } from './knowledge'
 import { useDetail } from './useDetail'
+import { t } from './i18n'
 import { useSession } from './session'
 
 const { id } = defineProps<{ id: string }>()
@@ -17,10 +19,10 @@ let opened = ''
 const { data, busy, error, notice, savedMessage, reload, save } = useDetail(() => id,
   signal => json<Article>(resource('/knowledge', id), { signal }),
   () => Object.assign(review, { reason: '', deidentified: false }), {
-    self_review: '不能審核自己提出的案例，請由其他審核人員處理。',
-    invalid_transition: '案例狀態已變更，請重新載入確認。',
-    deidentification_required: '核准前請先勾選「已確認去識別化」。',
-    400: '請填寫 4,000 字以內的理由。',
+    get self_review() { return t('article.error.selfReview') },
+    get invalid_transition() { return t('article.error.transition') },
+    get deidentification_required() { return t('article.error.deidentify') },
+    get 400() { return t('article.error.reason') },
   })
 
 watch(data, async value => {
@@ -35,7 +37,7 @@ watch(data, async value => {
 function decide(decision: 'approve' | 'reject' | 'withdraw') {
   const article = data.value
   if (!article || !review.reason || decision === 'approve' && !review.deidentified) return
-  if (decision === 'withdraw' && !window.confirm('確定撤回「' + article.title + '」？撤回後立即無法搜尋，且不能恢復。')) return
+  if (decision === 'withdraw' && !window.confirm(t('article.withdrawConfirm', { title: article.title }))) return
   void save(resource('/knowledge', article.id) + '/reviews', {
     decision, reason: review.reason, ...(decision === 'approve' && { deidentified: true }),
   }, article.version, () => {
@@ -46,41 +48,41 @@ function decide(decision: 'approve' | 'reject' | 'withdraw') {
 </script>
 
 <template>
-  <section class="ds-panel" aria-label="案例內容">
+  <section class="ds-panel" :aria-label="t('article.region')">
     <p v-if="notice" class="flash" :class="{ success: notice === savedMessage }" role="status">{{ notice }}</p>
-    <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">重新載入</ElButton></p>
-    <p v-if="busy && !data" role="status">正在讀取案例…</p>
+    <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">{{ t('app.reload') }}</ElButton></p>
+    <p v-if="busy && !data" role="status">{{ t('article.loading') }}</p>
     <template v-if="data">
       <small>{{ articleStates[data.status] }}</small>
       <h2 ref="heading" tabindex="-1">{{ data.title }}</h2>
-      <p class="caution">{{ caution }}</p>
+      <p class="caution">{{ t('article.caution') }}</p>
       <dl>
-        <dt>症狀</dt><dd>{{ data.symptoms }}</dd>
-        <dt>已確認原因</dt><dd>{{ data.confirmedCause }}</dd>
-        <dt>解決方式</dt><dd>{{ data.solution }}</dd>
-        <dt>分享團隊</dt><dd>{{ audienceText(data.audiences) }}</dd>
+        <dt>{{ t('article.symptoms') }}</dt><dd>{{ data.symptoms }}</dd>
+        <dt>{{ t('article.cause') }}</dt><dd>{{ data.confirmedCause }}</dd>
+        <dt>{{ t('article.solution') }}</dt><dd>{{ data.solution }}</dd>
+        <dt>{{ t('article.teams') }}</dt><dd>{{ audienceText(data.audiences) }}</dd>
         <template v-if="data.expiresAt">
-          <dt>審核期限</dt><dd>{{ new Date(data.expiresAt).toLocaleString('zh-TW', { hour12: false }) }}，逾期未審核會自動刪除</dd>
+          <dt>{{ t('article.deadline') }}</dt><dd>{{ t('article.deadlineAt', { at: exact(data.expiresAt) }) }}</dd>
         </template>
         <template v-if="data.reviewedAt">
-          <dt>審核時間</dt><dd>{{ new Date(data.reviewedAt).toLocaleString('zh-TW', { hour12: false }) }}</dd>
+          <dt>{{ t('article.reviewedAt') }}</dt><dd>{{ exact(data.reviewedAt) }}</dd>
         </template>
-        <template v-if="data.reviewReason"><dt>審核理由</dt><dd>{{ data.reviewReason }}</dd></template>
+        <template v-if="data.reviewReason"><dt>{{ t('article.reviewReason') }}</dt><dd>{{ data.reviewReason }}</dd></template>
       </dl>
-      <RouterLink v-if="data.caseId" :to="'/cases/' + encodeURIComponent(data.caseId)">查看來源案件</RouterLink>
-      <form v-if="session.canReview && ['proposed', 'approved'].includes(data.status)" aria-label="審核案例" @submit.prevent>
+      <RouterLink v-if="data.caseId" :to="'/cases/' + encodeURIComponent(data.caseId)">{{ t('article.source') }}</RouterLink>
+      <form v-if="session.canReview && ['proposed', 'approved'].includes(data.status)" :aria-label="t('article.review')" @submit.prevent>
         <fieldset :disabled="busy">
-          <h3>{{ data.status === 'proposed' ? '審核' : '撤回' }}</h3>
+          <h3>{{ data.status === 'proposed' ? t('article.reviewHeading') : t('article.withdraw') }}</h3>
           <label v-if="data.status === 'proposed'">
-            <input v-model="review.deidentified" type="checkbox"> 已確認去識別化
+            <input v-model="review.deidentified" type="checkbox"> {{ t('article.deidentified') }}
           </label>
-          <label>理由（必填）<textarea v-model.trim="review.reason" rows="3" maxlength="4000" required /></label>
+          <label>{{ t('article.reason') }}<textarea v-model.trim="review.reason" rows="3" maxlength="4000" required /></label>
           <template v-if="data.status === 'proposed'">
-            <ElButton type="primary" :disabled="busy || !review.reason || !review.deidentified" @click="decide('approve')">核准分享</ElButton>
-            <ElButton :disabled="busy || !review.reason" @click="decide('reject')">駁回</ElButton>
-            <p>核准前須確認內容沒有個人資料與可識別的編號。</p>
+            <ElButton type="primary" :disabled="busy || !review.reason || !review.deidentified" @click="decide('approve')">{{ t('article.approve') }}</ElButton>
+            <ElButton :disabled="busy || !review.reason" @click="decide('reject')">{{ t('article.reject') }}</ElButton>
+            <p>{{ t('article.approveHint') }}</p>
           </template>
-          <ElButton v-else type="danger" plain :disabled="busy || !review.reason" @click="decide('withdraw')">撤回案例</ElButton>
+          <ElButton v-else type="danger" plain :disabled="busy || !review.reason" @click="decide('withdraw')">{{ t('article.withdrawAction') }}</ElButton>
         </fieldset>
       </form>
     </template>

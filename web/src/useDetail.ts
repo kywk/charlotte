@@ -1,4 +1,5 @@
-import { shallowRef, watch } from 'vue'
+import { t, useMessage } from './i18n'
+import { computed, shallowRef, watch } from 'vue'
 import { explain, HttpError, json, refusal } from './api'
 import { useSession } from './session'
 import { keepFocus } from './focus'
@@ -8,11 +9,11 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
   const session = useSession()
   const data = shallowRef<T>()
   const busy = shallowRef(false)
-  const error = shallowRef('')
-  const notice = shallowRef('')
-  const savedMessage = '已儲存。'
+  const error = useMessage()
+  const notice = useMessage()
+  const savedMessage = computed(() => t('detail.saved'))
   watch(notice, (message, _, cleanup) => {
-    if (message !== savedMessage) return
+    if (message !== savedMessage.value) return
     const timer = window.setTimeout(() => { notice.value = '' }, 3000)
     cleanup(() => clearTimeout(timer))
   }, { flush: 'sync' })
@@ -38,18 +39,18 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
       await task(signal)
     } catch (cause) {
       if (signal.aborted) return
-      const known = cause instanceof HttpError ? messages[cause.code] ?? messages[cause.status] : undefined
+      const known = () => cause instanceof HttpError ? messages[cause.code] ?? messages[cause.status] : undefined
       const kind = refusal(cause)
       // A refusal with its own message leaves the resource readable.
-      if (!known && (kind === 'denied' || kind === 'missing')) {
+      if (!known() && (kind === 'denied' || kind === 'missing')) {
         clear(true)
-        error.value = '資料不存在或已無權存取。'
+        error.value = () => t('detail.gone')
         if (kind === 'denied') await session.verify()
       } else {
-        error.value = known ?? explain(cause, {
-          conflict: '目前狀態不允許此操作，請重新載入確認。',
-          invalid: '請確認欄位內容與操作條件。',
-          other: '無法確認最新狀態，請重新載入或以相同內容重試。',
+        error.value = () => known() ?? explain(cause, {
+          conflict: t('detail.conflict'),
+          invalid: t('detail.invalid'),
+          other: t('detail.other'),
         })
       }
     } finally {
@@ -94,11 +95,11 @@ export function useDetail<T>(key: () => string, load: (signal: AbortSignal) => P
         if (signal.aborted) return
         keys.delete(signature)
         done(result)
-        notice.value = savedMessage
+        notice.value = () => savedMessage.value
       } catch (cause) {
         if (signal.aborted || !(cause instanceof HttpError) || cause.status !== 412) throw cause
         keys.delete(signature)
-        notice.value = '版本已變更，未送出內容已保留。請核對最新資料後再送出。'
+        notice.value = () => t('detail.stale')
       }
       try {
         // The page stays in place until the saved version arrives.

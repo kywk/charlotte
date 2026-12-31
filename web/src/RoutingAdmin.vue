@@ -2,20 +2,21 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { ElButton } from 'element-plus'
 import { json, HttpError } from './api'
+import { t, useMessage } from './i18n'
 import type { Directory } from './routing'
 
 const emit = defineEmits<{ available: [] }>()
 const data = ref<Directory>()
 const busy = shallowRef(false)
-const message = shallowRef('')
+const message = useMessage()
 const schedule = shallowRef('')
 const scheduleError = computed(() => {
-  if (!schedule.value.trim()) return '請輸入有效 JSON 格式。'
+  if (!schedule.value.trim()) return t('routing.error.json')
   try {
     const parsed = JSON.parse(schedule.value)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? '' : '須為優先級對應分鐘陣列的 JSON 物件。'
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? '' : t('routing.error.object')
   } catch {
-    return 'JSON 格式錯誤，請檢查引號、括號與逗號。'
+    return t('routing.error.syntax')
   }
 })
 const path = '/routing/'
@@ -25,7 +26,7 @@ async function read() {
     schedule.value = JSON.stringify(data.value.schedules)
     emit('available')
   } catch (e) {
-    if (!(e instanceof HttpError && [403,404].includes(e.status))) message.value = '無法讀取責任目錄'
+    if (!(e instanceof HttpError && [403,404].includes(e.status))) message.value = () => t('routing.error.read')
   }
 }
 onMounted(read)
@@ -38,47 +39,47 @@ async function save(shifts: boolean) {
       method:'PUT', headers:{'If-Match':'"'+data.value.version+'"','Idempotency-Key':crypto.randomUUID()}, body:JSON.stringify(body),
     })
     data.value.version = result.version
-    message.value = (shifts?'輪班':'責任規則')+'已儲存'
+    message.value = () => t('routing.saved', { what: (shifts?t('routing.shifts'):t('routing.rules')) })
   } catch (e) {
-    message.value = e instanceof HttpError && [409,412].includes(e.status) ? '版本已變更，請重新讀取並核對。' : '請核對成員資格、時間區間、重疊規則及升級分鐘。'
+    message.value = () => e instanceof HttpError && [409,412].includes(e.status) ? t('routing.error.stale') : t('routing.error.invalid')
   } finally { busy.value = false }
 }
-const kinds = { operation:'API 操作', service:'服務', system:'系統', fallback:'協調窗口' }
+const kinds = { get operation() { return t('routing.scope.operation') }, get service() { return t('routing.scope.service') }, get system() { return t('common.system') }, get fallback() { return t('routing.scope.fallback') } }
 </script>
 
 <template>
   <p v-if="message" role="status">{{ message }}</p>
   <section v-if="data" class="ds-panel routing">
-    <div class="ds-panel-head"><h2>責任目錄與輪班 · 修訂 {{ data.version }}</h2></div>
-    <p>時間請含時差，例如 2026-12-25T23:00:00+08:00。結束時刻不含在班內。</p>
+    <div class="ds-panel-head"><h2>{{ t('routing.title', { n: data.version }) }}</h2></div>
+    <p>{{ t('routing.hint') }}</p>
     <fieldset :disabled="busy">
-      <legend>責任規則</legend>
+      <legend>{{ t('routing.rules') }}</legend>
       <div v-for="(r,i) in data.rules" :key="i" class="row">
-        <label>環境<input v-model.trim="r.environment"></label>
-        <label>範圍<select v-model="r.kind"><option v-for="(label,value) in kinds" :key="value" :value="value">{{ label }}</option></select></label>
-        <label>識別<input v-model.trim="r.key" placeholder="協調窗口請留空"></label>
-        <label>團隊<input v-model.trim="r.team"></label>
-        <label>開始<input v-model.trim="r.start"></label><label>結束<input v-model.trim="r.end"></label>
-        <ElButton @click="data.rules.splice(i,1)">移除規則</ElButton>
+        <label>{{ t('routing.environment') }}<input v-model.trim="r.environment"></label>
+        <label>{{ t('routing.scope') }}<select v-model="r.kind"><option v-for="(label,value) in kinds" :key="value" :value="value">{{ label }}</option></select></label>
+        <label>{{ t('routing.key') }}<input v-model.trim="r.key" :placeholder="t('routing.keyHint')"></label>
+        <label>{{ t('common.team') }}<input v-model.trim="r.team"></label>
+        <label>{{ t('routing.start') }}<input v-model.trim="r.start"></label><label>{{ t('routing.end') }}<input v-model.trim="r.end"></label>
+        <ElButton @click="data.rules.splice(i,1)">{{ t('routing.removeRule') }}</ElButton>
       </div>
-      <label>各優先級升級分鐘（JSON）<input v-model="schedule" :aria-invalid="!!scheduleError"></label>
+      <label>{{ t('routing.escalation') }}<input v-model="schedule" :aria-invalid="!!scheduleError"></label>
       <p v-if="scheduleError" role="alert" class="err">{{ scheduleError }}</p>
-      <ElButton @click="data.rules.push({environment:'',kind:'service',key:'',team:'',start:'',end:''})">新增規則</ElButton>
-      <ElButton :disabled="!!scheduleError" @click="save(false)">儲存責任規則</ElButton>
+      <ElButton @click="data.rules.push({environment:'',kind:'service',key:'',team:'',start:'',end:''})">{{ t('routing.addRule') }}</ElButton>
+      <ElButton :disabled="!!scheduleError" @click="save(false)">{{ t('routing.saveRules') }}</ElButton>
     </fieldset>
     <fieldset :disabled="busy">
-      <legend>輪班與代班</legend>
+      <legend>{{ t('routing.shiftsTitle') }}</legend>
       <div v-for="(s,i) in data.shifts" :key="i" class="row">
-        <label>團隊<input v-model.trim="s.team"></label><label>成員代碼<input v-model.trim="s.member"></label>
-        <label>層級（0 起）<input v-model.number="s.level" type="number" min="0" max="7"></label>
-        <label>時區<input v-model.trim="s.zone"></label><label>開始<input v-model.trim="s.start"></label>
-        <label>結束<input v-model.trim="s.end"></label><label><input v-model="s.substitute" type="checkbox">代班</label>
-        <ElButton @click="data.shifts.splice(i,1)">移除輪班</ElButton>
+        <label>{{ t('common.team') }}<input v-model.trim="s.team"></label><label>{{ t('routing.member') }}<input v-model.trim="s.member"></label>
+        <label>{{ t('routing.level') }}<input v-model.number="s.level" type="number" min="0" max="7"></label>
+        <label>{{ t('clue.timeZone') }}<input v-model.trim="s.zone"></label><label>{{ t('routing.start') }}<input v-model.trim="s.start"></label>
+        <label>{{ t('routing.end') }}<input v-model.trim="s.end"></label><label><input v-model="s.substitute" type="checkbox">{{ t('routing.substitute') }}</label>
+        <ElButton @click="data.shifts.splice(i,1)">{{ t('routing.removeShift') }}</ElButton>
       </div>
-      <ElButton @click="data.shifts.push({team:'',member:'',level:0,zone:'Asia/Taipei',start:'',end:'',substitute:false})">新增輪班</ElButton>
-      <ElButton @click="save(true)">儲存輪班</ElButton>
+      <ElButton @click="data.shifts.push({team:'',member:'',level:0,zone:'Asia/Taipei',start:'',end:'',substitute:false})">{{ t('routing.addShift') }}</ElButton>
+      <ElButton @click="save(true)">{{ t('routing.saveShifts') }}</ElButton>
     </fieldset>
-    <ElButton @click="read">捨棄未儲存內容並重讀</ElButton>
+    <ElButton @click="read">{{ t('routing.discard') }}</ElButton>
   </section>
 </template>
 
