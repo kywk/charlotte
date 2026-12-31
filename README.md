@@ -1,39 +1,69 @@
 ![Charlotte traces a support case through gateway, application, and identity logs and shows when the on-call engineer claims the page.](docs/assets/brand/hero.png)
 
+# Charlotte
+
+Charlotte turns a support call into a case, finds the failed operation in your logs, and helps you reach the engineer on duty.
+
 English | [繁體中文](README.zh-TW.md)
 
-# Charlotte — From Customer Report to On-Call Claim
+## Why Charlotte
 
-When support receives a call saying "submission failed," an operator can open a case with just a description and immediately get a case number. Once a timestamp or trace ID is added, Charlotte queries authorized logs across multiple clusters. If multiple operations match, support verifies which one belongs to the caller before investigating further.
+A caller says "I pressed send and it failed." Support often has no trace ID, does not know which service was involved, and passes the case from team to team. Engineers then ask the same questions again, and nobody can tell whether someone has taken over.
 
-In the [synthetic walkthrough](docs/architecture/workbench.md#從客服報案到值班認領), the gateway reports an error, the application service forwards it, and the identity service throws an exception. Support completes three jobs in the same case:
+Charlotte is for support teams and engineers who work on the same incidents, in organizations whose logs are in one or more Elasticsearch (ELK) sites.
 
-1. **Investigate causes** — Inspect the call chain, suspected fault point, and evidence gaps. AI can suggest hypotheses; when AI is disabled, operators still verify directly from event evidence.
-2. **Find the right owner** — Review the on-call contact selected from the routing directory and shift schedule, then confirm to send an in-app page. Timeout-only evidence, tied candidates, or missing eligible responders fall back to manual coordination.
-3. **Confirm handoff** — Track delivery, read receipts, claim status, and escalation. Claiming a page does not change case ownership. When engineering links multiple cases to one incident, they share paging while support still follows up and closes each case individually.
+## How it works
 
-## Usage & Documentation
-
-- **Documentation Index**: [English Index](docs/en/README.md) · [繁體中文總索引](docs/README.md) · [Domain Glossary](GLOSSARY.md) · [Workbench Guide](docs/architecture/workbench.md)
-- **Administrators & Deployment**: Start with the [Configuration Guide](docs/en/configuration.md) ([繁體中文](docs/guides/configuration.md)), [Installation, Upgrade & Recovery](docs/guides/deployment.md), [Operations & Retention](docs/guides/operations.md), and the [Troubleshooting Runbook](docs/en/troubleshooting.md) ([繁體中文](docs/guides/troubleshooting.md)). Fault routing and direct paging are disabled by default.
-- **Developers & Integrators**: Start with the [Local Development Guide](docs/en/local-development.md) ([繁體中文](docs/guides/local-development.md)), [Internationalization (i18n) Guide](docs/en/i18n.md) ([繁體中文](docs/guides/i18n.md)), [Product Spec](docs/requirements/spec.md), [Architecture Overview](docs/architecture/overview.md), and [OpenAPI Contract](docs/architecture/openapi.yaml). Current delivery status lives in [Handoff](docs/tracking/handoff/start.md) and [Tasks](docs/tracking/tasks.md).
-
-[Synthetic Replay](docs/guides/verification.md) validates end-to-end workflows, and [Synthetic Evaluation](tests/evaluation/README.md) scores diagnosis and routing separately. Time-to-first-correct-page and accuracy must be measured in the deployment environment per [Pilot Metrics](docs/requirements/fault-routing.md). Formal rollout still requires [real-service verification and private pilot](docs/tracking/handoff/start.md).
-
-## Quick Local Verification
-
-Prepare Go and Node.js per [.tool-versions](.tool-versions), and run inside an isolated copy under physical `~/workspace/`. Configure temporary/cache paths per the [Verification Guide](docs/guides/verification.md); browser specs use local Chrome.
-
-```sh
-go test ./...
-go vet ./...
-npm ci --prefix web
-npm run build --prefix web
-PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- clock.spec.ts caseCounts.spec.ts policy.spec.ts metricsUnit.spec.ts endpoint.spec.ts i18n.spec.ts alignment.spec.ts
+```mermaid
+flowchart LR
+  A["Support creates a case"] --> B["Search authorized logs"]
+  B --> C["Support confirms the operation"]
+  C --> D["Timeline, likely fault and gaps"]
+  D --> E["Support confirms the on-call alert"]
+  E --> F["Engineer claims it"]
+  F --> G["Support replies and closes"]
 ```
 
-This command suite covers default Go tests, frontend TypeScript type-checking, production build, frontend unit specs (clock, counts, policy, metrics, endpoint, i18n), and 7-viewport synthetic workbench checks. For PostgreSQL, role authorization, and embedded frontend replay, continue with [Integration Replay](docs/guides/verification.md). When rebuilding the UI, cross-check [DESIGN.md](DESIGN.md) and the [Workbench Flow](docs/architecture/workbench.md).
+- **Start with what you have.** A description is enough for a case number. Add a time, trace ID or error code later, and the same case continues.
+- **Evidence before opinions.** Each finding points to a log event, or to code in the version that was running. Missing or failed sources are shown as gaps.
+- **AI is optional.** A model or agent can suggest hypotheses and a reply. It never chooses who is alerted, sends an alert or replies to the caller. Cases, logs and the timeline work without it.
+- **The right person.** The contact comes from a responsibility directory and shifts. When the evidence is unclear or nobody is eligible, a person coordinates.
+- **One case, two views.** Support sees plain explanations. Engineers see events, the call graph and code locations, within their rights.
 
-## License
+The backend is a Go service with Workers on PostgreSQL, and the workbench uses Vue 3. The interface is in English and Traditional Chinese. See the [architecture overview](docs/en/architecture/overview.md) and a [case from start to finish](docs/en/architecture/workbench.md#from-a-report-to-a-claimed-alert).
 
-Copyright 2026 yu-zhi.chen. Licensed under the [Apache License 2.0](LICENSE); retain [NOTICE](NOTICE) when redistributing.
+## Quick start
+
+Try the workbench with synthetic data. You need only Node.js, in the version in [.tool-versions](.tool-versions).
+
+```sh
+git clone https://github.com/kywk/charlotte.git
+cd charlotte
+npm ci --prefix web
+npm run dev --prefix web -- --config vite.demo.config.ts
+```
+
+Open <http://localhost:5173/demo.html>, choose an identity and sign in. The case list appears with CS-1042, "the application failed to send". The demo runs in the browser and connects to no service.
+
+With Go installed too, `go test ./...` runs the default backend tests, and every package should report `ok`. To run the real service, use the [local development guide](docs/en/guides/local-development.md) or the [installation guide](docs/en/guides/deployment.md).
+
+## Documentation
+
+| For | Start with |
+|---|---|
+| Support and engineers | [Workbench guide](docs/en/architecture/workbench.md), [glossary](docs/en/GLOSSARY.md) |
+| Deployers | [Installation, upgrade and recovery](docs/en/guides/deployment.md), [configuration](docs/en/guides/configuration.md), [operations](docs/en/guides/operations.md), [troubleshooting](docs/en/guides/troubleshooting.md) |
+| Integrators | [API and integration](docs/en/architecture/interfaces.md), [OpenAPI](docs/architecture/openapi.yaml) |
+| Contributors | [Local development](docs/en/guides/local-development.md), [specification](docs/en/requirements/spec.md), [languages](docs/en/guides/i18n.md) |
+
+The [documentation index](docs/README.md) lists everything.
+
+## Status, contributing and license
+
+**Status.** The planned features have been built and tested with synthetic data. Tests with real services and a private pilot are still open, so Charlotte is not yet ready for production. Fault location and on-call alerts are off by default. See the [open work](docs/en/guides/deployment.md#open-work).
+
+**Before you deploy.** `TestVersionEvidence` needs a Raggle and a Bloodhound environment, and the default tests do not run it. [Run it before every deployment](docs/en/guides/deployment.md#run-the-version-lookup-test-before-deploying).
+
+**Contributing.** Report problems and ideas in [GitHub issues](https://github.com/kywk/charlotte/issues). Before changing code, read the [local development guide](docs/en/guides/local-development.md) and [AGENTS.md](AGENTS.md) (Chinese). Use only synthetic data in code, tests and issues.
+
+**License.** Copyright 2026 yu-zhi.chen. Licensed under the [Apache License 2.0](LICENSE). Keep [NOTICE](NOTICE) when you redistribute it.

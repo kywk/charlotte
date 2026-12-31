@@ -2,6 +2,10 @@
 
 已交付至第 16 批。**正式升級仍待 CH-43 真實服務驗收與私有試點。** 接續工作查[任務表](../tasks.md)與[分批計畫](../implementation-plan.md)。產品行為以[主規格](../../requirements/spec.md)為準。
 
+## 文件語言（2027-01-01）
+
+README 改為英文並附中文版，重要文件的英文版放在 `docs/en/` 的相同路徑，以 `node scripts/docs/check.mjs` 核對連結與中英對照。部署文件補上[版本查證](../../guides/deployment.md#部署前補跑版本查證)：`TestVersionEvidence` 本輪未執行，部署前要在備妥 Raggle 與 Bloodhound 的環境補跑。OIDC 與 LDAP 的環境變數名稱已依程式更正。
+
 ## 工作台側欄（2026-12-29）
 
 [設計規範](../../../DESIGN.md) 1.4.4 已同步正式工作台與完整 Demo。Chrome 驗證 Pointer 22px 雙態箭頭（展開向左、收合向右）、可讀名稱、選單界線、手機抽屜與鍵盤。正式建置搭配合成 API 的導覽及相關測試共 10 項通過，完整 Demo 四身分與官網七寬度英繁預覽通過。待畫面驗收，未涵蓋正式服務授權。

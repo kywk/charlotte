@@ -1,3 +1,5 @@
+[English](../en/architecture/fault-routing.md) | 繁體中文
+
 # 從事發證據到值班認領
 
 [規格](../requirements/fault-routing.md) · [決策](../adr/0012-fault-routing.md) · [現行架構](overview.md) · [批次計畫](../tracking/implementation-plan.md)

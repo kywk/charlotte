@@ -1,3 +1,5 @@
+[English](../en/architecture/interfaces.md) | 繁體中文
+
 # API 與整合指南
 
 [OpenAPI 3.1](openapi.yaml) 定義 REST 方法、請求、回應與共用錯誤。所有路徑以 `/api/v1` 為基底。畫面和服務端使用同一份契約，不另維護前端專屬的案件狀態。
@@ -83,7 +85,8 @@
     "receivedAt": "2026-12-23T06:05:00Z", "updatedAt": "2026-12-23T06:05:00Z"
   },
   "events": [{"at": "2026-12-23T06:05:00Z", "action": "received"}],
-  "nextStep": "正在搜尋符合的操作。", "allowedActions": ["assign", "start"]
+  "nextStep": "正在查詢獲准的日誌來源。", "nextStepCode": "next_searching",
+  "allowedActions": ["assign", "start"]
 }
 ```
 

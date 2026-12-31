@@ -87,6 +87,9 @@ async function applyLocale(value, persist = true) {
     const key = el.getAttribute("data-i18n-aria");
     if (key) el.setAttribute("aria-label", t(key));
   });
+  document.querySelectorAll("[data-i18n-href]").forEach((el) => {
+    el.href = t(el.getAttribute("data-i18n-href"));
+  });
   updateThemeControls();
   if (persist) {
     try {

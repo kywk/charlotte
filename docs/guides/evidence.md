@@ -1,3 +1,5 @@
+[English](../en/guides/evidence.md) | 繁體中文
+
 # 服務發版取證
 
 受控端使用獨立、唯讀工具環境。複製 deploy/evidence.py、[設定 schema](../../deploy/evidence.schema.json) 與同層的 adapters/，無須執行 Charlotte。依腳本 PINS 固定工具版本，Raggle cb15913 在 checkout 執行 uv sync --locked 和 npm ci --prefix extractors/nuxt，使用其虛擬環境，BLOODHOUND_CHECKOUT 指向 81598e5。另需 JDK、Git、POSIX flock。在乾淨的 PATH、HOME 和 TMPDIR 執行，工具與政策不能來自被分析的 checkout。禁用來源端自訂指令。只提供該動作需要的身分。

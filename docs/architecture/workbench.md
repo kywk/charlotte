@@ -1,3 +1,5 @@
+[English](../en/architecture/workbench.md) | 繁體中文
+
 # Charlotte 工作台與操作流程
 
 客服與工程師共用案號及處理紀錄。客服看待辦、研判摘要與回覆，工程師可進一步查證事件與事發版本。[案件進度與自動調查進度](../adr/0005-case-and-investigation-status.md)分開呈現。

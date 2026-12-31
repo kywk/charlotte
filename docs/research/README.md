@@ -1,8 +1,10 @@
-# 研究資料（Research）
+English | [繁體中文](README.zh-TW.md)
 
-本目錄存放 Charlotte 的公開技術調研、架構比較與合成評測設計筆記。
+# Research
 
-## 隱私邊界
+This directory holds Charlotte's public technical research, architecture comparisons and notes on the design of synthetic evaluations.
 
-- 僅可放入可公開重播、去識別化的技術研究與合成基準資料。
-- 任何真實服務名稱、內部網段／路由、專有 SDK 映射、真實日誌片段與私有試點盲測數據**嚴禁放入本目錄**，一律留在部署端隔離環境或副本根目錄的 `local/`／`.local/`。
+## Privacy
+
+- Only research and synthetic benchmarks that are de-identified and can be replayed in public belong here.
+- Real service names, internal networks or routes, mappings of proprietary SDKs, real log excerpts and data from private pilots **must never be placed here**. Keep them in the deployer's isolated environment, or in `local/` or `.local/` at the root of a copy.

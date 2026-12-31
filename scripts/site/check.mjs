@@ -183,6 +183,10 @@ try {
         assert.ok(await page.locator('#nav-toggle:focus[aria-expanded=false]').count())
       }
       await frame.locator('html[lang="' + locale + '"]').waitFor()
+      const documents = await page.locator('[data-i18n-href]').evaluateAll(nodes =>
+        nodes.map(node => [node.dataset.i18nHref.slice('link.'.length), node.href]))
+      assert.deepEqual(Object.fromEntries(documents),
+        JSON.parse(readFileSync('site/locales/' + locale + '/link.json', 'utf8')))
       const edge = Math.max(24, (width - 1280) / 2)
       const bounds = await page.locator('.site-frame').evaluateAll(nodes =>
         nodes.map(node => [node.getBoundingClientRect().left, node.getBoundingClientRect().right]))

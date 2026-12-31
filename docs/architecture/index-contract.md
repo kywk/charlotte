@@ -1,3 +1,5 @@
+[English](../en/architecture/index-contract.md) | 繁體中文
+
 # Bloodhound、Raggle 與 Charlotte 的交接
 
 各服務在 CI 使用 Bloodhound 的參考腳本。Raggle 負責受控檢索，Charlotte 只依事發時間查證。新版不依賴 Bloodhound Web 服務。第 4 批合成驗收使用 Bloodhound `0554d19`、Raggle `d993fcd`，重播方法見[驗收指南](../guides/verification.md)。

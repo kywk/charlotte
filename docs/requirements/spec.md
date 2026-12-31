@@ -1,3 +1,5 @@
+[English](../en/requirements/spec.md) | 繁體中文
+
 # Charlotte 報案與調查系統規格
 
 客服只憑操作描述就能建案。補足線索後，應能在同一案看出哪次操作失敗、哪個系統可能出錯、依據與缺口、此刻該聯絡誰，以及是否已有人接手。目標是縮短受理到首次正確通報的時間，減少逐層轉派。客服仍負責對外確認。
@@ -120,7 +122,7 @@
 ## 交付與整合
 
 - Go 模組化單體提供 REST、OpenAPI 與唯讀 MCP。PostgreSQL 經 Flyway 管理結構並保存工作紀錄。API、Worker 可同機或分開部署，支援多個 Worker。外部 Agent 的 A2A 委派與 MCP 讀權分開授予。MCP 依[工具權限](../architecture/interfaces.md#唯讀-mcp)查閱本案摘要、候選、證據與可分享案例。
-- 前端採 Vue 3、TypeScript、Vite、Pinia、Vue Router 與 Element Plus。繁體中文工作台支援淺色、深色、鍵盤、自訂欄位、儲存篩選及窄螢幕查閱、認領與回覆。客服與工程師依角色分欄工作。
+- 前端採 Vue 3、TypeScript、Vite、Pinia、Vue Router 與 Element Plus。工作台提供繁體中文與英文介面，支援淺色、深色、鍵盤、自訂欄位、儲存篩選及窄螢幕查閱、認領與回覆。客服與工程師依角色分欄工作。
 - 各服務使用 Bloodhound 腳本為 Nuxt／Vue 及 Spring Java 建置索引，另記實際部署、退場及回滾。由 Raggle 提供受控程式檢索，Charlotte 初期用獨立 Python 轉接器讀取。歷史案例採 PostgreSQL 與 pgvector，資料集及授權分開管理。
 - 經 Rudy 串接 OpenAI 相容端點、直接 A2A 或透過 Corgi 的 A2A。優先縮減與遮罩輸入。禁止故障時自動轉送另一個目的地。限制補查範圍、輪次及總時間。
 - 圖片、PDF、文字附件採私有本機或 S3 相容儲存。選用 OCR 或多模態辨識時分別取得授權，結果需經人員確認。不得單憑分析授權傳送原始附件。
@@ -167,5 +169,5 @@
 
 ### 安全紅線與核心環境變數
 
-- **認證與防護**：瀏覽器寫入須帶 `X-Charlotte-CSRF: 1`；Session Cookie 效期 8 小時（HttpOnly、SameSite=Lax）；OIDC 強制 PKCE/state/nonce；LDAP 強制 LDAPS 或 StartTLS；MCP 限制本文 64 KiB 並驗證 `Origin`；所有出站端點禁止重導向、底線主機名與 `100.64.0.0/10` 特殊網段；反向代理須阻擋 `/livez`、`/readyz`、`/metrics`。
-- **核心環境變數**：`CHARLOTTE_DATABASE_URL`、`CHARLOTTE_ADDR`、`CHARLOTTE_ORIGIN`、`CHARLOTTE_LOG_SITES`、`CHARLOTTE_ANALYSIS_SITES`、`CHARLOTTE_RECOGNITION_SITES`、`CHARLOTTE_EMBEDDING_SITES`、`CHARLOTTE_NOTIFY_SITES`、`CHARLOTTE_ATTACHMENTS`、`CHARLOTTE_RETENTION`、`CHARLOTTE_FAULT_TENANTS`、`CHARLOTTE_FAULT_LABELS`、`CHARLOTTE_INSPECTIONS`、`CHARLOTTE_OIDC_PROVIDERS`、`CHARLOTTE_LDAP_PROVIDERS`、`CHARLOTTE_KNOWLEDGE_ADAPTER`、`CHARLOTTE_KNOWLEDGE_CONFIG`、`OTEL_EXPORTER_OTLP_ENDPOINT`（詳見 [deploy/charlotte.env.example](../../deploy/charlotte.env.example) 與[操作指南](../guides/operations.md)）。
+- **認證與防護**：瀏覽器寫入須帶 `X-Charlotte-CSRF: 1`；Session Cookie 效期 8 小時（HttpOnly、SameSite=Lax）；OIDC 強制 PKCE/state/nonce；LDAP 只接受 LDAPS；MCP 限制本文 64 KiB 並驗證 `Origin`；所有出站端點禁止重導向、底線主機名與 `100.64.0.0/10` 特殊網段；反向代理須阻擋 `/livez`、`/readyz`、`/metrics`。
+- **核心環境變數**：`CHARLOTTE_DATABASE_URL`、`CHARLOTTE_ADDR`、`CHARLOTTE_ORIGIN`、`CHARLOTTE_LOG_SITES`、`CHARLOTTE_ANALYSIS_SITES`、`CHARLOTTE_RECOGNITION_SITES`、`CHARLOTTE_EMBEDDING_SITES`、`CHARLOTTE_NOTIFY_SITES`、`CHARLOTTE_ATTACHMENTS`、`CHARLOTTE_RETENTION`、`CHARLOTTE_FAULT_TENANTS`、`CHARLOTTE_FAULT_LABELS`、`CHARLOTTE_INSPECTIONS`、`CHARLOTTE_OIDC_ISSUER`、`CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET`、`CHARLOTTE_LDAP_URL`、`CHARLOTTE_LDAP_BASE_DN`、`CHARLOTTE_LDAP_TENANTS`、`CHARLOTTE_LDAP_CA_FILE`、`CHARLOTTE_KNOWLEDGE_ADAPTER`、`CHARLOTTE_KNOWLEDGE_CONFIG`、`OTEL_EXPORTER_OTLP_ENDPOINT`（詳見 [deploy/charlotte.env.example](../../deploy/charlotte.env.example) 與[操作指南](../guides/operations.md)）。

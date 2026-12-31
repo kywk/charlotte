@@ -16,6 +16,7 @@ charlotte/
 │   ├── files/                  # 附件儲存與掃描
 │   ├── knowledge/              # 案例遮罩、向量與搜尋排序
 │   ├── routing/                # 責任規則、輪班、值班資格與通報
+│   ├── phrase/                 # 後端句子的代碼與中文原文
 │   ├── notify/                 # 通知事件、投遞與重試
 │   ├── retention/              # 保存類別與核准天數
 │   ├── sites/                  # 辨識、向量與通知端點的部署核准與 Rudy 來源轉換
@@ -29,9 +30,12 @@ charlotte/
 ├── fixtures/raggle/            # 一次性資料庫與合成服務發布
 ├── db/migration/               # Flyway 版本化遷移（下一個從 V14 起）
 ├── deploy/                     # 發布包、systemd、Compose、備份還原與驗收腳本
-├── web/                        # Vue 工作台、型別化用戶端、E2E 與 Go 內嵌
+├── web/                        # Vue 工作台、語言包（locales）、型別化用戶端、E2E 與 Go 內嵌
+├── site/                       # 官網與其文案
+├── scripts/                    # 官網建置（site）與文件連結檢查（docs）
 ├── tests/                      # 合成評測（evaluation）與服務整合驗收（service）
-└── docs/                       # 專案文件主目錄（詳見 docs/README.md）
+└── docs/                       # 專案文件主目錄（詳見 docs/README.zh-TW.md）
+    ├── en/                     # 英文版，路徑與中文版對應
     ├── requirements/           # 需求與驗收規格
     ├── research/               # 研究資料與技術調研
     ├── architecture/           # 系統架構、資料模型與 API 契約

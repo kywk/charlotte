@@ -1,10 +1,10 @@
-English | [繁體中文](../guides/configuration.md)
+English | [繁體中文](../../guides/configuration.md)
 
 # Deployment & Configuration Guide
 
-This guide consolidates all environment variables, JSON allowlists, reverse-proxy security boundaries, and offline preflight checks shared by Charlotte's API and Worker processes. See [Installation, Upgrade & Recovery](../guides/deployment.md) for install/backup procedures and [Operations & Retention](../guides/operations.md) for daily administration.
+This guide consolidates all environment variables, JSON allowlists, reverse-proxy security boundaries, and offline preflight checks shared by Charlotte's API and Worker processes. See [Installation, Upgrade & Recovery](deployment.md) for install/backup procedures and [Operations & Retention](operations.md) for daily administration.
 
-The reference environment template lives at [deploy/charlotte.env.example](../../deploy/charlotte.env.example). On production hosts, keep the environment file owned by `root` with mode `0600`, wrap JSON values in single quotes, and keep API and Worker configurations aligned (except `CHARLOTTE_INSPECTIONS`, which belongs only on isolated workers).
+The reference environment template lives at [deploy/charlotte.env.example](../../../deploy/charlotte.env.example). On production hosts, keep the environment file owned by `root` with mode `0600`, wrap JSON values in single quotes, and keep API and Worker configurations aligned (except `CHARLOTTE_INSPECTIONS`, which belongs only on isolated workers).
 
 ---
 
@@ -36,12 +36,12 @@ CLI modes: `charlotte all` (combined), `charlotte api`, `charlotte worker`, `cha
 
 All outbound traffic requires both a deployment-level allowlist entry and tenant-level selection. Any malformed entry invalidates the entire group (fail-closed). Redirects, underscore hostnames, and `100.64.0.0/10` addresses are rejected.
 
-| Variable | Allowed `kind` | Key Requirements |
+| Variable | Allowed types | Key Requirements |
 | --- | --- | --- |
-| `CHARLOTTE_ANALYSIS_SITES` | `openai`, `a2a`, `corgi` | Analysis pipelines routed via Rudy. Corgi requires Project ID and credentials; A2A supports optional `cardUrl`. |
-| `CHARLOTTE_RECOGNITION_SITES` | `ocr`, `multimodal` | Attachment recognition endpoints. `multimodal` requires `model`; external endpoints must set `"external": true` and obtain user consent. |
-| `CHARLOTTE_EMBEDDING_SITES` | `vectors` | Knowledge-base semantic search vector endpoints; requires `model` and `dimensions` matching pgvector. |
-| `CHARLOTTE_NOTIFY_SITES` | `webhook`, `email` | Outbound notification destinations. `webhook` requires HMAC-SHA256 `credential`; `email` requires `from` and `smtps://`, `submission://`, or loopback `smtp://`. |
+| `CHARLOTTE_ANALYSIS_SITES` | `mode`: `llm`, `a2a`, `corgi` | Analysis providers reached through Rudy. `llm` needs `model`. `corgi` needs the real Project ID, `alias` and a credential. `a2a` takes an optional `cardUrl`. See [Analysis providers](operations.md#enable-an-analysis-provider). |
+| `CHARLOTTE_RECOGNITION_SITES` | `kind`: `ocr`, `multimodal` | Attachment recognition endpoints. `multimodal` requires `model`; external endpoints must set `"external": true` and obtain user consent. |
+| `CHARLOTTE_EMBEDDING_SITES` | `kind`: `embedding` | Knowledge-base semantic search vector endpoints; requires `model` and `dimensions` matching pgvector. |
+| `CHARLOTTE_NOTIFY_SITES` | `kind`: `webhook`, `email` | Outbound notification destinations. `webhook` requires HMAC-SHA256 `credential`; `email` requires `from` and `smtps://`, `submission://`, or loopback `smtp://`. |
 
 ---
 
@@ -58,8 +58,11 @@ All outbound traffic requires both a deployment-level allowlist entry and tenant
 
 | Variable | Description |
 | --- | --- |
-| `CHARLOTTE_OIDC_PROVIDERS` | Enterprise OIDC/OAuth 2.0 provider list (enforces PKCE, state, nonce; 8-hour HttpOnly session cookie). |
-| `CHARLOTTE_LDAP_PROVIDERS` | LDAP provider list (enforces LDAPS or StartTLS; only provisioned users may enter authorized tenants). See [LDAP Guide](../guides/ldap.md). |
+| `CHARLOTTE_OIDC_ISSUER` | OIDC issuer URL, one per API process. Also set `CHARLOTTE_ORIGIN` and the two variables below (PKCE, state and nonce are enforced; the session cookie lasts 8 hours). |
+| `CHARLOTTE_OIDC_CLIENT_ID`, `CHARLOTTE_OIDC_CLIENT_SECRET` | The client registered with the provider. The callback is the workbench origin plus `/auth/callback`. |
+| `CHARLOTTE_LDAP_URL` | Directory address. Only `ldaps://` is accepted. |
+| `CHARLOTTE_LDAP_BASE_DN`, `CHARLOTTE_LDAP_TENANTS` | Base DN, and the comma-separated tenant IDs that may use LDAP. Only provisioned accounts can enter an approved tenant. |
+| `CHARLOTTE_LDAP_CA_FILE` | Optional PEM file of a private CA. See the [LDAP Guide](ldap.md). |
 
 ---
 
@@ -73,7 +76,7 @@ All outbound traffic requires both a deployment-level allowlist entry and tenant
 > [!IMPORTANT]
 > **Raggle Dual-Pinning**: Charlotte intentionally pins two Raggle commits—do not mix them:
 > 1. **Release-bundle read-only adapter** (`RAGGLE_COMMIT` in `deploy/versions.sh`) for runtime version & CodeGraph queries.
-> 2. **Release evidence tool** (`cb15913` in `deploy/evidence.py`) for deployment-side release evidence ingestion (see [Evidence Guide](../guides/evidence.md)).
+> 2. **Release evidence tool** (`cb15913` in `deploy/evidence.py`) for deployment-side release evidence ingestion (see [Evidence Guide](evidence.md)).
 
 ---
 
@@ -86,7 +89,7 @@ All outbound traffic requires both a deployment-level allowlist entry and tenant
 | `OTEL_SDK_DISABLED` | `false` | Set `true` to disable tracing. |
 | `OTEL_RESOURCE_ATTRIBUTES` | Empty | Extra OTel resource attributes (never place secrets or PII here). |
 
-Prometheus metrics are exposed at `GET /metrics` (see [Operations](../guides/operations.md#觀測與故障處理)).
+Prometheus metrics are exposed at `GET /metrics` (see [Operations](operations.md#observability-and-troubleshooting)).
 
 ---
 
@@ -100,3 +103,4 @@ Prometheus metrics are exposed at `GET /metrics` (see [Operations](../guides/ope
    python3 deploy/preflight.py
    go run ./cmd/charlotte-preflight
    ```
+   See [Offline preflight and local CI](deployment.md#offline-preflight-and-local-ci) and [CH-43 private provider preflight](verification.md#ch-43-private-provider-preflight).

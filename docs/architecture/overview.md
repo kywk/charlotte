@@ -1,3 +1,5 @@
+[English](../en/architecture/overview.md) | 繁體中文
+
 # Charlotte 報案與調查架構
 
 [資料模型與案件狀態](data-model.md) · [API 與時序圖](interfaces.md) · [OpenAPI](openapi.yaml) · [索引交接](index-contract.md) · [部署與保存](../guides/operations.md)

@@ -1,3 +1,5 @@
+[English](../en/architecture/log-sources.md) | 繁體中文
+
 # 同一案件查詢多座 ELK
 
 每筆案件都能在授權範圍內追查多座 ELK。Charlotte [分開判斷入口與下游的完整度](../adr/0008-multi-source-investigation.md)，保留各來源的出處與缺口。以下均為合成案例，範例使用 [OpenAPI](openapi.yaml) 的 Coverage 欄位。

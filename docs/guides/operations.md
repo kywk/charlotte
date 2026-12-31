@@ -1,3 +1,5 @@
+[English](../en/guides/operations.md) | 繁體中文
+
 # 部署、資料保存與營運
 
 正式安裝、升級、備份與還原請見[部署指南](deployment.md)。以下啟動方式供本機開發與測試使用。

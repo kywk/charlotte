@@ -1,3 +1,5 @@
+[English](../en/guides/ldap.md) | 繁體中文
+
 # LDAP 登入
 
 登入頁預設使用本機帳號。選取「LDAP」後，輸入租戶代碼、目錄帳號與密碼，按「LDAP 登入」。企業登入仍走 OIDC。LDAP 失敗時不會改用其他登入方式。

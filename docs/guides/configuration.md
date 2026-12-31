@@ -1,4 +1,4 @@
-[English](../en/configuration.md) | 繁體中文
+[English](../en/guides/configuration.md) | 繁體中文
 
 # 部署設定指南
 
@@ -36,12 +36,12 @@ CLI 模式透過參數指定：`charlotte all`（合併）、`charlotte api`、`
 
 所有出站目的地均採「部署層白名單 + 租戶層選用」雙層授權；任一筆格式錯誤會讓整個群組失效（fail-closed），避免靜默放行。所有出站端點禁止重導向、底線主機名稱與 `100.64.0.0/10` 特殊網段。
 
-| 環境變數 | 允許 `kind` | 必要欄位與說明 |
+| 環境變數 | 允許種類 | 必要欄位與說明 |
 | --- | --- | --- |
-| `CHARLOTTE_ANALYSIS_SITES` | `openai`, `a2a`, `corgi` | 經 Rudy 串接的分析管道白名單；Corgi 需提供 Project ID 與憑證，A2A 可選填 `cardUrl`。見[分析管道](operations.md#啟用分析管道)。 |
-| `CHARLOTTE_RECOGNITION_SITES` | `ocr`, `multimodal` | 附件辨識端點；`multimodal` 須填 `model`；若為外部服務須設 `"external": true` 並於前端取得操作者同意。 |
-| `CHARLOTTE_EMBEDDING_SITES` | `vectors` | 知識庫語意搜尋向量端點；須填 `model` 與 `dimensions`（須與 pgvector 欄位維度一致）。 |
-| `CHARLOTTE_NOTIFY_SITES` | `webhook`, `email` | 通知外送端點；`webhook` 必填 `credential`（HMAC-SHA256 簽章金鑰）；`email` 必填 `from` 且端點限 `smtps://`、`submission://` 或本機 `smtp://`。 |
+| `CHARLOTTE_ANALYSIS_SITES` | `mode`：`llm`, `a2a`, `corgi` | 經 Rudy 串接的分析管道白名單。`llm` 填 `model`，`corgi` 填正式 Project ID、`alias` 與憑證，`a2a` 可選填 `cardUrl`。見[分析管道](operations.md#啟用分析管道)。 |
+| `CHARLOTTE_RECOGNITION_SITES` | `kind`：`ocr`, `multimodal` | 附件辨識端點；`multimodal` 須填 `model`；若為外部服務須設 `"external": true` 並於前端取得操作者同意。 |
+| `CHARLOTTE_EMBEDDING_SITES` | `kind`：`embedding` | 知識庫語意搜尋向量端點；須填 `model` 與 `dimensions`（須與 pgvector 欄位維度一致）。 |
+| `CHARLOTTE_NOTIFY_SITES` | `kind`：`webhook`, `email` | 通知外送端點；`webhook` 必填 `credential`（HMAC-SHA256 簽章金鑰）；`email` 必填 `from` 且端點限 `smtps://`、`submission://` 或本機 `smtp://`。 |
 
 ---
 
@@ -58,8 +58,11 @@ CLI 模式透過參數指定：`charlotte all`（合併）、`charlotte api`、`
 
 | 環境變數 | 說明 |
 | --- | --- |
-| `CHARLOTTE_OIDC_PROVIDERS` | 企業 OIDC／OAuth 2.0 提供者清單（強制 PKCE、state、nonce；Session Cookie 效期 8 小時）。 |
-| `CHARLOTTE_LDAP_PROVIDERS` | LDAP 認證設定清單（強制 LDAPS 或 StartTLS，僅允許已佈建帳號進入獲准租戶）。詳見 [LDAP 登入](ldap.md)。 |
+| `CHARLOTTE_OIDC_ISSUER` | 企業 OIDC 發行者網址，每個 API 程序一個。啟用時須同時設定 `CHARLOTTE_ORIGIN` 與下列兩項（強制 PKCE、state、nonce；Session Cookie 效期 8 小時）。 |
+| `CHARLOTTE_OIDC_CLIENT_ID`、`CHARLOTTE_OIDC_CLIENT_SECRET` | 向提供者登記的用戶端。回呼網址為工作台來源加 `/auth/callback`。 |
+| `CHARLOTTE_LDAP_URL` | 目錄位址，只接受 `ldaps://`。 |
+| `CHARLOTTE_LDAP_BASE_DN`、`CHARLOTTE_LDAP_TENANTS` | 基底 DN，以及可使用 LDAP 的租戶代碼（逗號分隔）。只有已佈建的帳號可進入獲准租戶。 |
+| `CHARLOTTE_LDAP_CA_FILE` | 選填，私有 CA 的 PEM 檔。詳見 [LDAP 登入](ldap.md)。 |
 
 ---
 

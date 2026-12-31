@@ -1,3 +1,5 @@
+[English](../en/guides/deployment.md) | 繁體中文
+
 # 安裝、升級與復原
 
 [操作指南](operations.md) · [發布決策](../adr/0011-release-preferences-and-telemetry.md)
@@ -26,7 +28,19 @@ python3 -I -B deploy/preflight.py &&
   go test -mod=readonly -count=1 ./internal/sla ./internal/retention ./internal/routing ./tests/evaluation
 ```
 
-這兩步不會發布。仍須確認候選 commit 與副本一致、工具版本符合、Raggle 物件可讀，再製作發布包。預檢無法確認主機權限、實際設定、映像可取得性或服務連線。正式放行前另做[發布包驗收](#驗收發布包)與私有試點。
+這兩步不會發布。仍須確認候選 commit 與副本一致、工具版本符合、Raggle 物件可讀，再製作發布包。預檢無法確認主機權限、實際設定、映像可取得性或服務連線。正式放行前另做[版本查證](#部署前補跑版本查證)、[發布包驗收](#驗收發布包)與私有試點。
+
+## 部署前補跑版本查證
+
+`TestVersionEvidence` 核對真實的 Raggle 與 Bloodhound 索引，預設的整合測試不會執行它。每次部署前都要在備妥兩者的環境補跑一次，未通過或未執行時不要放行。
+
+需要[版本檔](../../deploy/versions.sh)指定的 Raggle、Bloodhound `81598e5`、含 pgvector 與 pg_trgm 的獨立 PostgreSQL 16、Python 3.12 以上、CodeGraph 與 JDK 21。依[完整重播](verification.md#第-17-批完整重播)備妥後，在隔離工作樹執行。
+
+```bash
+python3 -B -m fixtures.raggle.versions bash deploy/check.sh
+```
+
+直接執行該測試會因缺少合成發布而失敗，這是預期行為。
 
 ## 製作與核對發布包
 

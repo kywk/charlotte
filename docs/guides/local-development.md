@@ -1,4 +1,4 @@
-[English](../en/local-development.md) | 繁體中文
+[English](../en/guides/local-development.md) | 繁體中文
 
 # 本機開發與除錯指南
 
@@ -51,7 +51,7 @@ npm run build --prefix web
 
 # 前端純邏輯單元測試（~0.3s）+ 7 視口無障礙／明暗對比 E2E（~3.5s）
 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- \
-  clock.spec.ts caseCounts.spec.ts policy.spec.ts metricsUnit.spec.ts endpoint.spec.ts alignment.spec.ts
+  clock.spec.ts caseCounts.spec.ts policy.spec.ts metricsUnit.spec.ts endpoint.spec.ts i18n.spec.ts alignment.spec.ts
 ```
 
 需要完整 PostgreSQL 與跨服務整合重播時，依[批次驗收指南](verification.md)執行。
@@ -85,6 +85,11 @@ PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run e2e --prefix web -- \
 2. 於 `internal/cases/` 或對應 package 實作 handler，寫入操作須使用 `If-Match` 樂觀鎖、`Idempotency-Key` 與 `permitted()` 資源授權檢查。
 3. 於 `web/src/api.ts` 與對應 View 同步型別化呼叫，並補齊 Go 單元測試與前端測試。
 
-### 修改前端樣式或互動
+### 修改前端樣式、互動或文案
 1. 依 [DESIGN.md](../../DESIGN.md) 使用共用 CSS Token（明暗雙主題對比 ≥ 4.5:1），避免硬編碼色碼。
-2. 執行 `npm run build --prefix web` 確認 `vue-tsc --noEmit` 通過，並以 `alignment.spec.ts` 驗證 7 種視口、明暗對比與鍵盤焦點走訪。
+2. 文案只放在語言包，同時加入 `web/locales/zh-TW/` 與 `web/locales/en/` 的同名檔案。後端句子另需代碼，見[多語系指南](i18n.md)。
+3. 執行 `npm run build --prefix web` 確認語言包檢查與 `vue-tsc --noEmit` 通過，再以 `i18n.spec.ts` 與 `alignment.spec.ts` 驗證語言、7 種視口、明暗對比與鍵盤焦點走訪。
+
+### 修改文件
+1. README 以英文為主，旁附 `README.zh-TW.md`。`docs/` 的使用、部署、整合與開發文件在 `docs/en/` 的相同路徑有英文版，兩邊一起更新。
+2. 執行 `node scripts/docs/check.mjs`，核對相對連結、錨點與中英對照。

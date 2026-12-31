@@ -1,3 +1,5 @@
+[English](../en/architecture/analysis.md) | 繁體中文
+
 # 取證與 AI 分析契約
 
 三種[分析管道](../adr/0004-analysis-providers.md)共用以下輸入與輸出要求。[OpenAPI](openapi.yaml) 的 AgentResponse 定義最終 Analysis 與補查 Followup，回傳時二選一。

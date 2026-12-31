@@ -109,7 +109,7 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 ## 語言
 
-介面提供繁體中文與英文。語言狀態由 DogStack 的 `window.dogstackLocale` 管理，工作台只跟隨 `dogstack:locale` 事件，不另存偏好。文案規則與新增步驟見[多語系指南](docs/guides/i18n.md)。
+介面提供繁體中文與英文。語言狀態由 DogStack 的 `window.dogstackLocale` 管理，工作台只跟隨 `dogstack:locale` 事件，不另存偏好。文案規則與新增步驟見[多語系指南](docs/guides/i18n.md)，跨專案規則見 DogStack 的 [ARCHITECTURE.md](https://github.com/kywk/DogStack/blob/main/ARCHITECTURE.md)。
 
 - 案件內容、AI 研判、日誌、知識庫、系統與團隊名稱維持原文。值班訊息由後端以中文送出，預覽照原文顯示。
 - 後端自行產生的句子（下一步、調查缺口、判讀依據、通知標題、連線測試、值班角色、沒有 AI 研判時的評估）附代碼，介面依代碼顯示譯文。沒有代碼或譯文時顯示中文原文。

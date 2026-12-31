@@ -1,4 +1,4 @@
-[English](../en/troubleshooting.md) | 繁體中文
+[English](../en/guides/troubleshooting.md) | 繁體中文
 
 # 故障排除與維運 Runbook
 

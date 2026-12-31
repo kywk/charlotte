@@ -1,3 +1,5 @@
+[English](../en/architecture/data-model.md) | 繁體中文
+
 # 案件資料模型與一致性
 
 PostgreSQL 由 Flyway 管理。下列是邏輯模型與資料約束，實際 DDL 隨各批交付。每個租戶內的識別和關聯都帶 tenant_id，外鍵以租戶及識別碼共同核對。全域帳號只提供登入身分，成員資格決定每一個租戶的操作。

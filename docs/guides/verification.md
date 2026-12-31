@@ -1,10 +1,12 @@
+[English](../en/guides/verification.md) | 繁體中文
+
 # 批次驗收指南
 
 以[合成矩陣](../requirements/acceptance.md)的公開結果為驗收依據。測試環境與全部產物放在執行主機的 `~/workspace/tests/charlotte/<批次與任務>/` 或隔離工作樹，先核對實體路徑。不要把目前專案的 workspace 捷徑誤認成測試副本。設定 TMPDIR、HOME、工具與瀏覽器快取、資料庫目錄、容器 bind mount、建置及報告輸出。
 
 ## 清單與統計回歸
 
-先執行 [README 快速驗證](../../README.md#本機快速驗證)。前端時間與分類測試在 Playwright 的 Node 環境執行，版面案例攔截 API 並讀取正式建置。設定 `SCREENSHOTS` 為隔離副本下 `.local/screens` 的絕對路徑即可核對各尺寸。
+先執行 [README 快速開始](../../README.zh-TW.md#快速開始)與[本機檢查](local-development.md#2-常用測試與建置指令)。前端時間與分類測試在 Playwright 的 Node 環境執行，版面案例攔截 API 並讀取正式建置。設定 `SCREENSHOTS` 為隔離副本下 `.local/screens` 的絕對路徑即可核對各尺寸。
 
 另用空庫遷移至 V13，設定下方整合驗收所需的 `CHARLOTTE_DATABASE_URL`、`CHARLOTTE_BIN`、`CHARLOTTE_BROWSER=1` 與 Chrome。建置內嵌執行檔後，在副本根目錄依序執行。
 
@@ -27,7 +29,7 @@ go test -count=1 -tags integration -parallel 1 -v ./tests/service -run '^Test(Ca
 
 ## 第 15 批研判與修復驗證
 
-依[評測說明](../../tests/evaluation/README.md)重播合成答案並確認反例會被拒絕。C62–C63 沿用下方隔離副本、V13 空庫、內嵌前端執行檔、CHARLOTTE_DATABASE_URL、CHARLOTTE_BIN 與 CHARLOTTE_BROWSER=1。使用 Chrome 時設定 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome。
+依[評測說明](../../tests/evaluation/README.zh-TW.md)重播合成答案並確認反例會被拒絕。C62–C63 沿用下方隔離副本、V13 空庫、內嵌前端執行檔、CHARLOTTE_DATABASE_URL、CHARLOTTE_BIN 與 CHARLOTTE_BROWSER=1。使用 Chrome 時設定 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome。
 
 ```sh
 go test -count=1 -v ./tests/evaluation
@@ -48,6 +50,8 @@ python3 -B -m fixtures.raggle.versions bash deploy/check.sh
 ```
 
 [合成發布](../../fixtures/raggle/versions.py)建立隨機資料庫與最小權限讀者，從 Bloodhound 建置與正式發布兩個服務，另選一次同版預覽。管理連線不傳給產品。啟動 [API 整合測試](../../tests/service/versions_test.go)和[瀏覽器案例](../../web/e2e/versions.spec.ts)，再核對版本並存、實例、關聯缺失、錯配與撤權。程式離開時會清除臨時發行目錄、資料庫與測試登入角色。查詢端可單獨執行同一 Python 模組而不帶後方命令。完成後依下節清理 Charlotte 與另建的專用 Raggle 容器、資料目錄及工作樹。
+
+`TestVersionEvidence` 也由這項重播執行。預設整合測試不含它，因此[每次部署前都要補跑](deployment.md#部署前補跑版本查證)。
 
 要驗證 Compose 映像內的轉接器時，設定 `CHARLOTTE_TEST_IMAGE=charlotte:<版本>-versions`，同一套案例會改在唯讀、無特權的容器內查證。
 
@@ -124,7 +128,7 @@ git worktree remove "$run"
 
 ## 文件檢查
 
-在隔離副本執行 Git 差異空白檢查，解析 Markdown 相對連結、表格與 Mermaid。使用 OpenAPI 3.1 驗證器檢查 [openapi.yaml](../architecture/openapi.yaml)，把[受理範例](../architecture/interfaces.md)、[查詢完整度](../architecture/log-sources.md)和[分析結果](../architecture/analysis.md)分別對照 CreateCase、CaseDetail、Coverage、AgentResponse。檢查錯誤前綴、空支持證據等反例不能通過。逐案比對任務、批次及驗收編號。
+執行 `node scripts/docs/check.mjs` 核對相對連結、錨點與中英對照。在隔離副本執行 Git 差異空白檢查，解析 Markdown 表格與 Mermaid。使用 OpenAPI 3.1 驗證器檢查 [openapi.yaml](../architecture/openapi.yaml)，把[受理範例](../architecture/interfaces.md)、[查詢完整度](../architecture/log-sources.md)和[分析結果](../architecture/analysis.md)分別對照 CreateCase、CaseDetail、Coverage、AgentResponse。檢查錯誤前綴、空支持證據等反例不能通過。逐案比對任務、批次及驗收編號。
 
 ## 回報格式
 
