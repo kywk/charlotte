@@ -306,7 +306,7 @@ function initPreview() {
     });
     renderWorkbench(tabs.find(item => item.tabIndex === 0).dataset.path);
   });
-  frame.src = "./demo/?preview=1#/cases/case-1042";
+  frame.src = "./demo/?preview=1&theme=light#/cases/case-1042";
 }
 
 function init() {

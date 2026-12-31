@@ -4,8 +4,6 @@ import { json, refusal, request } from './api'
 import { emptyFilters } from './desk'
 import { useSession } from './session'
 
-export const themes = { system: '跟隨系統', light: '淺色', dark: '深色' }
-export type Theme = keyof typeof themes
 // Mirrors the server's list. Number and summary share one cell and cannot be hidden.
 export const columns = {
   number: '案號', summary: '摘要', priority: '優先級', owner: '承辦', status: '案件處理', progress: '自動調查', due: '期限',
@@ -13,7 +11,8 @@ export const columns = {
 export type Column = keyof typeof columns
 export const fixedColumns: Column[] = ['number', 'summary']
 export interface View { name: string; default: boolean; filters: Record<string, string> }
-export interface Settings { theme: Theme; columns: Column[]; views: View[] }
+// The interface requires `theme` but the theme belongs to the browser (theme.ts), so the stored value is sent back as read.
+export interface Settings { theme: string; columns: Column[]; views: View[] }
 type Saved = Settings & { version: number }
 type Filters = ReturnType<typeof emptyFilters>
 
@@ -35,7 +34,6 @@ export const usePreferences = defineStore('preferences', () => {
   const session = useSession()
   // Undefined until this session's preferences have been read.
   const data = shallowRef<Saved>()
-  const theme = shallowRef<Theme>('system')
   const error = shallowRef('')
   const busy = shallowRef(false)
   // The change that was not saved, so that it can be applied again.
@@ -50,7 +48,6 @@ export const usePreferences = defineStore('preferences', () => {
     const saved = await json<Saved>('/me/preferences', { signal })
     if (signal.aborted) return
     data.value = saved
-    if (!pending.value) theme.value = saved.theme
   }
 
   function load() {
@@ -67,7 +64,6 @@ export const usePreferences = defineStore('preferences', () => {
     controller.abort()
     controller = new AbortController()
     data.value = pending.value = attempt = undefined
-    theme.value = 'system'
     error.value = ''
     busy.value = false
     ready = queue = Promise.resolve()
@@ -98,7 +94,6 @@ export const usePreferences = defineStore('preferences', () => {
       const next: Saved = await response.json()
       if (signal.aborted) return false
       data.value = next
-      theme.value = next.theme
       pending.value = attempt = undefined
       return true
     } catch (cause) {
@@ -129,13 +124,5 @@ export const usePreferences = defineStore('preferences', () => {
     if (change) await update(change)
   }
 
-  function setTheme(next: Theme) {
-    theme.value = next
-    const change = (current: Settings) => ({ ...current, theme: next })
-    // Holds the choice even while the first read is unfinished or has failed.
-    pending.value = change
-    void update(change)
-  }
-
-  return { data, theme, error, busy, load, reset, update, retry, setTheme, ready: () => ready }
+  return { data, error, busy, load, reset, update, retry, ready: () => ready }
 })

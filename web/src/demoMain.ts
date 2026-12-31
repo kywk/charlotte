@@ -1,7 +1,6 @@
 import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import 'element-plus/theme-chalk/base.css'
-import 'element-plus/theme-chalk/dark/css-vars.css'
 import 'element-plus/theme-chalk/el-button.css'
 import './style.css'
 import './dogstack.css'
@@ -27,20 +26,14 @@ async function start() {
   const initialPath = location.hash.startsWith('#/') ? location.hash.slice(1) : '/'
   if (preview) {
     const prefs = usePreferences()
-    const dark = matchMedia('(prefers-color-scheme: dark)')
-    let theme = 'system'
     let role = 'engineer'
-    const appearance = () => document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'system' && dark.matches)
-    dark.addEventListener('change', appearance)
     router.afterEach((to, from, failure) => {
       if (failure || !from.matched.length) return
       window.scrollTo(0, 0)
       window.dispatchEvent(new CustomEvent('preview-route', { detail: to.path }))
     })
     window.addEventListener('preview', async event => {
-      const options = (event as CustomEvent<{ locale: Locale; role: string; theme: string; path?: string }>).detail
-      theme = options.theme
-      appearance()
+      const options = (event as CustomEvent<{ locale: Locale; role: string; path?: string }>).detail
       setLocale(options.locale)
       if (options.role !== role) {
         role = options.role

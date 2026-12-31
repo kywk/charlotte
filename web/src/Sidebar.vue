@@ -2,10 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { roleNames } from './api'
+import DisplayPrefs from './DisplayPrefs.vue'
 import { useI18n } from './i18n'
-import LocaleSelect from './LocaleSelect.vue'
 import { useSession } from './session'
-import ThemeSelect from './ThemeSelect.vue'
 import UiIcon from './UiIcon.vue'
 
 const props = defineProps<{ drawer: boolean; canManageSources: boolean }>()
@@ -113,8 +112,7 @@ onUnmounted(() => {
       </template>
       <div class="group">{{ t('nav.group.personal') }}</div>
       <RouterLink v-if="session.canRead" to="/notifications" @click="navigate"><UiIcon name="bell" />{{ t('nav.notifications') }}</RouterLink>
-      <ThemeSelect :label="t('app.appearance')" />
-      <LocaleSelect :label="t('app.language')" />
+      <DisplayPrefs />
       <button ref="signout" class="signout" @click="emit('logout')"><UiIcon name="logout" />{{ t('app.logout') }}</button>
     </div>
   </aside>

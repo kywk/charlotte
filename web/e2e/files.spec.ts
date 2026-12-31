@@ -30,7 +30,7 @@ async function capture(page: Page, name: string) {
       await page.screenshot({ animations: 'disabled', path: `${shots}/${name}-${theme === '深色' ? 'light' : 'dark'}-${width}.png`, fullPage: true })
     }
     await page.setViewportSize(size)
-    await page.getByLabel('主題').selectOption({ label: theme })
+    await page.evaluate(value => window.dogstackTheme.set(value), theme === '深色' ? 'dark' as const : 'light' as const)
   }
 }
 

@@ -328,7 +328,7 @@ td .check span { display: none; }
 :is(input, select, textarea) { scroll-margin-bottom: 120px; }
 dialog { max-width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: inherit; }
 dialog:modal { overscroll-behavior: contain; }
-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: #0b1722a6; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: light-dark(#0b1722a6, #000a); }
 dialog h1 { font-size: 20px; margin-bottom: 12px; }
 dialog .el-button--danger { border-color: var(--danger); background: var(--danger); color: var(--panel); }
 dialog form { display: flex; justify-content: flex-end; gap: 10px; }

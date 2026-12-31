@@ -1,5 +1,5 @@
 ---
-design-version: 1.5.0
+design-version: 1.6.0
 navigation-pattern: sidebar
 ---
 
@@ -23,17 +23,28 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 [共用樣式](web/src/style.css)定義下列 CSS 變數。深色主題另調整文字、表面、邊線、焦點及狀態對比。
 
-| 用途 | 淺色基準（`:root`） | 深色基準（`:root.dark`） |
+| 用途 | 淺色 | 深色 |
 | --- | --- | --- |
-| 品牌與操作 | `--color-brand-primary` #6950AD、`--color-brand-hover` #543B94、`--color-brand-subtle` / `--tint` #F3F1F8、`--accent` #6950AD | `--accent` #CBBAFF、`--tint` #393458 |
-| 導覽 | `--ink` 混合品牌色 34% 與 #091629，`--sidebar-width` 248px、`--sidebar-collapsed-width` 68px、`--header-height` 64px | 同左 |
-| 表面與邊線 | `--color-surface` / `--panel` #FFF、`--color-background` #F5F7FA、`--soft` #F4F6FA、`--color-border` / `--line` #DFE5EC、`--field` #818DA3 | `--color-background` #101C28、`--panel` #192B3B、`--soft` #132333、`--line` #3B5062、`--field` #8197AF |
-| 文字與焦點 | `--color-text-primary` #1C293B、`--color-text-secondary` / `--muted` #58677A、`--focus` #005FCC（外框 `3px solid var(--focus); outline-offset: 2px`）、`--font-size-body` 14px | `--color-text-primary` #E2EDF6、`--muted` #ACC0D1、`--focus` #7CC8EC |
-| 語意狀態 | `--ok` #087354、`--warn` #965109、`--danger` #B42539 | `--ok` #60E1B7、`--warn` #FFBD73、`--danger` #FFA58A |
+| 品牌與操作 | `--color-brand-primary` / `--accent` #6950AD、`--color-brand-hover` #543B94、`--color-brand-subtle` / `--tint` #F3F1F8 | #BFADF5、#BFADF5 混 30% 白、#BFADF5 16% 混面板 |
+| 主色按鈕文字 | `--ds-on-accent` 白 | `--ds-on-accent` #11161B |
+| 導覽 | `--ink` 品牌色 34% 混 #091629，`--sidebar-width` 248px、`--sidebar-collapsed-width` 68px、`--header-height` 64px | `--ink` #191726，右側加 `--line` 分界 |
+| 表面與邊線 | `--color-surface` / `--panel` #FFF、`--color-background` / `--soft` #F5F7FA、`--color-border` / `--line` #DFE5EC、`--field` #818DA3 | `--ds-dark-surface`、`--ds-dark-ground`、`--ds-dark-line`、`--ds-dark-field` |
+| 文字與焦點 | `--color-text-primary` #1C293B、`--color-text-secondary` / `--muted` #58677A、`--focus` #6950AD（外框 `3px solid var(--focus); outline-offset: 2px`）、`--font-size-body` 14px | `--ds-dark-text`、`--ds-dark-muted`、`--focus` #7DB4F5 |
+| 語意狀態 | `--ok` #087354、`--warn` #965109、`--danger` #B42539 | `--ds-success`、`--ds-warning`、`--ds-danger` |
 | 統計圖表 | `--series-1` #257DE0、`--series-2` #D35A17、`--series-3` #008F72、`--series-4` #6A4CE2 | #338CED、#E76624、#00A888、#9887EF |
+| 登入插畫底色 | `--ds-art-ground` #F3F1F8 | 共用的 `--ds-dark-art`，文字用 #11161B |
 | 密度與元件 | `--spacing-unit` 4px、`--radius-sm` 8px、`--radius-md` 12px、`--radius-lg` 16px、`--el-component-size` 36px | 同左 |
 
-分頁、切換鈕、面板、詳情資訊、狀態與下拉選單用 `ds-*` 元件，表單與按鈕保留 element-plus。深色主題在 `:root.dark` 覆寫 `--ds-*` 顏色。
+### 深色主題與顯示設定
+
+- 顏色一律寫成 `light-dark(淺色, 深色)`，中性色引用 DogStack 的 `--ds-dark-*`。`web/public/theme.js` 由 DogStack 同步，在畫面出現前套用主題，不另寫深色樣式檔或 `.dark` 類別。
+- element-plus 只載入淺色基準，`style.css` 的 `#app` 把用到的 `--el-*` 對應到共用變數。新增 element-plus 元件時，一併核對它使用的變數。
+- 主題與語言收在同一個選單，主題在上、語言在下。登入後在側欄「更多功能」，登入頁在右上角「顯示設定」，兩處共用 `DisplayPrefs.vue`。
+- 主題存在瀏覽器的 `dogstack.theme`，同網域的 DogStack 產品共用，不跟隨帳號。偏好介面的 `theme` 欄位保留原值，工作台不再讀取。
+- 登入插畫用 `.ds-art` 融入底色。使用者上傳的圖片維持原色。列印一律淺色。
+- 官網內嵌預覽固定淺色（`?theme=light`），不寫入訪客的選擇。
+
+分頁、切換鈕、面板、詳情資訊、狀態與下拉選單用 `ds-*` 元件，表單與按鈕保留 element-plus。`--ds-*` 的明暗色由共用變數推導，不在本專案覆寫。
 
 保留差異：
 
@@ -50,7 +61,7 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 - 桌面左側 55% 為淡品牌底、完整插畫、產品名和定位，右側 45% 置中放 400px 表單，欄位和按鈕高 48px。800px 以下直排，低高度優先表單。保留租戶代碼、企業登入、本機及 LDAP、登入失敗提示和密碼清除。
 - 主內容頂列左側控制側欄。1280px 起預設展開，961–1279px 預設收合。桌機只把收合偏好存入瀏覽器的 `charlotte.sidebar.collapsed`。切換 180ms，減少動態效果時立即切換。收合保留標記、圖示、滑鼠與焦點名稱。品牌回工作台。
-- 960px 以下使用抽屜，主內容暫停互動。Tab 與 Shift+Tab 在抽屜內循環，末項為「更多功能」，展開後為「登出」。客服受理期間須可快速開案，故有寫入權時頁首常駐新增報案。保留通知、全域搜尋與 Ctrl／⌘+K。左下更多功能向上開，收合時向右上開，按既有權限列工作區、管理與個人操作，底部登出。Esc 逐層關閉並回復焦點，點外或換頁關閉。後端逐次授權。
+- 960px 以下使用抽屜，主內容暫停互動。Tab 與 Shift+Tab 在抽屜內循環，末項為「更多功能」，展開後為「登出」。客服受理期間須可快速開案，故有寫入權時頁首常駐新增報案。保留通知、全域搜尋與 Ctrl／⌘+K。左下更多功能向上開，收合時向右上開，按既有權限列工作區、管理、個人操作與主題、語言，底部登出。Esc 逐層關閉並回復焦點，點外或換頁關閉。後端逐次授權。
 - 依[工作台流程](docs/architecture/workbench.md)保留同案操作、送出前核對、快捷鍵、跳至主內容及換頁標題焦點。以 WCAG 2.2 AA 為目標，檢查明暗對比、鍵盤、觸控、200% 放大與無整頁橫向捲動。
 
 ### 產品側欄共用規則 / Product sidebar
@@ -63,7 +74,7 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 ## 重建工作台
 
-桌面以 1440 × 900、手機以 390 × 844 核對。深色使用 #101C28 頁底、#192B3B 面板、#E2EDF6 主字、#ACC0D1 次字、#CBBAFF 操作色與 #7CC8EC 焦點。明暗版保持相同閱讀順序和操作位置。案號、筆數和時間採等寬數字。
+桌面以 1440 × 900、手機以 390 × 844 核對。深色使用 #11161B 頁底、#1A2128 面板、#E4EAF0 主字、#A4B1BE 次字、#BFADF5 操作色與 #7DB4F5 焦點。明暗版保持相同閱讀順序和操作位置。案號、筆數和時間採等寬數字。
 
 | 畫面 | 由上到下、由左到右 | 窄版與例外 |
 |---|---|---|
@@ -80,7 +91,7 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 ### 斷點與全域狀態
 
 - **響應式斷點**：`1280px`（側欄展開門檻）、`1140px`（定位與通報並排）、`1100px`（隱藏頁首帳號與 `kbd`）、`1000px`（受理雙欄分隔線）、`960px`（側欄轉抽屜／詳情改單欄）、`800px`（登入頁直排）、`760px`（篩選收合與表格卡片化）、`660px`（搜尋列滿寬換行、`scroll-padding-top: 116px`）、`650px`（系統與團隊分行）、`480px / 420px / 380px`（窄手機收斂頁首）；高度斷點 `max-height: 720px`（窄版隱藏登入插畫）、`520px`（取消 sticky 頁首）、`480px`（隱藏登入插畫）。
-- **全域狀態與防護**：啟動畫面 `.boot` 預判系統深色；切頁頂部 3px 進度條 `.opening`（延遲 200ms）；chunk 載入失敗顯示 `.unopened` 重開橫幅；離線提示保留輸入；401 退回登入、403 顯示無權頁、412 保留表單並提示重載；未送出草稿離頁觸發 `beforeunload` 保護。
+- **全域狀態與防護**：啟動畫面 `.boot` 直接套用已選主題；切頁頂部 3px 進度條 `.opening`（延遲 200ms）；chunk 載入失敗顯示 `.unopened` 重開橫幅；離線提示保留輸入；401 退回登入、403 顯示無權頁、412 保留表單並提示重載；未送出草稿離頁觸發 `beforeunload` 保護。
 
 側欄依權限順排新增報案、工作區（工作台、案件中心、系統異常、知識庫、統計）、管理（成員管理、分析管道、日誌來源管理、站點設定、投遞紀錄、稽核紀錄）、重新驗證。詳情頁沿用案件中心的目前位置。各頁權限與 URL 對照[路由表](web/src/router.ts)及[工作台流程](docs/architecture/workbench.md)。
 
@@ -98,6 +109,7 @@ Charlotte 是事件調查工作台。客服從線索受理、核對通知對象�
 
 ## 版本紀錄
 
+- **1.6.0**：深色主題改用 DogStack 共用底盤與 `theme.js`。主題與語言合併到「更多功能」，登入頁改為「顯示設定」，移除頁首主題下拉。
 - **1.5.0**：改用 DogStack 共用元件。案件、異常與設定改為分頁，快速篩選改為單列，移除左側色條、陰影與外框堆疊，統一下拉選單。
 
 ## 官網設計規範 / Website Design Specification

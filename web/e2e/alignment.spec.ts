@@ -12,7 +12,11 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     page.on('pageerror', error => errors.push(error.message))
     const capture = async (scene: string) => {
       await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
-      expect(await page.evaluate(inspect, width <= 760), scene).toEqual([])
+      // Nothing is chosen yet, so the page follows the system. A chosen theme is checked twice.
+      for (const colorScheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme })
+        expect(await page.evaluate(inspect, width <= 760), scene + ' ' + colorScheme).toEqual([])
+      }
       if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'charlotte-' + scene + '-' + width + '.png') })
     }
     let signedIn = false
@@ -182,6 +186,8 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     await expect(page.locator('#extra')).not.toContainText('成員管理')
     await expect(page.locator('#extra')).toContainText('站點設定')
     await capture('menu')
+    // The menu's own switches must not loosen the rows of the sidebar.
+    await expect(page.locator('#sidebar .brand')).toHaveCSS('min-height', '72px')
     const extra = page.locator('#extra')
     const trigger = (await button('更多功能').boundingBox())!
     expect(await extra.boundingBox()).toMatchObject({ x: 14, width: trigger.width })
@@ -240,8 +246,24 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     }
     await open()
     await button('更多功能').click()
-    await page.getByLabel('外觀設定').selectOption('dark')
-    await expect(page.locator('html')).toHaveClass(/dark/)
+    const themes = extra.getByRole('group', { name: '主題' })
+    const languages = extra.getByRole('group', { name: '語言' })
+    // Two rows of one menu, theme above language, and nowhere else.
+    expect((await themes.boundingBox())!.y).toBeLessThan((await languages.boundingBox())!.y)
+    await expect(page.getByRole('group', { name: '主題' })).toHaveCount(1)
+    await expect(themes.getByRole('button')).toHaveText(['系統', '淺色', '深色'])
+    await expect(languages.getByRole('button')).toHaveText(['繁體中文', 'English'])
+    await expect(themes.getByRole('button', { name: '系統' })).toHaveAttribute('aria-pressed', 'true')
+    await themes.getByRole('button', { name: '深色' }).click()
+    await expect(themes.getByRole('button', { name: '深色' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(extra).toBeVisible()
+    // The sidebar is never brighter than a panel.
+    const [side, panel] = await page.evaluate(() => ['#sidebar', '#extra'].map(name => {
+      const parts = getComputedStyle(document.querySelector(name)!).backgroundColor.match(/[\d.]+/g)!.map(Number)
+      return 0.2126 * parts[0]! + 0.7152 * parts[1]! + 0.0722 * parts[2]!
+    }))
+    expect(side).toBeLessThanOrEqual(panel!)
     await page.keyboard.press('Escape')
     if (drawer) await page.keyboard.press('Escape')
     await capture('dark')
@@ -270,3 +292,53 @@ for (const [width, height] of [[1440, 900], [390, 844], [1280, 800], [1024, 768]
     expect(errors).toEqual([])
   })
 }
+
+test('登入頁顯示設定切換主題與語言，記住選擇並跟隨系統', async ({ page }) => {
+  await page.route('**/*', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.startsWith('/api/v1/')) return route.fulfill({ status: 401, json: {} })
+    return route.fulfill({ path: join('dist', route.request().isNavigationRequest() ? 'index.html' : path) })
+  })
+  const html = page.locator('html')
+  const ground = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
+  const light = 'rgb(245, 247, 250)'
+  const dark = 'rgb(17, 22, 27)'
+  await page.goto('http://localhost/login')
+  expect(await ground()).toBe(light)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  expect(await ground()).toBe(dark)
+
+  await page.getByLabel('租戶代碼').fill('demo')
+  await expect(page.getByRole('group', { name: '主題' })).toHaveCount(0)
+  await page.getByRole('button', { name: '顯示設定' }).click()
+  const themes = page.getByRole('group', { name: '主題' })
+  await themes.getByRole('button', { name: '淺色' }).click()
+  await expect(themes.getByRole('button', { name: '淺色' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await ground()).toBe(light)
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await themes.getByRole('button', { name: colorScheme === 'dark' ? '深色' : '淺色' }).click()
+    expect(await page.evaluate(inspect, false)).toEqual([])
+  }
+  await page.getByRole('group', { name: '語言' }).getByRole('button', { name: 'English' }).click()
+  // Applied in place: the menu stays open and what was typed stays.
+  await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible()
+  await expect(html).toHaveAttribute('lang', 'en')
+  await expect(page.locator('#tenant')).toHaveValue('demo')
+
+  await page.reload()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'Display settings' }).click()
+  await expect(page.getByRole('button', { name: 'Light', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'System', exact: true }).click()
+  await expect(html).not.toHaveAttribute('data-theme')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  expect(await ground()).toBe(dark)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('group', { name: 'Theme' })).toBeHidden()
+
+  // The website embeds the demo with a fixed theme, which leaves the visitor's own choice alone.
+  await page.goto('http://localhost/login?theme=light')
+  expect(await ground()).toBe(light)
+  expect(await page.evaluate(() => localStorage.getItem('dogstack.theme'))).toBeNull()
+})

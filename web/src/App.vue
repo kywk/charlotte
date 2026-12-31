@@ -9,10 +9,9 @@ import { useDesk } from './desk'
 import { useDirectory } from './directory'
 import { useRouteFocus } from './focus'
 import { useI18n, type MessageKey } from './i18n'
-import LocaleSelect from './LocaleSelect.vue'
+import DisplayPrefs from './DisplayPrefs.vue'
 import NoticeLink from './NoticeLink.vue'
 import { usePreferences } from './preferences'
-import ThemeSelect from './ThemeSelect.vue'
 import { opening, unopened } from './router'
 import { useSession } from './session'
 
@@ -23,11 +22,6 @@ const directory = useDirectory()
 const route = useRoute()
 const router = useRouter()
 const prefs = usePreferences()
-const media = window.matchMedia('(prefers-color-scheme: dark)')
-const systemDark = shallowRef(media.matches)
-const onThemeMedia = (event: MediaQueryListEvent) => { systemDark.value = event.matches }
-media.addEventListener('change', onThemeMedia)
-const dark = computed(() => prefs.theme === 'dark' || prefs.theme === 'system' && systemDark.value)
 const leaving = shallowRef(false)
 const offline = shallowRef(!navigator.onLine)
 function connectivity() {
@@ -109,7 +103,6 @@ watch(identity, () => {
   prefs.reset()
   if (session.user) void prefs.load()
 }, { flush: 'sync', immediate: true })
-watch(dark, value => document.documentElement.classList.toggle('dark', value), { immediate: true })
 watch(() => session.user, user => {
   if (!user) void router.replace('/login')
 })
@@ -150,7 +143,6 @@ onMounted(() => {
   timer = window.setInterval(refresh, 30000)
 })
 onUnmounted(() => {
-  media.removeEventListener('change', onThemeMedia)
   narrow.removeEventListener('change', layout)
   compact.removeEventListener('change', layout)
   window.removeEventListener('focus', refresh)
@@ -188,7 +180,6 @@ onUnmounted(() => {
           <ElButton native-type="submit" :aria-label="t('search.submit')"><UiIcon name="search" /></ElButton>
         </form>
         <NoticeLink v-if="session.canRead" :key="identity" />
-        <ThemeSelect :label="t('app.theme')" />
       </header>
       <main id="main" :key="identity" tabindex="-1">
         <p v-if="offline" role="alert">{{ t('alert.offline') }}</p>
@@ -206,9 +197,7 @@ onUnmounted(() => {
   </div>
   <main v-else-if="!leaving && route.path === '/login'" id="main" class="entry" tabindex="-1">
     <RouterView />
-    <div class="entry-controls">
-      <LocaleSelect :label="t('app.language')" />
-      <ThemeSelect :label="t('app.theme')" />
-    </div>
+    <button class="ds-prefs-button" type="button" popovertarget="prefs"><UiIcon name="settings" />{{ t('app.display') }}</button>
+    <div id="prefs" class="ds-prefs" popover><DisplayPrefs /></div>
   </main>
 </template>

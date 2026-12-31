@@ -7,7 +7,7 @@ export const en: Messages = {
   'app.skipToMain': 'Skip to main content',
   'app.language': 'Language',
   'app.theme': 'Theme',
-  'app.appearance': 'Appearance',
+  'app.display': 'Display settings',
   'app.theme.system': 'System',
   'app.theme.light': 'Light',
   'app.theme.dark': 'Dark',

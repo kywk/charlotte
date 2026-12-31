@@ -51,13 +51,13 @@ async function audit(page: Page, name: string, found: Set<string>, loading = fal
     await page.setViewportSize({ width, height })
     for (const theme of ['淺色', '深色']) {
       const dark = theme === '深色'
-      await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+      await page.evaluate(on => window.dogstackTheme.set(on ? 'dark' : 'light'), dark)
       for (const problem of await page.evaluate(inspect, size === 'narrow')) found.add(`${name} ${size} ${theme} ${problem}`)
       for (const problem of await focusWalk(page)) found.add(`${name} ${size} ${theme} ${problem}`)
       if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${name}-${size}-${dark ? 'dark' : 'light'}.png`, fullPage: true })
     }
   }
-  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.evaluate(() => window.dogstackTheme.set('system'))
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 

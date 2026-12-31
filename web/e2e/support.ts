@@ -37,10 +37,10 @@ export async function shots(page: Page, name: string) {
     await page.setViewportSize({ width, height })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name + ' ' + size).toBeLessThanOrEqual(0)
     for (const dark of dir ? [false, true] : []) {
-      await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+      await page.evaluate(on => window.dogstackTheme.set(on ? 'dark' : 'light'), dark)
       await page.screenshot({ path: `${dir}/${name}-${size}-${dark ? 'dark' : 'light'}.png`, fullPage: true })
     }
   }
-  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.evaluate(() => window.dogstackTheme.set('system'))
   await page.setViewportSize({ width: 1280, height: 900 })
 }

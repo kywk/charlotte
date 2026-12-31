@@ -1,13 +1,13 @@
 :root {
-  color-scheme: light;
-  --color-brand-primary: #6950ad;
-  --color-brand-hover: #543b94;
-  --color-brand-subtle: #f3f1f8;
-  --color-surface: #fff;
-  --color-background: #f5f7fa;
-  --color-text-primary: #1c293b;
-  --color-text-secondary: #58677a;
-  --color-border: #dfe5ec;
+  /* Dark values are the shared --ds-dark-* ground, so there is one definition per colour. */
+  --color-brand-primary: light-dark(#6950ad, #bfadf5);
+  --color-brand-hover: light-dark(#543b94, color-mix(in srgb, #bfadf5 70%, #fff));
+  --color-brand-subtle: light-dark(#f3f1f8, color-mix(in srgb, #bfadf5 16%, var(--ds-dark-surface)));
+  --color-surface: light-dark(#fff, var(--ds-dark-surface));
+  --color-background: light-dark(#f5f7fa, var(--ds-dark-ground));
+  --color-text-primary: light-dark(#1c293b, var(--ds-dark-text));
+  --color-text-secondary: light-dark(#58677a, var(--ds-dark-muted));
+  --color-border: light-dark(#dfe5ec, var(--ds-dark-line));
   --sidebar-width: 248px;
   --sidebar-collapsed-width: 68px;
   --header-height: 64px;
@@ -16,69 +16,27 @@
   --radius-lg: 16px;
   --spacing-unit: 4px;
   --font-size-body: 14px;
-  --ink: color-mix(in srgb, var(--color-brand-primary) 34%, #091629);
+  --ink: light-dark(color-mix(in srgb, #6950ad 34%, #091629), #191726);
   font: var(--font-size-body)/1.6 Inter, "Noto Sans TC", system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
   color: var(--color-text-primary);
   background: var(--color-background);
   --panel: var(--color-surface);
   --soft: var(--color-background);
   --tint: var(--color-brand-subtle);
-  --ok: #087354;
-  --warn: #965109;
-  --field: #818da3;
+  --ok: light-dark(#087354, var(--ds-success));
+  --warn: light-dark(#965109, var(--ds-warning));
+  --field: light-dark(#818da3, var(--ds-dark-field));
   font-variant-numeric: tabular-nums;
   --muted: var(--color-text-secondary);
   --accent: var(--color-brand-primary);
-  --danger: #b42539;
+  --danger: light-dark(#b42539, var(--ds-danger));
   --line: var(--color-border);
-  --focus: var(--accent);
+  --focus: light-dark(#6950ad, #7db4f5);
 }
 :root { --ds-focus: var(--focus); }
-:root.dark {
-  color-scheme: dark;
-  color: #e2edf6;
-  background: #101c28;
-  --color-text-primary: #e2edf6;
-  --panel: #192b3b;
-  --soft: #132333;
-  --tint: #393458;
-  --ok: #60e1b7;
-  --warn: #ffbd73;
-  --field: #8197af;
-  --muted: #acc0d1;
-  --accent: #cbbaff;
-  --danger: #ffa58a;
-  --line: #3b5062;
-  --focus: #7cc8ec;
-  --ds-accent: var(--accent);
-  --ds-accent-strong: #ddd2ff;
-  --ds-accent-soft: var(--tint);
-  --ds-surface: var(--panel);
-  --ds-ground: #101c28;
-  --ds-text: var(--color-text-primary);
-  --ds-muted: var(--muted);
-  --ds-line: var(--line);
-  --ds-lane: var(--soft);
-  --ds-card-line: #4a6177;
-  --ds-hover: #26394b;
-  --ds-info: #a9cff2;
-  --ds-info-soft: #213c55;
-  --ds-success: var(--ok);
-  --ds-success-soft: #1b4040;
-  --ds-warning: var(--warn);
-  --ds-warning-soft: #453727;
-  --ds-danger: #ffb3a1;
-  --ds-danger-soft: #4b3037;
-  --ds-neutral-soft: #25394b;
-}
 * { box-sizing: border-box; }
 body { margin: 0; }
 .boot { display: grid; place-content: center; min-height: 100dvh; margin: 0; color: var(--muted); }
-@media (prefers-color-scheme: dark) {
-  /* The saved theme is not known yet, so the first screen follows the system. */
-  :root:has(.boot) { color-scheme: dark; background: #101c28; }
-  .boot { color: #acc0d1; }
-}
 /* Appears only when a page takes long enough to notice. */
 .opening { position: fixed; inset: 0 0 auto; z-index: 20; height: 3px; background: var(--accent); transform-origin: left; animation: opening 8s cubic-bezier(.1, .7, .2, 1) .2s both; }
 @keyframes opening { from { transform: scaleX(0); } to { transform: scaleX(.95); } }
@@ -98,7 +56,33 @@ body { margin: 0; }
   --el-text-color-primary: var(--color-text-primary);
   --el-border-radius-base: var(--radius-sm);
 }
-.dark #app { --el-fill-color-blank: var(--panel); --el-border-color: #4a6177; --el-text-color-regular: var(--color-text-primary); }
+/* Element Plus keeps its own light values and takes the shared ground in the dark theme. */
+#app {
+  --el-color-white: light-dark(#fff, var(--ds-dark-surface));
+  --el-fill-color-blank: light-dark(#fff, var(--ds-dark-surface));
+  --el-fill-color-light: light-dark(#f5f7fa, var(--ds-dark-ground));
+  --el-fill-color: light-dark(#f0f2f5, var(--ds-dark-hover));
+  --el-border-color: light-dark(#dcdfe6, var(--ds-dark-field));
+  --el-border-color-light: light-dark(#e4e7ed, var(--ds-dark-line));
+  --el-border-color-hover: light-dark(#c0c4cc, var(--ds-dark-muted));
+  --el-text-color-regular: light-dark(#606266, var(--ds-dark-text));
+  --el-text-color-placeholder: light-dark(#a8abb2, var(--ds-dark-field));
+  --el-disabled-bg-color: var(--el-fill-color-light);
+  --el-disabled-text-color: var(--el-text-color-placeholder);
+  --el-disabled-border-color: var(--el-border-color-light);
+  --el-mask-color-extra-light: light-dark(#ffffff4d, transparent);
+  --el-color-primary-light-5: light-dark(#a0cfff, color-mix(in srgb, #bfadf5 55%, var(--ds-dark-surface)));
+  --el-color-primary-light-7: light-dark(#c6e2ff, var(--ds-dark-field));
+  --el-color-primary-light-9: light-dark(#ecf5ff, var(--color-brand-subtle));
+  --el-color-danger-light-5: light-dark(#fab6b6, var(--ds-dark-field));
+  --el-color-danger-light-8: light-dark(#fde2e2, var(--ds-dark-line));
+  --el-color-danger-light-9: light-dark(#fef0f0, var(--ds-danger-soft));
+}
+#app .el-button--primary:not(.is-plain) {
+  --el-button-text-color: var(--ds-on-accent);
+  --el-button-hover-text-color: var(--ds-on-accent);
+  --el-button-active-text-color: var(--ds-on-accent);
+}
 #app .el-input { --el-input-border-color: var(--muted); --el-input-focus-border-color: var(--focus); }
 #app .el-button--danger.is-plain {
   --el-button-text-color: var(--danger);
@@ -113,10 +97,8 @@ body { margin: 0; }
 button, select, summary { cursor: pointer; }
 input, select, textarea { accent-color: var(--accent); }
 input::placeholder, textarea::placeholder { color: var(--muted); }
-.theme { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: 13px; }
 header .search { display: flex; flex: 1 1 190px; max-width: 380px; position: relative; }
-header .search input, .theme select { min-width: 0; padding: 7px 10px; border: 1px solid var(--field); border-radius: var(--radius-sm); background-color: var(--panel); color: inherit; font: inherit; }
-header .theme select { width: 124px; }
+header .search input { min-width: 0; padding: 7px 10px; border: 1px solid var(--field); border-radius: var(--radius-sm); background-color: var(--panel); color: inherit; font: inherit; }
 header .search input { flex: 1; padding-right: 44px; font-size: 14px; }
 header .search kbd { position: absolute; right: 44px; top: 50%; transform: translateY(-50%); padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font: inherit; font-size: 12px; pointer-events: none; }
 #app header .search button { position: absolute; inset: 1px 1px 1px auto; padding: 0 10px; height: auto; color: var(--accent); background: transparent; border: none; }
@@ -139,6 +121,7 @@ main:focus { outline-offset: -3px; }
 @media (max-width: 760px) {
   #app :is(.el-button, select, textarea, summary, input:not([type=checkbox], [type=radio])), #app .el-input__wrapper { min-height: 40px; }
   #app :is(button) { min-height: 40px; }
+  #app .ds-prefs-button { min-height: var(--ds-control-touch); }
   #app input:is([type=checkbox], [type=radio]) { width: 24px; height: 24px; }
   #app label:has(> input:is([type=checkbox], [type=radio])) { min-height: 32px; }
   header .search kbd { display: none; }
@@ -162,12 +145,8 @@ main:focus { outline-offset: -3px; }
 .desk label { overflow-wrap: anywhere; }
 
 .entry { position: relative; padding: 0; max-width: none; min-height: 100dvh; display: grid; grid-template-columns: 55% 45%; background: var(--panel); }
-.entry .entry-controls { position: absolute; top: 12px; right: 16px; display: flex; align-items: center; gap: 10px; }
-.entry .entry-controls .theme { position: static; }
 @media (max-width: 800px), (max-height: 480px) {
   .entry { display: flex; flex-direction: column; }
-  .entry .theme { font-size: 0; }
-  .entry .theme select { font-size: 13px; }
 }
 .workspace { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); min-height: 100dvh; transition: grid-template-columns 180ms; }
 .collapsed { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
@@ -180,8 +159,8 @@ header {
 header strong { margin-right: auto; font-size: 16px; }
 header .account { order: 3; max-width: 22%; }
 header .search { min-width: 0; }
-header .search input, .theme select, .desk select, .scope select { min-height: 36px; }
-.toggle, #sidebar button { border: none; font: inherit; color: inherit; background: none; }
+header .search input, .desk select, .scope select { min-height: 36px; }
+.toggle, #sidebar button:where(:not(.ds-option)) { border: none; font: inherit; color: inherit; background: none; }
 .toggle { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); }
 @media (width > 960px) {
   header {
@@ -195,17 +174,18 @@ header .search input, .theme select, .desk select, .scope select { min-height: 3
 #sidebar {
   position: sticky; top: 0; height: 100dvh; z-index: 8; display: flex; flex-direction: column;
   --sidebar-inset: 14px; min-width: 0; padding: 0 var(--sidebar-inset); background: var(--ink); color: white; font-size: 15px;
+  box-shadow: inset -1px 0 light-dark(transparent, var(--line));
 }
 #sidebar nav { flex: 1; display: flex; flex-direction: column; gap: 4px; overflow: auto; padding: 4px; margin: 0 -4px; }
-#sidebar :is(a, button), header .intake {
+#sidebar :is(a, button:where(:not(.ds-option))), header .intake {
   display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 40px;
   color: inherit; text-decoration: none; font-weight: 600; border-radius: var(--radius-sm); white-space: nowrap;
 }
 #sidebar .brand { min-height: 72px; gap: 10px; font-size: 21px; font-weight: 700; letter-spacing: -.6px; overflow: hidden; }
-#sidebar .group { margin: 14px 12px 4px; color: #c9c7df; font-size: 12px; font-weight: 600; }
+#sidebar .group { margin: 14px 12px 4px; color: light-dark(#c9c7df, var(--ds-dark-muted)); font-size: 12px; font-weight: 600; }
 #sidebar nav :is(a, button):hover, #sidebar .more:hover { background: #ffffff19; }
 #sidebar nav a[aria-current] { background: #ffffff27; }
-#sidebar nav .intake, header .intake { background: var(--color-brand-primary); color: white; justify-content: center; }
+#sidebar nav .intake, header .intake { background: var(--color-brand-primary); color: var(--ds-on-accent); justify-content: center; }
 #sidebar nav .intake:hover, header .intake:hover { background: var(--color-brand-hover); }
 #sidebar :focus-visible { outline-color: white; outline-offset: -2px; }
 #sidebar .more { margin: 12px 0; }
@@ -214,17 +194,15 @@ header .search input, .theme select, .desk select, .scope select { min-height: 3
   position: absolute; bottom: 60px; inset-inline: var(--sidebar-inset);
   max-height: calc(100dvh - 76px); overflow: auto; overscroll-behavior: contain;
   background: var(--panel); color: var(--el-text-color-primary); padding: 4px;
-  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px #0f1f3326;
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px light-dark(#0f1f3326, #0009);
   font-size: 14px; overflow-wrap: anywhere;
 }
-#extra > :is(b, div:not(.group)) { display: block; padding: 0 10px; }
+#extra > :is(b, div:not(.group, .ds-pref)) { display: block; padding: 0 10px; }
 #extra > b { padding-top: 8px; }
 #sidebar #extra .group { margin: 8px 0 4px; padding: 8px 10px 0; border-top: 1px solid var(--line); color: var(--muted); }
-#sidebar #extra :is(a, button) { min-height: 34px; padding: 0 10px; border-radius: 6px; font-weight: 400; white-space: normal; }
-#extra .theme { justify-content: space-between; flex-wrap: wrap; padding: 4px 10px; }
-#extra select { width: 112px; }
+#sidebar #extra :is(a, button:where(:not(.ds-option))) { min-height: 34px; padding: 0 10px; border-radius: 6px; font-weight: 400; white-space: normal; }
 #sidebar #extra .signout { color: var(--danger); width: 100%; margin-top: 8px; }
-#sidebar #extra :is(a,button):hover { background: var(--tint); }
+#sidebar #extra :is(a, button:where(:not(.ds-option))):hover { background: var(--tint); }
 #sidebar #extra :focus-visible { outline-color: var(--focus); }
 .collapsed #sidebar { padding: 0 10px; }
 .collapsed #sidebar :is(.brand, nav a, nav button, .more) { justify-content: center; padding: 0; gap: 0; }
@@ -234,6 +212,7 @@ header .search input, .theme select, .desk select, .scope select { min-height: 3
 .collapsed #extra { left: calc(var(--sidebar-collapsed-width) + 8px); right: auto; bottom: 12px; width: min(264px, 100vw - var(--sidebar-collapsed-width) - 20px); }
 .collapsed #sidebar :is(.brand, nav a, nav button, .more):is(:hover,:focus) span {
   display: block; position: fixed; left: 74px; background: var(--ink); color: white;
+  box-shadow: 0 0 0 1px light-dark(transparent, var(--line));
   border-radius: var(--radius-sm); padding: 6px 12px; pointer-events: none;
 }
 .collapsed #sidebar .more[aria-expanded=true] span { display: none; }
@@ -245,10 +224,9 @@ header .search input, .theme select, .desk select, .scope select { min-height: 3
   #sidebar { display: none; }
   #sidebar.drawer { display: flex; position: fixed; left: 0; width: min(86vw, var(--sidebar-width)); }
   #sidebar .close { position: absolute; right: 4px; top: 16px; }
-  .shade { position: fixed; inset: 0; background: #09162988; z-index: 7; }
+  .shade { position: fixed; inset: 0; background: light-dark(#09162988, #000a); z-index: 7; }
   body:has(.drawer) { overflow: hidden; }
   header { padding: 8px 12px; gap: 8px; }
-  header .theme { display: none; }
 }
 @media (max-width: 660px) {
   .flash { top: 112px; }
@@ -260,15 +238,14 @@ header .search input, .theme select, .desk select, .scope select { min-height: 3
 #app .login .wide { height: 48px; }
 #app .flash.success {
   position: fixed; inset: 16px 16px auto auto; max-width: calc(100% - 32px);
-  color: var(--ok); background: var(--panel); box-shadow: 0 4px 18px #11162720;
+  color: var(--ok); background: var(--panel); box-shadow: 0 4px 18px light-dark(#11162720, #0009);
 }
 html { scroll-padding-top: calc(var(--header-height) + 12px); }
 @media (max-width: 660px) { html { scroll-padding-top: 116px; } }
 @media (max-height: 520px) { header { position: static; } html { scroll-padding-top: 8px; } }
-@media (max-width: 420px) { .entry .theme { right: 6px; top: 6px; } }
 
 @media (max-width: 760px) {
-  #sidebar #extra :is(a, button) { min-height: 40px; }
+  #sidebar #extra :is(a, button:where(:not(.ds-option))) { min-height: 40px; }
 }
 /* A printed case or setting shows every tab, as the single long page did. */
 @media print {
