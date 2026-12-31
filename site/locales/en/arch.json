@@ -1,0 +1,15 @@
+{
+  "title": "System architecture and integrations",
+  "c1t": "Modular Go Monolith",
+  "c1d": "One binary supports api, worker, and all modes, backed by an OpenAPI contract and offline charlotte-preflight checks.",
+  "c2t": "Embedded Vue 3 + TypeScript UI",
+  "c2d": "Vite, Pinia, Vue Router, Element Plus, and native SVG 2D/3D fault graphs & trend charts (zero WebGL), targeting WCAG 2.2 AA.",
+  "c3t": "Multi-Cluster Logs & CodeGraph",
+  "c3d": "Read-only multi-ELK queries, Raggle Python adapter, and Bloodhound same-version CodeGraph for exact commit verification.",
+  "c4t": "PostgreSQL · pgvector · Flyway",
+  "c4d": "Versioned migrations (V1–V13), redacted knowledge vector search, and local or S3-compatible attachment storage with scanning.",
+  "c5t": "AI Pipelines, Read-Only MCP & Auth",
+  "c5d": "Outbound models or A2A/Corgi via Rudy, audited read-only MCP tools, plus OIDC, OAuth 2.0, LDAP, and local login.",
+  "c6t": "Observability & Operations",
+  "c6d": "Built-in OpenTelemetry, Prometheus metrics, systemd and Docker Compose packages, plus backup/restore and verification runbooks."
+}

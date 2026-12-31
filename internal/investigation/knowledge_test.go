@@ -24,7 +24,7 @@ func TestLocationRequiresMatchingDeployment(t *testing.T) {
 	} {
 		dep := &Deployment{Status: tc.state, Commit: tc.commit, Instance: tc.instance,
 			StartedAt: at.Format(time.RFC3339), EndedAt: tc.until.Format(time.RFC3339)}
-		_, ok := q.project([]reference{{Event: "e", Summary: "position", Location: loc}, {Event: "e", Summary: "release", Deployment: dep}})
+		_, ok := q.project([]codedReference{{reference: reference{Event: "e", Summary: "position", Location: loc}}, {reference: reference{Event: "e", Summary: "release", Deployment: dep}}})
 		if ok != tc.valid {
 			t.Errorf("%s: accepted=%v", tc.name, ok)
 		}

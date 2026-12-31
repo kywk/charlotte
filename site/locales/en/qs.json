@@ -1,0 +1,11 @@
+{
+  "title": "Quick Start",
+  "desc": "For a local build, use the Go and Node.js versions in .tool-versions.",
+  "cmdTitle": "Run Go tests and build the UI",
+  "copy": "Copy",
+  "copied": "Copied",
+  "d1t": "Design guidelines",
+  "d2t": "Workbench guide",
+  "d3t": "Configuration",
+  "d4t": "Documentation index"
+}

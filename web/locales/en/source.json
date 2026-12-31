@@ -1,0 +1,7 @@
+{
+  "state.timeout": "Timed out",
+  "state.unavailable": "Unavailable",
+  "state.truncated": "Truncated",
+  "state.partial": "Partial result",
+  "state.unsupported": "Search not supported"
+}

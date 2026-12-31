@@ -1,0 +1,7 @@
+{
+  "title": "Missing sources",
+  "source": "Source to retry",
+  "reason": "Reason for retry",
+  "submit": "Retry this source",
+  "changed": " The missing sources have changed. Check them again."
+}

@@ -91,7 +91,7 @@ def verify(binding, admin, writer):
             binding["embedding"] = settings
             rows, gaps = query("06:03", code="E-99")
             assert any("semantic" in row["basis"] for row in rows), (rows, gaps)
-            assert any("拋出關聯" in gap for gap in gaps) and not any("raises" in row["basis"] for row in rows)
+            assert "version_no_raise" in gaps and not any("raises" in row["basis"] for row in rows)
         finally:
             binding.pop("embedding", None)
             gateway.shutdown()

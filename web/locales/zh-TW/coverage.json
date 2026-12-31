@@ -1,0 +1,15 @@
+{
+  "unknown": "完整度未知",
+  "complete": "完整",
+  "partial": "查詢不完整",
+  "entry": "入口搜尋",
+  "downstream": "下游查證",
+  "candidates": "· 目前 {count} 筆候選",
+  "ambiguous": "仍可能有其他操作，不能判定唯一或查無結果。",
+  "ask": "請補問操作時間或追蹤碼後再確認候選。",
+  "gap": "下游紀錄有缺口，無法據此判定服務故障。",
+  "truncated": " · 已截斷",
+  "noResult": "未取得結果",
+  "hits": "命中 {count} 筆",
+  "window": "查詢時間窗　{from} 至 {to}"
+}

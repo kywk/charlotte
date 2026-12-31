@@ -125,7 +125,7 @@ function realDate(value: string) {
 export function problems(form: Form): Record<string, string> {
   const found: Record<string, string> = {}
   try {
-    new Intl.DateTimeFormat('zh-TW', { timeZone: String(form.timeZone) })
+    new Intl.DateTimeFormat(undefined, { timeZone: String(form.timeZone) })
   } catch {
     found.timeZone = t('policy.error.zone')
   }
@@ -150,6 +150,6 @@ export function shortened(form: Form, base: Form) {
   return (Object.keys(categories) as Category[]).flatMap(key => {
     const from = base['retention.' + key], to = form['retention.' + key]
     return typeof to === 'number' && (typeof from !== 'number' || to < from)
-      ? [{ key, from: typeof from === 'number' ? t('policy.days', { n: from }) : t('common.unset'), to: t('policy.days', { n: to }) }] : []
+      ? [{ key, from: typeof from === 'number' ? t('policy.days', { count: from }) : t('common.unset'), to: t('policy.days', { count: to }) }] : []
   })
 }

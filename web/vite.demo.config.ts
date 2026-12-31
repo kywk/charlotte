@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { locales } from './scripts/locales'
 
 function demoRewrite(): Plugin {
   return {
@@ -22,7 +23,7 @@ function demoRewrite(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [demoRewrite(), vue()],
+  plugins: [demoRewrite(), vue(), locales()],
   define: {
     'import.meta.env.VITE_DEMO_MODE': JSON.stringify('1'),
   },

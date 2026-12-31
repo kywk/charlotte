@@ -6,6 +6,7 @@ import (
 
 	"charlotte/internal/analysis"
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -15,7 +16,7 @@ type round struct {
 	number   int
 	state    analysis.State
 	manifest analysis.Manifest
-	result   *analysis.Analysis
+	result   *analysis.Checked
 	expired  bool
 }
 
@@ -38,17 +39,17 @@ func (r round) describe(data map[string]any, progress string) {
 	case analysis.Unknown:
 		// A send is durably marked unknown before the provider responds.
 		if progress == "analyzing" && !r.expired {
-			data["nextStep"] = "正在等待 AI 回應，尚未取得分析結果。"
+			phrase.Put(data, "nextStep", phrase.New(phrase.AnalysisWaiting))
 			return
 		}
-		data["nextStep"] = "無法確認分析服務是否已受理，系統不會自動重送。可先依現有時間線處理。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.AnalysisUnknown))
 	case analysis.Failed:
-		data["nextStep"] = "分析未能完成，可沿用現有時間線與缺口交接。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.AnalysisFailed))
 	case analysis.Cancelled:
-		data["nextStep"] = "分析已取消，現有時間線不受影響。如仍需分析，請補充線索重新調查。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.AnalysisCancelled))
 	}
 	if r.expired {
-		data["nextStep"] = "分析內容已過保存期限，現有時間線不受影響。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.AnalysisExpired))
 	}
 }
 
@@ -74,7 +75,7 @@ func (r round) apply(data map[string]any, evidence []investigation.Evidence, eng
 		e, ok := current[c.EvidenceID]
 		return ok && e.Kind == c.Kind && analysis.DigestOf(e) == c.Digest
 	})
-	a = analysis.Reveal(analysis.Rank(a, r.manifest), r.manifest)
+	a.Analysis = analysis.Reveal(analysis.Rank(a.Analysis, r.manifest), r.manifest)
 	if engineering {
 		data["analysis"] = a
 	}
@@ -98,13 +99,19 @@ func (r round) plain(text string) string {
 	})
 }
 
-func (r round) assessment(a analysis.Analysis) map[string]any {
+func (r round) assessment(a analysis.Checked) map[string]any {
 	steps := make([]string, 0, len(a.NextSteps))
 	for _, step := range a.NextSteps {
 		steps = append(steps, r.plain(step))
 	}
-	view := map[string]any{"preliminary": true, "aiAssisted": true, "summary": "初步研判，仍待查證。" + r.plain(a.Summary),
-		"nextSteps": steps, "suggestedReply": r.plain(a.SuggestedReply)}
+	view := map[string]any{"preliminary": true, "aiAssisted": true, "nextSteps": steps, "suggestedReply": r.plain(a.SuggestedReply)}
+	phrase.Put(view, "summary", phrase.New(phrase.AssessAI, "summary", r.plain(a.Summary)))
+	// Nothing of the agent's text was left when the round was stored.
+	if a.SummaryCode == phrase.WithdrawnSummary {
+		phrase.Put(view, "summary", phrase.New(phrase.AssessAIWithdrawn))
+		phrase.Put(view, "suggestedReply", phrase.New(a.SuggestedReplyCode))
+		view["nextStepCodes"] = a.NextStepCodes
+	}
 	if len(a.Questions) > 0 {
 		questions := make([]string, 0, len(a.Questions))
 		for _, question := range a.Questions {

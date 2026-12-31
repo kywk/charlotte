@@ -1,0 +1,15 @@
+{
+  "traceId": "完整追蹤碼",
+  "tracePrefix": "追蹤碼前綴",
+  "errorCode": "錯誤碼",
+  "occurredAt": "事發時間",
+  "originalTime": "原始時間",
+  "timeZone": "時區",
+  "page": "畫面",
+  "reference": "參考編號",
+  "service": "服務",
+  "tracePrefixHint": "追蹤碼前綴（6 或 8 碼）",
+  "message": "錯誤訊息",
+  "callerAnswer": "來電者補充",
+  "screen": "操作畫面"
+}

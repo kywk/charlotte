@@ -1,0 +1,21 @@
+{
+  "outcome.cancelled": "送出前已不符合條件，因此沒有送出",
+  "outcome.none": "沒有送出紀錄",
+  "outcome.other": "其他結果（{code}）",
+  "outcome.pending": "尚無結果",
+  "queued": "已排入重試。稍後重新查詢即可查看結果。",
+  "stale": "這筆投遞的狀態已變更，請重新查詢。",
+  "denied": "目前的權限不能重試投遞。",
+  "unknown": "{outage}無法確認是否已排入重試，請重新查詢。",
+  "state": "狀態",
+  "channel": "管道",
+  "loading": "正在讀取投遞紀錄…",
+  "empty": "沒有符合條件的投遞紀錄。",
+  "recipient": "收件人",
+  "attempts": "每次嘗試",
+  "updated": "更新於 {at}",
+  "retryNamed": "重試寄給 {id} 的「{kind}」",
+  "inbox": "站內通知不需外送",
+  "untried": "尚未嘗試",
+  "note": "暫時失敗會自動重試，最多 5 次。重試前會再次確認目的地仍獲核准，且收件人仍可查看案件。"
+}

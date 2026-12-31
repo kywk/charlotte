@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 )
 
 const probeRoute = "POST /api/v1/log-sources/{id}/test"
@@ -40,10 +41,12 @@ func (s *server) prepareProbe(q *request) handler {
 		if latest.Version != src.Version {
 			return result{}, fail(412, "version_conflict")
 		}
-		msg := "無法確認連線，請檢查來源設定。"
+		code := phrase.ProbeFailed
 		if ok {
-			msg = "連線成功。"
+			code = phrase.ProbeOK
 		}
-		return result{status: 200, data: map[string]any{"ok": ok, "message": msg, "elapsedMs": elapsed}}, nil
+		data := map[string]any{"ok": ok, "elapsedMs": elapsed}
+		phrase.Put(data, "message", phrase.New(code))
+		return result{status: 200, data: data}, nil
 	}
 }

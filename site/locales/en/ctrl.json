@@ -1,0 +1,11 @@
+{
+  "lang": "Language",
+  "langSwitcher": "Language switcher",
+  "toggle": "Navigation menu",
+  "mobile": "Mobile navigation",
+  "primary": "Primary navigation",
+  "home": "Charlotte Home",
+  "theme": "Appearance",
+  "localeFailed": "The language couldn’t be loaded.",
+  "retry": "Retry"
+}

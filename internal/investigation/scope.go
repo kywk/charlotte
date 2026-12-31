@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 
+	"charlotte/internal/phrase"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -87,10 +89,19 @@ type Report struct {
 	Coverage            []Coverage
 	Evidence            []Evidence
 	Gaps                []string
+	GapCodes            []phrase.Phrase `json:",omitempty"`
 	SelectedID          string
 	Window              int
 	Calls               int
 	ElapsedMs           int64
+}
+
+// Missed lists the gaps with their codes. Reports from before the codes have none.
+func (r Report) Missed() phrase.List { return phrase.List{Texts: r.Gaps, Codes: r.GapCodes} }
+
+func (r *Report) miss(more phrase.List) {
+	list := r.Missed().Join(more)
+	r.Gaps, r.GapCodes = list.Texts, list.Codes
 }
 
 func (r Report) Exhausted(l Limits) bool {

@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"charlotte/internal/phrase"
 	"slices"
 	"testing"
 )
@@ -24,8 +25,8 @@ func TestC13C26FilterRank(t *testing.T) {
 		}}
 	for range 2 {
 		slices.Reverse(a.Hypotheses)
-		filtered, removed := Filter(a, m, func(Citation) bool { return true })
-		ranked := Rank(filtered, m)
+		filtered, removed := Filter(Checked{Analysis: a}, m, func(Citation) bool { return true })
+		ranked := Rank(filtered.Analysis, m)
 		if !removed || len(filtered.Facts) != 1 || len(ranked.Hypotheses) != 4 || ranked.Impact == nil {
 			t.Fatal("unknown citations")
 		}
@@ -34,12 +35,16 @@ func TestC13C26FilterRank(t *testing.T) {
 				t.Fatal("rank")
 			}
 		}
-		visible, removed := Filter(ranked, m, func(c Citation) bool { return c.EvidenceID != "retry" })
+		visible, removed := Filter(Checked{Analysis: ranked}, m, func(c Citation) bool { return c.EvidenceID != "retry" })
 		if !removed || visible.Impact != nil || len(visible.Hypotheses) != 2 || visible.Hypotheses[0].Cause != "入口失敗" || visible.Hypotheses[1].Cause != "靜態線索" {
 			t.Fatal("counterevidence withdrawn")
 		}
 		if filtered.Summary == "restricted" || filtered.SuggestedReply == "restricted" || filtered.Gaps[0] == "restricted" || filtered.NextSteps[0] == "restricted" || filtered.Questions != nil {
 			t.Fatal("restricted prose")
+		}
+		if filtered.Summary != "部分證據無法核對，研判待確認。" || filtered.SummaryCode != phrase.WithdrawnSummary || filtered.SuggestedReplyCode != phrase.WithdrawnReply ||
+			filtered.GapCodes[0].Code != phrase.WithdrawnGap || filtered.NextStepCodes[0].Code != phrase.WithdrawnStep {
+			t.Fatal("system sentences without a code")
 		}
 	}
 	m.Partial = true
@@ -54,8 +59,8 @@ func TestReveal(t *testing.T) {
 	m := Manifest{Services: map[string]string{"SVC-A": "入口", "SVC-AA": "後台"}, Evidence: map[string]Citation{"E1": {Kind: "event", EvidenceID: "event-1"}, "L1": {Kind: "location", EvidenceID: "location-1"}}}
 	f := Fact{Statement: "SVC-AA", EvidenceIDs: []string{"E1"}}
 	a := Analysis{Summary: "由SVC-A呼叫SVC-AA、SVC-AAA xSVC-A SVC-A1", SuggestedReply: "SVC-A", Gaps: []string{"SVC-A"}, NextSteps: []string{"SVC-AA"}, Facts: []Fact{f}, Impact: &f, Hypotheses: []Hypothesis{{Cause: "SVC-AA", SuspectedSystem: "SVC-A", Basis: "SVC-A", Counterpoint: "SVC-AA", Support: []string{"E1"}, Against: []string{"L1"}}}}
-	valid, removed := Filter(a, m, func(Citation) bool { return true })
-	b := Reveal(valid, m)
+	valid, removed := Filter(Checked{Analysis: a}, m, func(Citation) bool { return true })
+	b := Reveal(valid.Analysis, m)
 	h := b.Hypotheses[0]
 	if removed || b.Summary != "由入口呼叫後台、SVC-AAA xSVC-A SVC-A1" || b.SuggestedReply != "入口" || b.Gaps[0] != "入口" || b.NextSteps[0] != "後台" || b.Facts[0].Statement != "後台" || b.Impact.EvidenceIDs[0] != "event-1" || h.Cause != "後台" || h.SuspectedSystem != "入口" || h.Basis != "入口" || h.Counterpoint != "後台" || h.Support[0] != "event-1" || h.Against[0] != "location-1" || a.Impact.EvidenceIDs[0] != "E1" || a.Hypotheses[0].Support[0] != "E1" {
 		t.Fatal("alias replacement or input mutation")

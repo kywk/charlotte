@@ -1,0 +1,5 @@
+{
+  "unavailable": "The service is unavailable. ",
+  "timeout": "The request timed out. ",
+  "offline": "Can’t reach the server. Check your network. "
+}

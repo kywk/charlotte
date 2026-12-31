@@ -1,0 +1,10 @@
+{
+  "noSystem": "No systems available",
+  "allSystems": "All systems",
+  "team": "Assignable team",
+  "noTeam": "No teams available",
+  "chooseTeam": "Choose a team",
+  "noPermission": "This account has no permissions for the workbench.",
+  "admin": "Tenant administration",
+  "members": "View members and accounts"
+}

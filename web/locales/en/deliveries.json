@@ -1,0 +1,21 @@
+{
+  "outcome.cancelled": "No longer eligible before sending, so it wasn’t sent",
+  "outcome.none": "No sending record",
+  "outcome.other": "Other result ({code})",
+  "outcome.pending": "No result yet",
+  "queued": "Retry queued. Search again later to see the result.",
+  "stale": "The status of this delivery has changed. Search again.",
+  "denied": "You don’t have permission to retry deliveries.",
+  "unknown": "{outage}Can’t tell whether the retry was queued. Search again.",
+  "state": "Status",
+  "channel": "Channel",
+  "loading": "Loading deliveries…",
+  "empty": "No deliveries match.",
+  "recipient": "Recipient",
+  "attempts": "Attempts",
+  "updated": "Updated {at}",
+  "retryNamed": "Retry “{kind}” to {id}",
+  "inbox": "In-app notifications aren’t sent out",
+  "untried": "Not tried yet",
+  "note": "Temporary failures are retried up to 5 times. Each retry checks again that the destination is approved and the recipient can view the case."
+}

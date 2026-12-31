@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"charlotte/internal/phrase"
 )
 
 // Followup asks to extend one event already present in the report.
@@ -209,7 +211,7 @@ func (p SearchPlan) RunFollowup(ctx context.Context, report Report, queries []Pl
 	s.Coverage = []Coverage{coverage(entryPhase, report.Entries, len(report.Candidates))}
 	s.rebuildEvidence(selected, related, len(s.Downstream) > 0)
 	if s.Coverage[0].Coverage == "partial" {
-		s.Gaps = append(s.Gaps, "入口日誌尚未查完，無法確認所有候選。")
+		s.miss(phrase.Of(phrase.New(phrase.GapEntryIncomplete)))
 	}
 	s.ElapsedMs += time.Since(start).Milliseconds()
 	if FaultEnabled(s.Tenant) {

@@ -1,0 +1,18 @@
+{
+  "tab.proposed": "To review",
+  "tab.reference": "Reference articles",
+  "tab.mine": "My proposals",
+  "error.query": "Search with up to 200 characters.",
+  "noMatch": "No articles match. Continue with the evidence of the case.",
+  "noneToReview": "No articles to review.",
+  "noneMine": "You haven’t proposed an article yet. You can propose one from a resolved or closed case.",
+  "none": "No articles yet.",
+  "scope": "Article scope",
+  "search": "Search symptoms, error codes or solutions",
+  "reason": "Review reason: {text}",
+  "count": {
+    "one": "{count} article",
+    "other": "{count} articles"
+  },
+  "countMore": "{n}+ articles"
+}

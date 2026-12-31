@@ -1,0 +1,4 @@
+{
+  "denied": "You don’t have access to systems and teams. Check your permissions.",
+  "failed": "{outage}Can’t load systems and teams. Reload the page."
+}

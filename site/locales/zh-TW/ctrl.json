@@ -1,0 +1,11 @@
+{
+  "lang": "語言",
+  "langSwitcher": "語言切換",
+  "toggle": "導覽選單",
+  "mobile": "行動版導覽",
+  "primary": "主要導覽",
+  "home": "Charlotte 首頁",
+  "theme": "外觀主題",
+  "localeFailed": "無法載入語言，畫面維持目前的語言。",
+  "retry": "重試"
+}

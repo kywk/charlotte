@@ -23,7 +23,7 @@ func sampleRound() (round, []investigation.Evidence) {
 		state: analysis.Completed,
 		manifest: analysis.Manifest{Evidence: map[string]analysis.Citation{"E1": cite(event), "L1": cite(location)},
 			Services: map[string]string{"SVC-A": "portal"}},
-		result: &analysis.Analysis{
+		result: &analysis.Checked{Analysis: analysis.Analysis{
 			Summary: "依 E1、L1 判斷 SVC-A 送出失敗。",
 			Facts:   []analysis.Fact{{Statement: "SVC-A 回報失敗。", EvidenceIDs: []string{"E1"}}},
 			Hypotheses: []analysis.Hypothesis{
@@ -31,7 +31,7 @@ func sampleRound() (round, []investigation.Evidence) {
 				{Cause: "暫時失敗", SuspectedSystem: "SVC-A", Confidence: "低", Basis: "入口錯誤", Support: []string{"E1"}, Against: []string{}},
 			},
 			Gaps: []string{"下游日誌待查"}, NextSteps: []string{"核對 E1 的結果。"}, Questions: []string{"E1 之後 SVC-A 是否顯示案號？"}, SuggestedReply: "我們正在確認申請結果。",
-		},
+		}},
 	}, []investigation.Evidence{event, location}
 }
 
@@ -73,7 +73,7 @@ func TestWithdrawnEvidence(t *testing.T) {
 			t.Errorf("%s: support view %+v", name, support)
 		}
 		r.apply(engineer, evidence, true)
-		a := engineer["analysis"].(analysis.Analysis)
+		a := engineer["analysis"].(analysis.Checked)
 		raw, _ := json.Marshal(engineer)
 		if len(a.Facts) != 1 || len(a.Hypotheses) != 1 || a.Facts[0].EvidenceIDs[0] != "event-1" ||
 			strings.Contains(string(raw), "location-1") || strings.Contains(string(raw), "受限分支") || engineer["assessment"] != nil {

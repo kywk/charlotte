@@ -11,7 +11,7 @@ import { useResource } from './useResource'
 import { useAttachments } from './useAttachments'
 import AttachmentPanel from './AttachmentPanel.vue'
 import RecognitionPanel from './RecognitionPanel.vue'
-import { t, useMessage } from './i18n'
+import { said, t, useMessage } from './i18n'
 import { useUnsaved } from './useUnsaved'
 
 const desk = useDesk()
@@ -242,7 +242,7 @@ restore()
   <section v-if="receipt" class="ds-panel" role="status">
     <h2>{{ t('intake.received') }} <RouterLink :to="'/cases/' + receipt.record.id">{{ receipt.record.number }}</RouterLink></h2>
     {{ t('intake.state', { status: statuses[receipt.record.status], progress: progress[receipt.record.progress] }) }}
-    <p>{{ t('intake.next', { text: receipt.nextStep }) }}</p>
+    <p>{{ t('intake.next', { text: said(receipt.nextStep, receipt.nextStepCode) }) }}</p>
     <ElButton type="primary" @click="load()">{{ t('intake.another') }}</ElButton>
   </section>
   <section v-else class="ds-panel desk intake-form">

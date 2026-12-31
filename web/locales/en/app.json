@@ -1,0 +1,19 @@
+{
+  "subtitle": "Incident investigation workbench",
+  "homeAria": "Charlotte home",
+  "skipToMain": "Skip to main content",
+  "language": "Language",
+  "theme": "Theme",
+  "display": "Display",
+  "theme.system": "System",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "tenant": "Tenant",
+  "reload": "Reload",
+  "reopen": "Reopen",
+  "retry": "Retry",
+  "verifyAgain": "Check again",
+  "returnHome": "Back to Workbench",
+  "logout": "Sign out",
+  "localeFailed": "Couldn’t load {name}. The current language stays on."
+}

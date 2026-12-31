@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import './locales'
 import { after, axis, byBucket, duration, label, shownPercent, total, type Metric } from '../src/metrics'
 
 test('byBucket 與 total 正確彙整首次回應與處理達標率', () => {

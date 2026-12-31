@@ -1,0 +1,8 @@
+{
+  "privacy": "Don’t enter personal data or paste AI guesses. ",
+  "hint": "Write only what people have verified. A reviewer checks it after you submit.",
+  "title": "Title",
+  "others": "Other team IDs (optional, separated by commas)",
+  "noTeam": "Choose at least one team to share with.",
+  "submit": "Submit for review"
+}

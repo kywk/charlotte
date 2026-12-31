@@ -5,7 +5,7 @@ import { ElButton } from 'element-plus'
 import { HttpError, outage } from './api'
 import { useNotices } from './notices'
 import { noticeKinds, time, type Notice } from './ops'
-import { t, useMessage } from './i18n'
+import { said, t, useMessage } from './i18n'
 import { useFeed } from './useFeed'
 
 const notices = useNotices()
@@ -33,6 +33,7 @@ async function mark(item: Notice) {
   }
 }
 
+const title = (item: Notice) => said(item.title, item.titleCode, item.titleParams)
 function open(item: Notice) {
   if (!item.read) void notices.mark(item.id).catch(() => {})
   void router.push('/cases/' + encodeURIComponent(item.caseId!))
@@ -54,11 +55,11 @@ void search()
       <li v-for="item in rows" :key="item.id" :class="{ unread: !item.read }">
         <div>
           <a :id="'notice-' + item.id" v-if="item.caseId" :href="'/cases/' + encodeURIComponent(item.caseId)"
-            @click.exact.prevent="open(item)">{{ item.title }}</a>
-          <span v-else :id="'notice-' + item.id" tabindex="-1">{{ item.title }}</span>
+            @click.exact.prevent="open(item)">{{ title(item) }}</a>
+          <span v-else :id="'notice-' + item.id" tabindex="-1">{{ title(item) }}</span>
           <p>{{ item.read ? t('notices.read') : t('notices.unread') }} · {{ noticeKinds[item.kind] }} · <time :datetime="item.at">{{ time(item.at) }}</time></p>
         </div>
-        <ElButton v-if="!item.read" size="small" :aria-label="t('notices.markNamed', { title: item.title })" @click="mark(item)">{{ t('notices.mark') }}</ElButton>
+        <ElButton v-if="!item.read" size="small" :aria-label="t('notices.markNamed', { title: title(item) })" @click="mark(item)">{{ t('notices.mark') }}</ElButton>
       </li>
     </ul>
     <ElButton v-if="cursor" :disabled="busy" @click="more">{{ t('common.more') }}</ElButton>

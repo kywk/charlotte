@@ -1,0 +1,5 @@
+{
+  "denied": "You don’t have access to this data. Check your permissions.",
+  "invalid": "These filters can’t be applied. Check them and search again.",
+  "other": "Can’t load the data for now. Try again later."
+}

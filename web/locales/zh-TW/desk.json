@@ -1,0 +1,10 @@
+{
+  "noSystem": "無可選系統",
+  "allSystems": "全部系統",
+  "team": "可分派團隊",
+  "noTeam": "無可選團隊",
+  "chooseTeam": "請選擇團隊",
+  "noPermission": "目前帳號沒有可用的工作權限。",
+  "admin": "租戶管理",
+  "members": "查看成員與帳號狀態"
+}

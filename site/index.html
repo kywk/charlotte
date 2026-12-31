@@ -11,6 +11,9 @@
         if (saved === "light" || saved === "dark") {
           document.querySelector('meta[name="color-scheme"]').content = saved;
         }
+        // The page is written in the default language. Another one waits for its pack instead of flashing.
+        var locale = localStorage.getItem("charlotte.site.locale");
+        if (locale && locale !== document.documentElement.lang) document.documentElement.setAttribute("data-pending", "");
       } catch (e) {}
     </script>
     <title>Charlotte | Incident investigation</title>
@@ -20,7 +23,7 @@
     <link rel="stylesheet" href="./frame.css">
   </head>
   <body>
-    <a href="#main-content" class="skip-link visually-hidden" data-i18n="skip">Skip to main content</a>
+    <a href="#main-content" class="skip-link visually-hidden" data-i18n="page.skip">Skip to main content</a>
 
     <header class="site-header">
       <div class="site-frame frame-bar">
@@ -54,8 +57,7 @@
 
         <div class="frame-actions">
           <div class="locale-switch" role="group" aria-label="Language switcher" data-i18n-aria="ctrl.langSwitcher">
-            <button type="button" class="locale-btn active" data-locale="en" aria-pressed="true">EN</button>
-            <button type="button" class="locale-btn" data-locale="zh-TW" aria-pressed="false">繁中</button>
+            <!-- locales -->
           </div>
 
           <button type="button" class="header-theme-btn" id="theme-toggle" data-theme-toggle aria-label="Theme: Auto" title="Theme: Auto">
@@ -109,8 +111,7 @@
         </nav>
         <div class="mobile-drawer-controls">
           <div class="locale-switch" role="group" aria-label="Language switcher" data-i18n-aria="ctrl.langSwitcher">
-            <button type="button" class="locale-btn active" data-locale="en" aria-pressed="true">EN</button>
-            <button type="button" class="locale-btn" data-locale="zh-TW" aria-pressed="false">繁中</button>
+            <!-- locales -->
           </div>
           <button type="button" class="header-theme-btn mobile-theme-btn" data-theme-toggle>
             <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -130,6 +131,7 @@
         </div>
       </div>
     </header>
+    <p id="locale-failed" class="locale-failed" role="alert" hidden><span data-i18n="ctrl.localeFailed">The language couldn’t be loaded.</span> <button type="button" id="locale-retry" data-i18n="ctrl.retry">Retry</button></p>
 
     <main id="main-content">
       <!-- 1. Hero -->
@@ -442,6 +444,7 @@ npm ci --prefix web &amp;&amp; npm run build --prefix web</code></pre>
       </div>
     </footer>
 
+    <script type="application/json" id="locales"></script>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

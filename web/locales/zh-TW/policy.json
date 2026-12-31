@@ -1,0 +1,23 @@
+{
+  "holidays": "假日",
+  "pause": "待補件時暫停計時",
+  "remind": "期限前提醒",
+  "windows": "時間窗",
+  "maxCalls": "查詢次數上限",
+  "maxRounds": "補查輪數上限",
+  "totalSeconds": "查詢總時限",
+  "recognition": "附件辨識",
+  "knowledgeRef": "向量模型",
+  "slot": "{day}工作時段",
+  "first": "{p} 首次回應",
+  "resolve": "{p} 處理",
+  "retention": "{name}保存天數",
+  "destination": "通知目的地 {id}",
+  "needsReason": "{move} 須填理由",
+  "error.zone": "找不到這個時區。請填寫 Asia/Taipei 這類名稱。",
+  "error.slot": "請填寫 09:00-18:00 這類時段，結束須晚於開始，且時段不可重疊。",
+  "error.noSlot": "至少要有一段工作時間。",
+  "error.date": "「{value}」不是有效日期。請填寫 2027-01-01 這類格式。",
+  "error.windows": "請填寫 1 到 8 個由小到大的分鐘數，每個不超過 1440。",
+  "days": "{count} 天"
+}

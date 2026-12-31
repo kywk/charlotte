@@ -1,0 +1,26 @@
+{
+  "holidays": "Holidays",
+  "pause": "Pause the clock while waiting for clues",
+  "remind": "Reminder before the deadline",
+  "windows": "Time windows",
+  "maxCalls": "Maximum searches",
+  "maxRounds": "Maximum follow-up rounds",
+  "totalSeconds": "Total search time",
+  "recognition": "Attachment reading",
+  "knowledgeRef": "Vector model",
+  "slot": "Working hours, {day}",
+  "first": "{p} first response",
+  "resolve": "{p} resolution",
+  "retention": "Retention days: {name}",
+  "destination": "Notification destination {id}",
+  "needsReason": "{move}, reason required",
+  "error.zone": "This time zone wasn’t found. Enter a name like Asia/Taipei.",
+  "error.slot": "Enter periods like 09:00-18:00. Each must end after it starts, and they can’t overlap.",
+  "error.noSlot": "Add at least one working period.",
+  "error.date": "“{value}” isn’t a valid date. Enter dates like 2027-01-01.",
+  "error.windows": "Enter 1 to 8 numbers of minutes in ascending order, each up to 1440.",
+  "days": {
+    "one": "{count} day",
+    "other": "{count} days"
+  }
+}

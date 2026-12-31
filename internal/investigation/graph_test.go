@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"charlotte/internal/phrase"
 )
 
 func graphSource(id, env, scope string, fields ...string) Source {
@@ -56,7 +58,7 @@ func TestGraphReachability(t *testing.T) {
 	downstream := []Event{end, denied, other, send, hop}
 	selected := Group{Events: []Event{root}}
 	ev, gaps := BuildEvidence(sources, selected, downstream)
-	if len(gaps) != 0 {
+	if len(gaps.Texts) != 0 {
 		t.Fatal(gaps)
 	}
 	ids := map[string]string{}
@@ -82,5 +84,27 @@ func TestGraphReachability(t *testing.T) {
 	again, _ := BuildEvidence(sources, selected, downstream)
 	if !reflect.DeepEqual(ev, again) {
 		t.Fatal("unstable evidence")
+	}
+}
+
+func TestGapsAndBasisCarryCodes(t *testing.T) {
+	basis := candidateBasis(Event{ErrorCode: "E-17"}, Clues{ErrorCode: "E-17"})
+	if len(basis.Texts) != 1 || basis.Texts[0] != "錯誤碼相符" || basis.Codes[0].Code != phrase.BasisErrorCode {
+		t.Fatalf("%+v", basis)
+	}
+	// A report stored before the codes still builds a graph with its words.
+	old := Report{Gaps: []string{"舊版缺口"}}
+	g := old.BuildFault(nil)
+	if len(g.Gaps) != 2 || g.Gaps[0] != "舊版缺口" || g.GapCodes[0].Code != "" ||
+		g.Gaps[1] != "缺乏可確認的失敗證據" || g.GapCodes[1].Code != phrase.GapNoFailure {
+		t.Fatalf("%+v", g)
+	}
+	g.Versions(nil, phrase.Of(phrase.New(phrase.VersionLimited)))
+	if len(g.GapCodes) != 3 || g.GapCodes[2].Code != phrase.VersionLimited {
+		t.Fatalf("%+v", g)
+	}
+	ref := codedReference{reference: reference{Summary: "尚待確認的部署", Basis: "外部說明"}, Codes: Codes{SummaryCode: "deployment_unconfirmed", BasisCode: "basis_raises"}}
+	if c := ref.known(); c.SummaryCode != "deployment_unconfirmed" || c.BasisCode != "" {
+		t.Fatalf("%+v", c)
 	}
 }

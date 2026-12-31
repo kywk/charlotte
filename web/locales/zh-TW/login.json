@@ -1,0 +1,18 @@
+{
+  "heading": "登入工作台",
+  "tenantLabel": "租戶代碼",
+  "tenantPlaceholder": "輸入所屬租戶代碼",
+  "enterprise": "企業登入",
+  "divider": "或選擇登入方式",
+  "methodGroup": "登入方式",
+  "methodLocal": "本機",
+  "methodLdap": "LDAP",
+  "username": "帳號",
+  "password": "密碼",
+  "submitLocal": "本機登入",
+  "submitLdap": "LDAP 登入",
+  "failed": "登入失敗，請確認租戶、帳號與密碼，或聯絡管理員。",
+  "outageSuffix": "請稍後再登入。",
+  "demoIdentity": "示範身分（合成資料）",
+  "demoNote": "切換角色將自動帶入對應的合成帳號，直接點擊下方登入即可體驗。"
+}

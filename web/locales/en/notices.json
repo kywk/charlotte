@@ -1,0 +1,14 @@
+{
+  "unreadSuffix": " unread",
+  "missing": "This notification is no longer available. Reload the page.",
+  "markFailed": "{outage}Not marked as read. Try again.",
+  "newer": "There are new notifications.",
+  "show": "Show new notifications",
+  "loading": "Loading notifications…",
+  "none": "No notifications. You’ll be notified here when a case is assigned to you, a deadline is near or an incident is fixed.",
+  "list": "Notification list",
+  "read": "Read",
+  "unread": "Unread",
+  "markNamed": "Mark “{title}” as read",
+  "mark": "Mark as read"
+}

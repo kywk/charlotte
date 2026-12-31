@@ -74,4 +74,4 @@ For full PostgreSQL and cross-service synthetic replay, see the [Verification Gu
 
 - **New Flyway Migration (`V14+`)**: Add `db/migration/V14__<desc>.sql` (include `tenant_id` + composite foreign keys), update expected versions/tables in [internal/platform/health.go](../../internal/platform/health.go), run `python3 deploy/preflight.py`, and update [data-model.md](../architecture/data-model.md).
 - **New/Updated API Endpoint**: Update [openapi.yaml](../architecture/openapi.yaml), enforce `If-Match`, `Idempotency-Key`, and `permitted()` in Go handlers, update `web/src/api.ts`, and add Go + frontend tests.
-- **UI / i18n Changes**: Follow [DESIGN.md](../../DESIGN.md) tokens (light & dark contrast ≥ 4.5:1), add keys to the matching files in `web/src/i18n/zh-TW/` and `web/src/i18n/en/`, and verify with `npm run build --prefix web` + `i18n.spec.ts` + `alignment.spec.ts`.
+- **UI / i18n Changes**: Follow [DESIGN.md](../../DESIGN.md) tokens (light & dark contrast ≥ 4.5:1), add keys to the matching files in `web/locales/zh-TW/` and `web/locales/en/`, and verify with `npm run build --prefix web` + `i18n.spec.ts` + `alignment.spec.ts`.

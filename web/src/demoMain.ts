@@ -8,7 +8,8 @@ import { installDemoFetch } from './demoFetch'
 import App from './App.vue'
 import { RouterView } from 'vue-router'
 import { usePreferences } from './preferences'
-import { setLocale, type Locale } from './i18n'
+import { connect, setLocale } from './i18n'
+import * as packs from 'virtual:locales'
 import { createPages, preload, warm } from './router'
 import { useSession } from './session'
 
@@ -21,6 +22,7 @@ const app = createApp(preview ? Preview : App).use(createPinia())
 const session = useSession()
 
 async function start() {
+  await connect(packs)
   const router = createPages()
   const initialPath = location.hash.startsWith('#/') ? location.hash.slice(1) : '/'
   if (preview) {
@@ -32,8 +34,8 @@ async function start() {
       window.dispatchEvent(new CustomEvent('preview-route', { detail: to.path }))
     })
     window.addEventListener('preview', async event => {
-      const options = (event as CustomEvent<{ locale: Locale; role: string; path?: string }>).detail
-      setLocale(options.locale)
+      const options = (event as CustomEvent<{ locale: string; role: string; path?: string }>).detail
+      void setLocale(options.locale)
       if (options.role !== role) {
         role = options.role
         await fetch('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ username: role }) })

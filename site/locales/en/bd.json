@@ -1,0 +1,11 @@
+{
+  "title": "AI suggestions and human decisions",
+  "c1t": "AI proposes, never pages or replies",
+  "c1d": "AI never picks recipients, triggers pages, or messages customers. When AI is disabled, operators still verify directly from event evidence.",
+  "c2t": "No fabricated edges or timeout blame",
+  "c2d": "Only observed calls draw graph edges. Timeout-only evidence, tied candidates, or missing eligible responders fall back to manual handoff.",
+  "c3t": "Role-based data projection",
+  "c3d": "Support sees approved business names and contact briefs; engineers see timelines, snapshots, and code locations. Sensitive clues stay out of URLs.",
+  "c4t": "Separated states & full audit trail",
+  "c4d": "Delivery, read receipts, claim, and lead review are tracked independently. Claiming a page never changes case ownership."
+}

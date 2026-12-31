@@ -1,0 +1,15 @@
+{
+  "hint": "Enter a case no., trace ID, error code, system or summary above.",
+  "busy": "Searching…",
+  "done": "Search complete",
+  "cases": "Cases{count}",
+  "noCases": "No cases match.",
+  "moreCases": "Load more cases",
+  "incidents": "Incidents{count}",
+  "moreIncidents": "Load more incidents",
+  "articles": "Knowledge articles{count}",
+  "noArticles": "No articles match.",
+  "count": " ({n})",
+  "countMore": " ({n}+)",
+  "title": "Search “{words}”"
+}

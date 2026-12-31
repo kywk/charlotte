@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"charlotte/internal/phrase"
 )
 
 const (
@@ -57,7 +59,7 @@ func (p SearchPlan) Run(ctx context.Context, previous Report) (Report, []Attempt
 		s.Downstream = map[string]Result{}
 	}
 	s.Report.Evidence = nil
-	s.Report.Gaps = nil
+	s.Report.Gaps, s.Report.GapCodes = nil, nil
 	s.Report.SelectedID = ""
 	groups := s.entries()
 	progress := "insufficient"
@@ -66,7 +68,7 @@ func (p SearchPlan) Run(ctx context.Context, previous Report) (Report, []Attempt
 		for _, g := range groups {
 			evidence, gaps := BuildEvidence(s.Sources, g, nil)
 			s.Evidence = append(s.Evidence, evidence...)
-			s.Gaps = append(s.Gaps, gaps...)
+			s.miss(gaps)
 		}
 	}
 	chosen := p.SelectedID
@@ -83,7 +85,7 @@ func (p SearchPlan) Run(ctx context.Context, previous Report) (Report, []Attempt
 		break
 	}
 	if s.Coverage[0].Coverage == "partial" {
-		s.Gaps = append(s.Gaps, "入口日誌尚未查完，無法確認所有候選。")
+		s.miss(phrase.Of(phrase.New(phrase.GapEntryIncomplete)))
 	}
 	if FaultEnabled(p.Tenant) && s.Report.SelectedID != "" {
 		s.Faults = append(s.Faults, s.Report.BuildFault(s.Sources))
@@ -296,15 +298,16 @@ func (s *session) follow(selected Group) {
 }
 
 func (s *session) rebuildEvidence(selected Group, events []Event, hasTargets bool) {
-	s.Evidence, s.Gaps = BuildEvidence(s.Sources, selected, events)
+	evidence, gaps := BuildEvidence(s.Sources, selected, events)
+	s.Evidence, s.Gaps, s.GapCodes = evidence, gaps.Texts, gaps.Codes
 	if hasTargets {
 		status := coverage(downstreamPhase, s.Downstream, len(s.Report.Candidates))
 		s.Coverage = append(s.Coverage, status)
 		if status.Coverage == "complete" && len(events) == 0 {
-			s.Gaps = append(s.Gaps, "未找到可核對的下游事件，請確認跨服務關聯識別。")
+			s.miss(phrase.Of(phrase.New(phrase.GapNoDownstream)))
 		}
 		if status.Coverage != "complete" {
-			s.Gaps = append(s.Gaps, "部分下游日誌尚待查證，不能據此判定服務故障。")
+			s.miss(phrase.Of(phrase.New(phrase.GapDownstreamIncomplete)))
 		}
 	}
 }

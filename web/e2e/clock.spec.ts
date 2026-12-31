@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import './locales'
 import { countdown, exact, soon } from '../src/clock'
 import { time } from '../src/ops'
 

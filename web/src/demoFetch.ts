@@ -131,7 +131,7 @@ function createInitialState() {
           { at: isoOffset(-34), actorId: 'support.agent', action: 'received', to: 'new', note: '已受理並觸發授權日誌查詢' },
           { at: isoOffset(-29), actorId: 'support.agent', action: 'claim', from: 'new', to: 'working', note: '客服一組接手核對' },
         ],
-        nextStep: '請核對呼叫經過與値班窗口，確認後送出站內故障通報。',
+        nextStep: '請核對呼叫經過與値班窗口，確認後送出站內故障通報。', nextStepCode: 'next_completed',
         allowedActions: ['reply', 'note', 'request_clues', 'resolve'],
         incidentIds: ['inc-101'],
         attachments: [],
@@ -204,7 +204,7 @@ function createInitialState() {
             location: { service: '身分驗證', commit: '7a2f19c', snapshotRef: 'v3.5.1', digest: 'sha256:7a2f19c', file: 'identity/token/verify.go', line: 64, symbol: 'VerifySessionToken' },
           },
         ],
-        gaps: ['尚須人工確認該時段是否有半成品申請資料寫入資料庫'],
+        gaps: ['尚須人工確認該時段是否有半成品申請資料寫入資料庫'], gapCodes: [{ code: 'gap_check_chain' }],
         analysis: {
           summary: '身分驗證服務驗章金鑰過期造成上游申請入件失敗（高信心）。',
           facts: [
@@ -226,7 +226,7 @@ function createInitialState() {
           nextSteps: ['由驗證團隊檢查金鑰輪替與快取狀態'],
           suggestedReply: '目前正由值班工程師查證驗證金鑰狀態，確認後將第一時間協助補辦或通知結果。',
         },
-        nextStep: '核對呼叫路徑與班表後通知驗證團隊值班人員。',
+        nextStep: '核對呼叫路徑與班表後通知驗證團隊值班人員。', nextStepCode: 'next_completed',
         repair: {
           canRetest: true,
           status: 'not_started',
@@ -307,7 +307,7 @@ function createInitialState() {
         caseVersion: 3,
         target: 'identity-team',
         team: '驗證團隊',
-        role: '主值班',
+        role: '主值班', roleCode: 'role_duty',
         validUntil: isoOffset(360),
         minutes: [0, 10, 20],
         manual: false,
@@ -355,7 +355,7 @@ function createInitialState() {
           { at: isoOffset(-55), actorId: 'support.lead', action: 'received', to: 'new', note: '緊急案件受理' },
           { at: isoOffset(-48), actorId: 'eng.oncall', action: 'claim', from: 'new', to: 'working', note: '工程師接手' },
         ],
-        nextStep: '僅有逾時線索，有多個吻合操作候選，請人工確認。',
+        nextStep: '僅有逾時線索，有多個吻合操作候選，請人工確認。', nextStepCode: 'next_awaiting_candidate',
         allowedActions: ['reply', 'note', 'resolve'],
         incidentIds: [],
         attachments: [],
@@ -376,8 +376,8 @@ function createInitialState() {
             sources: [{ sourceId: 'elk-prod-a', status: 'timeout', hits: 2, from: isoOffset(-68), to: isoOffset(-48) }],
           },
         ],
-        gaps: ['日誌來源部分逾時且有兩筆同分候選，回退人工確認'],
-        nextStep: '請選擇與來電者操作吻合之候選事件。',
+        gaps: ['日誌來源部分逾時且有兩筆同分候選，回退人工確認'], gapCodes: [{ code: 'gap_entry_incomplete' }],
+        nextStep: '請選擇與來電者操作吻合之候選事件。', nextStepCode: 'next_awaiting_candidate',
       },
       pages: [],
     },
@@ -415,7 +415,7 @@ function createInitialState() {
           clues: { errorCode: 'E-17' },
         },
         events: [{ at: isoOffset(-8), actorId: 'support.agent', action: 'received', to: 'new' }],
-        nextStep: '系統正在查詢授權日誌中。',
+        nextStep: '系統正在查詢授權日誌中。', nextStepCode: 'next_searching',
         allowedActions: ['claim', 'note', 'request_clues'],
         attachments: [],
       },
@@ -453,7 +453,7 @@ function createInitialState() {
           { at: isoOffset(-240), actorId: 'support.agent', action: 'received', to: 'new' },
           { at: isoOffset(-30), actorId: 'support.agent', action: 'resolve', from: 'working', to: 'resolved', note: '已重測確認即時同步恢復' },
         ],
-        nextStep: '可提出案例至知識庫或等待確認後結案。',
+        nextStep: '可提出案例至知識庫或等待確認後結案。', nextStepCode: 'next_resolved',
         allowedActions: ['close', 'reopen', 'note'],
         attachments: [],
       },
@@ -512,7 +512,7 @@ function createInitialState() {
       id: 'not-2',
       at: isoOffset(-40),
       kind: 'deadline_soon',
-      title: 'CS-1041 首次回應期限即將到期',
+      title: 'CS-1041 首次回應期限即將到期', titleCode: 'notice_first_soon', titleParams: { number: 'CS-1041' },
       caseId: 'case-1041',
       read: false,
     },
@@ -805,13 +805,13 @@ export function installDemoFetch(preview = false) {
           },
           intake: body,
           events: [{ at: new Date().toISOString(), actorId: session.userId, action: 'received', to: 'new' }],
-          nextStep: hasClues ? '系統正在查詢授權日誌中。' : '可稍後補充追蹤碼或事發時間以啟動調查。',
+          nextStep: hasClues ? '系統正在查詢授權日誌中。' : '可稍後補充追蹤碼或事發時間以啟動調查。', nextStepCode: hasClues ? 'next_searching' : 'next_waiting_clues',
           allowedActions: ['claim', 'reply', 'note', 'resolve'],
           attachments: [],
         },
         pages: [],
       })
-      const receipt: Receipt = { record, nextStep: hasClues ? '已排程日誌調查。' : '已取得案號。' }
+      const receipt: Receipt = { record, nextStep: hasClues ? '已排程日誌調查。' : '已取得案號。', nextStepCode: hasClues ? 'next_searching' : 'next_waiting_clues' }
       return jsonResponse(receipt, 201)
     }
 
@@ -992,7 +992,7 @@ export function installDemoFetch(preview = false) {
       return src ? jsonResponse(src) : jsonResponse({ code: 'not_found' }, 404)
     }
     const srcTestMatch = path.match(/^\/log-sources\/([^/]+)\/test$/)
-    if (srcTestMatch && method === 'POST') return jsonResponse({ ok: true, message: '合成連線檢查成功', elapsedMs: 42 })
+    if (srcTestMatch && method === 'POST') return jsonResponse({ ok: true, message: '合成連線檢查成功', messageCode: 'probe_ok', elapsedMs: 42 })
 
     if (path === '/deliveries') return jsonResponse({ items: state.deliveries })
     const delMatch = path.match(/^\/deliveries\/([^/]+)\/retry$/)

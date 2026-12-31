@@ -1,0 +1,14 @@
+{
+  "when": "About when did it happen?",
+  "code": "What error code was shown?",
+  "trace": "Is there a full trace ID?",
+  "region": "Ask the caller",
+  "ai": "Questions suggested by AI",
+  "clues": "Add missing clues",
+  "question": "Ask: {q}",
+  "hintWaiting": "A full trace ID is enough to search. Otherwise give the time together with an error code or a trace ID prefix.",
+  "hintSafe": "Check the answers before you add them. Record only what concerns the operation, and never ask for a password or a verification code.",
+  "answer": "Caller’s answer",
+  "reason": "Continue the investigation with details from the caller",
+  "submit": "Add clues and continue"
+}

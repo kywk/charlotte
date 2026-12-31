@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, shallowRef } from 'vue'
 import { ElButton } from 'element-plus'
-import { accepted, attachmentStates, mediaTypes, size, type Attachment } from './attachments'
+import { accepted, attachmentStates, fileName, mediaTypes, size, type Attachment } from './attachments'
 import { t } from './i18n'
 import type { useAttachments } from './useAttachments'
 
@@ -54,11 +54,11 @@ onUnmounted(() => {
   <ul v-if="items.length || uploads.length" class="files" :aria-label="t('files.list')">
     <li v-for="item in items" :key="item.id">
       <div class="line">
-        <b>{{ item.name }}</b>
+        <b>{{ fileName(item) }}</b>
         <span class="hint">{{ mediaTypes[item.mediaType] ?? item.mediaType }} · {{ size(item.bytes) }}</span>
         <span class="ds-status" :data-tone="item.state === 'available' ? 'success' : item.state === 'blocked' ? 'danger' : undefined" role="status">{{ attachmentStates[item.state] }}</span>
-        <ElButton v-if="item.state === 'available'" size="small" :aria-label="t('files.downloadNamed', { name: item.name })" @click="files.download(item)">{{ t('files.download') }}</ElButton>
-        <ElButton v-if="writable && item.removable" size="small" :disabled="disabled" :aria-label="t('files.deleteNamed', { name: item.name })" @click="files.remove(item)">{{ t('common.delete') }}</ElButton>
+        <ElButton v-if="item.state === 'available'" size="small" :aria-label="t('files.downloadNamed', { name: fileName(item) })" @click="files.download(item)">{{ t('files.download') }}</ElButton>
+        <ElButton v-if="writable && item.removable" size="small" :disabled="disabled" :aria-label="t('files.deleteNamed', { name: fileName(item) })" @click="files.remove(item)">{{ t('common.delete') }}</ElButton>
       </div>
       <p v-if="item.state === 'blocked'" class="hint">{{ t('files.blockedNote') }}</p>
       <slot name="item" :item="item" />

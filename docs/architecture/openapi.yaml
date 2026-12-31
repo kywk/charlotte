@@ -947,7 +947,7 @@ paths:
       operationId: getRoutePreview
       parameters: [{name: id, in: path, required: true, schema: {type: string}}]
       responses:
-        '200': {description: 目錄版本、當班預覽或寫入版本}
+        '200': {description: 當班預覽。role 附 roleCode}
         '409': {description: version_conflict}
         '422': {description: invalid_directory}
         default: {$ref: '#/components/responses/Error'}
@@ -2295,6 +2295,25 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    Code:
+      description: |
+        服務端自行產生的句子的代碼，發布後不改名。其他語言的介面以代碼查譯文，查不到就顯示原文。
+        `xxx` 的代碼放在 `xxxCode`，參數放在 `xxxParams`。使用者輸入、AI 產出、日誌，以及代碼推出前儲存的句子沒有代碼。
+        完整清單見 web/locales.codes.json。
+      type: string
+      pattern: ^[a-z]+(_[a-z]+)+$
+    Params:
+      description: 句中的代入值，只含原文已有的內容。service 為空字串時表示服務不明。
+      type: object
+      additionalProperties: {type: string}
+    Phrase:
+      description: 清單的代碼與句子清單同順序。沒有代碼的句子為空字串。
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: {type: string}
+        params: {$ref: '#/components/schemas/Params'}
     FaultGraph:
       type: object
       required: [runId, revision, nodes, edges, candidates, gaps, coverage]
@@ -2309,8 +2328,9 @@ components:
           items: {type: string, minLength: 1}
         nodes: {type: array, items: {type: object, required: [id, outcome, role]}}
         edges: {type: array, items: {type: object, required: [from, to, kind, basis, evidenceIds]}}
-        candidates: {type: array, items: {type: object, required: [targetAttemptId, confidence, role, ruleVersion]}}
+        candidates: {type: array, items: {type: object, required: [targetAttemptId, confidence, role, ruleVersion], properties: {gaps: {type: array, items: {type: string}}, gapCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}}}}
         gaps: {type: array, items: {type: string}}
+        gapCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}
         coverage: {type: array, items: {$ref: '#/components/schemas/Coverage'}}
     Preferences:
       type: object
@@ -2643,6 +2663,7 @@ components:
         summary:
           type: string
           minLength: 1
+        summaryCode: {$ref: '#/components/schemas/Code'}
         priority:
           $ref: '#/components/schemas/Priority'
         status:
@@ -2692,9 +2713,12 @@ components:
         reason:
           type: string
           minLength: 1
+        reasonCode: {$ref: '#/components/schemas/Code'}
         note:
           type: string
           minLength: 1
+        noteCode: {$ref: '#/components/schemas/Code'}
+        noteParams: {$ref: '#/components/schemas/Params'}
         from:
           $ref: '#/components/schemas/CaseStatus'
         to:
@@ -2724,6 +2748,7 @@ components:
         nextStep:
           type: string
           minLength: 1
+        nextStepCode: {$ref: '#/components/schemas/Code'}
         attachments:
           type: array
           items:
@@ -3031,6 +3056,7 @@ components:
           items:
             type: string
             minLength: 1
+        basisCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}
     Deployment:
       type: object
       additionalProperties: false
@@ -3139,6 +3165,8 @@ components:
         summary:
           type: string
           minLength: 1
+        summaryCode: {$ref: '#/components/schemas/Code'}
+        summaryParams: {$ref: '#/components/schemas/Params'}
         deployment:
           $ref: '#/components/schemas/Deployment'
         location:
@@ -3151,6 +3179,8 @@ components:
         basis:
           type: string
           minLength: 1
+        basisCode: {$ref: '#/components/schemas/Code'}
+        basisParams: {$ref: '#/components/schemas/Params'}
     SupportView:
       type: object
       additionalProperties: false
@@ -3162,6 +3192,8 @@ components:
         summary:
           type: string
           minLength: 1
+        summaryCode: {$ref: '#/components/schemas/Code'}
+        summaryParams: {$ref: '#/components/schemas/Params'}
         aiAssisted:
           type: boolean
           description: 只有採用經引用重驗的模型研判時為真。
@@ -3173,6 +3205,7 @@ components:
           items:
             type: string
             minLength: 1
+        nextStepCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}
         questions:
           type: array
           items:
@@ -3181,6 +3214,7 @@ components:
         suggestedReply:
           type: string
           minLength: 1
+        suggestedReplyCode: {$ref: '#/components/schemas/Code'}
         preliminary:
           type: boolean
     Fact:
@@ -3284,6 +3318,24 @@ components:
         suggestedReply:
           type: string
           minLength: 1
+    AnalysisView:
+      description: 讀取時的分析結果。引用無法核對時，結論改為系統固定句並附代碼。代碼不屬於與 Agent 的契約。
+      type: object
+      additionalProperties: false
+      required: [summary, facts, hypotheses, gaps, nextSteps, suggestedReply]
+      properties:
+        summary: {$ref: '#/components/schemas/Analysis/properties/summary'}
+        facts: {$ref: '#/components/schemas/Analysis/properties/facts'}
+        hypotheses: {$ref: '#/components/schemas/Analysis/properties/hypotheses'}
+        impact: {$ref: '#/components/schemas/Analysis/properties/impact'}
+        gaps: {$ref: '#/components/schemas/Analysis/properties/gaps'}
+        nextSteps: {$ref: '#/components/schemas/Analysis/properties/nextSteps'}
+        questions: {$ref: '#/components/schemas/Analysis/properties/questions'}
+        suggestedReply: {$ref: '#/components/schemas/Analysis/properties/suggestedReply'}
+        summaryCode: {$ref: '#/components/schemas/Code'}
+        gapCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}
+        nextStepCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}
+        suggestedReplyCode: {$ref: '#/components/schemas/Code'}
     Lookup:
       type: object
       additionalProperties: false
@@ -3383,6 +3435,7 @@ components:
         nextStep:
           type: string
           minLength: 1
+        nextStepCode: {$ref: '#/components/schemas/Code'}
         assessment:
           $ref: '#/components/schemas/SupportView'
         evidence:
@@ -3390,12 +3443,13 @@ components:
           items:
             $ref: '#/components/schemas/Evidence'
         analysis:
-          $ref: '#/components/schemas/Analysis'
+          $ref: '#/components/schemas/AnalysisView'
         gaps:
           type: array
           items:
             type: string
             minLength: 1
+        gapCodes: {type: array, items: {$ref: '#/components/schemas/Phrase'}}
         providerState:
           type: string
           enum:
@@ -3485,6 +3539,7 @@ components:
         name:
           type: string
           minLength: 1
+        nameCode: {$ref: '#/components/schemas/Code'}
         mediaType:
           type: string
           minLength: 1
@@ -3909,6 +3964,7 @@ components:
         message:
           type: string
           minLength: 1
+        messageCode: {$ref: '#/components/schemas/Code'}
         elapsedMs:
           type: integer
           minimum: 0
@@ -4252,6 +4308,8 @@ components:
         title:
           type: string
           minLength: 1
+        titleCode: {$ref: '#/components/schemas/Code'}
+        titleParams: {$ref: '#/components/schemas/Params'}
         kind:
           type: string
           enum: [fault_page, incident_fixed, case_assigned, deadline_soon, deadline_overdue]

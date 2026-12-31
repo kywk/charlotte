@@ -178,6 +178,18 @@ textarea {
   background: rgb(255 255 255 / 0.18);
 }
 
+[data-pending] body { visibility: hidden; }
+
+.locale-failed {
+  margin: 0;
+  padding: 10px 24px;
+  text-align: center;
+}
+
+.locale-failed button {
+  margin-inline-start: 8px;
+}
+
 .locale-switch {
   display: inline-flex;
   align-items: center;

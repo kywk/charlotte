@@ -1,0 +1,9 @@
+{
+  "received": "Received",
+  "reply": "Replied",
+  "supplement": "Clues added",
+  "select_candidate": "Candidate confirmed",
+  "retry_sources": "Missing sources retried",
+  "repair_check": "Retest",
+  "analysis_feedback": "Assessment feedback"
+}

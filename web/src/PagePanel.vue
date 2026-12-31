@@ -6,7 +6,7 @@ import { json } from './api'
 import { useSession } from './session'
 import { useDetail } from './useDetail'
 import type { PageRecord, Preview } from './routing'
-import { dateFormat, t } from './i18n'
+import { dateFormat, said, t } from './i18n'
 import type { Incident } from './detail'
 
 const props = defineProps<{ caseVersion: number; contact?: string; path: string; number: string; run: string; revision: number; incidents: Incident[] }>()
@@ -68,7 +68,7 @@ const states = { get pending() { return t('page.state.pending') }, get waiting()
       </template>
       <p v-else-if="preview.manual">{{ t('page.manual') }}</p>
       <template v-else-if="staff && data.pages[0]?.state !== 'claimed'">
-        <strong class="recipient">{{ preview.team }} · {{ preview.role }}</strong>
+        <strong class="recipient">{{ preview.team }} · {{ said(preview.role, preview.roleCode) }}</strong>
         <p class="sub">{{ t('page.validUntil', { at: at(preview.validUntil) }) }}</p>
         <p class="message">{{ t('page.message') }}<br>{{ number }} 故障通報，請登入認領</p>
         <ol :aria-label="t('page.schedule')">

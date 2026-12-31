@@ -1,0 +1,17 @@
+{
+  "title": "Incident workflow in seven steps",
+  "s1t": "Support Intake",
+  "s1d": "Open a case with a description alone to get a case ID, or add system, time, and trace prefix to launch log investigation immediately.",
+  "s2t": "Background Investigation",
+  "s2d": "Case handling status and investigation progress stay separate, showing real log queries, code checks, and AI status without fake progress.",
+  "s3t": "Review Hypotheses",
+  "s3d": "Inspect AI hypotheses alongside supporting and contradicting evidence. Draft customer replies remain editable until verified.",
+  "s4t": "Verify On-Call Owner",
+  "s4d": "Cross-check the approved business path against the routing directory and shift schedule; fall back to manual coordination on ties or timeouts.",
+  "s5t": "Confirm In-App Page",
+  "s5d": "Enter a paging reason and confirm. \"Sent\" only means delivered—never assume claimed. Unclaimed pages escalate on schedule.",
+  "s6t": "On-Call Claim",
+  "s6d": "Engineers open the same case from notifications, review 2D/3D call graphs and code citations, then claim without altering case ownership.",
+  "s7t": "Verify Recovery",
+  "s7d": "Retest with a fresh operation trace to confirm the affected service recovered, then hand back to support for customer follow-up."
+}

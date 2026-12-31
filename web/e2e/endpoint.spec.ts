@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import './locales'
 import { validEndpoint } from '../src/endpoint'
 
 test('validEndpoint 僅允許 https 或本機 http，並拒絕認證資訊、查詢字串與片段', () => {

@@ -12,6 +12,7 @@ import (
 
 	"charlotte/internal/analysis"
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 	"charlotte/internal/routing"
 )
 
@@ -64,11 +65,11 @@ func replay(c scenario) (analysis.Packet, analysis.Manifest, investigation.Fault
 	evidence, gaps := investigation.BuildEvidence(sources, investigation.Group{Events: events[:1]}, events[1:])
 	coverage := "complete"
 	if c.gap != "" {
-		gaps = append(gaps, c.gap)
+		gaps.Append(c.gap, phrase.Phrase{})
 		coverage = "partial"
 	}
 	r := investigation.Report{SelectedID: "selected", Entries: map[string]investigation.Result{"demo": {Events: events}},
-		Evidence: evidence, Gaps: gaps, Coverage: []investigation.Coverage{{Coverage: coverage}}}
+		Evidence: evidence, Gaps: gaps.Texts, GapCodes: gaps.Codes, Coverage: []investigation.Coverage{{Coverage: coverage}}}
 	p, m := analysis.BuildPacket(c.symptoms, nil, r, nil, nil, nil)
 	return p, m, r.BuildFault(sources)
 }
@@ -79,7 +80,7 @@ func assess(raw json.RawMessage, p analysis.Packet, m analysis.Manifest, want st
 	if err != nil || response.Analysis == nil {
 		return fmt.Errorf("未取得合約要求的最終研判")
 	}
-	a, removed := analysis.Filter(*response.Analysis, m, func(analysis.Citation) bool { return true })
+	a, removed := analysis.Filter(analysis.Checked{Analysis: *response.Analysis}, m, func(analysis.Citation) bool { return true })
 	if removed {
 		return fmt.Errorf("引用不屬於本輪")
 	}
@@ -98,7 +99,7 @@ func assess(raw json.RawMessage, p analysis.Packet, m analysis.Manifest, want st
 		}
 		return nil
 	}
-	ranked := analysis.Rank(a, m)
+	ranked := analysis.Rank(a.Analysis, m)
 	if len(ranked.Hypotheses) == 0 {
 		return fmt.Errorf("漏判故障系統")
 	}

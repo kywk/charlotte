@@ -1,0 +1,22 @@
+{
+  "title": "案件操作",
+  "gone": "原操作已無法執行，請重新選擇。",
+  "label": "操作",
+  "choose": "選擇操作",
+  "team": "團隊代碼",
+  "owner": "承辦人識別碼（選填）",
+  "reason": "原因或處理結果",
+  "submit": "確認操作",
+  "claim": "認領",
+  "assign": "分派",
+  "transfer": "轉派",
+  "start": "開始處理",
+  "request_clues": "要求補件",
+  "submit_result": "提交處理結果並交接客服",
+  "return": "退回",
+  "resolve": "標記已解決",
+  "close": "結案",
+  "reopen": "重開",
+  "note": "記錄處理",
+  "reprioritize": "調整優先級"
+}

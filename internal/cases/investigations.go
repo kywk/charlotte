@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"charlotte/internal/phrase"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -18,21 +20,21 @@ type runRef struct {
 func describeRun(data map[string]any, progress string) {
 	switch progress {
 	case "waiting_clues":
-		data["nextStep"] = "請補充完整追蹤碼，或提供畫面追蹤碼、錯誤碼其中之一及事發時間。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseWaitingClues))
 	case "searching":
-		data["nextStep"] = "正在查詢獲准的日誌來源。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseSearching))
 	case "awaiting_candidate":
-		data["nextStep"] = "請核對操作時間、參照編號與候選依據，確認後再追查下游。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseAwaitingCandidate))
 	case "verifying":
-		data["nextStep"] = "正在核對事發版本與程式位置，可先查看事件時間線。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseVerifying))
 	case "analyzing":
-		data["nextStep"] = "正在分析已取得的證據，可先查看事件時間線。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseAnalyzing))
 	case "insufficient":
-		data["nextStep"] = "未找到可確認的操作，請補充時間或其他線索。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseInsufficient))
 	case "failed":
-		data["nextStep"] = "調查已失效，請確認案件權限及來源設定後重查。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseFailed))
 	case "completed":
-		data["nextStep"] = "請開啟調查核對可用證據，再決定如何回覆。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseCompleted))
 	}
 }
 

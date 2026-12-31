@@ -14,6 +14,8 @@ import (
 
 func DigestOf(e investigation.Evidence) string {
 	e.At = e.At.UTC()
+	// The sentences count, not how an interface translates them.
+	e.Codes = investigation.Codes{}
 	data, err := json.Marshal(e)
 	if err != nil {
 		return ""

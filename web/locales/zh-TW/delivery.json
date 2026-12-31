@@ -1,0 +1,14 @@
+{
+  "pending": "等待投遞",
+  "delivered": "已送達",
+  "failed": "投遞失敗",
+  "cancelled": "已取消",
+  "outcome.delivered": "對方已接收",
+  "outcome.timeout": "對方未在時限內回應",
+  "outcome.unreachable": "無法連線到目的地",
+  "outcome.unavailable": "對方暫時無法接收",
+  "outcome.rejected": "對方拒絕，請核對部署端的目的地設定",
+  "outcome.tls": "郵件主機未提供加密連線，因此沒有送出",
+  "outcome.noAddress": "收件人沒有設定 Email，請先補上",
+  "outcome.badAddress": "收件人的 Email 格式不正確，請先修正"
+}

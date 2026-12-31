@@ -1,0 +1,16 @@
+{
+  "copied": "Copied. Check the text before you pass it on.",
+  "copyFailed": "The clipboard is unavailable. Select the text below and copy it by hand.",
+  "path": "Call path",
+  "order": "Call order",
+  "reported": "Reported failure",
+  "returned": "Returned error",
+  "relayed": "Relayed error",
+  "title": "Contact note",
+  "copy": "Copy contact note",
+  "note": "Includes AI suggestions. Check it before use. The duty directory and shifts decide who is contacted.",
+  "call": "{from} calls {to}",
+  "callSeparator": ", ",
+  "ask": "Please find the cause and report the outcome.",
+  "text": "{number}: {calls}. {last} returned an error. The root cause is still to be found. {check}"
+}

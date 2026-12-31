@@ -1,7 +1,11 @@
 // Package investigation handles tenant-scoped, read-only log searches.
 package investigation
 
-import "time"
+import (
+	"time"
+
+	"charlotte/internal/phrase"
+)
 
 type SourceInput struct {
 	Name              string            `json:"name"`
@@ -92,6 +96,8 @@ type Candidate struct {
 	At            time.Time `json:"at"`
 	OffsetSeconds int64     `json:"offsetSeconds"`
 	Basis         []string  `json:"basis"`
+	// In the order of Basis.
+	BasisCodes []phrase.Phrase `json:"basisCodes,omitempty"`
 }
 
 type Evidence struct {
@@ -107,6 +113,15 @@ type Evidence struct {
 	Basis      string      `json:"basis,omitempty"`
 	Deployment *Deployment `json:"deployment,omitempty"`
 	Location   *Location   `json:"location,omitempty"`
+	// Set where the service wrote the sentence. DigestOf ignores them.
+	Codes
+}
+
+type Codes struct {
+	SummaryCode   phrase.Code   `json:"summaryCode,omitempty"`
+	SummaryParams phrase.Params `json:"summaryParams,omitempty"`
+	BasisCode     phrase.Code   `json:"basisCode,omitempty"`
+	BasisParams   phrase.Params `json:"basisParams,omitempty"`
 }
 
 type Coverage struct {

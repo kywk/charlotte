@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import './locales'
 import { effectScope } from 'vue'
 import { useCaseCounts } from '../src/caseCounts'
 

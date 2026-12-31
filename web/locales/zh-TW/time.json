@@ -1,0 +1,9 @@
+{
+  "minutes": "{n} 分",
+  "hours": "{n} 時{rest}",
+  "andMinutes": " {n} 分",
+  "days": "{n} 天{rest}",
+  "andHours": " {n} 時",
+  "overdue": "逾期 {span}",
+  "left": "剩 {span}"
+}

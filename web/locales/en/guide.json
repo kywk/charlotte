@@ -1,0 +1,8 @@
+{
+  "fixed": "The operations team reports that the problem is fixed. Please check the result of your original operation. If it still fails, tell us the time and the error code so that we can look into it.",
+  "investigating": "The operations team is looking into a related problem. Please keep the time and the error message. There is no confirmed recovery time yet.",
+  "linked": "Your report is being tracked together with a related problem. We will check whether your operation went through. We can’t confirm recovery yet.",
+  "similar": "We have recorded the problem and are checking whether it relates to other reports. Please keep the message on your screen and avoid submitting again.",
+  "running": "We are checking the operation records. Please keep the screen and the time of the operation.",
+  "clues": "About what time did it happen? Did the screen show an error code or a trace ID? Please don’t share a password or a verification code."
+}

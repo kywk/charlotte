@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef } from 'vue'
-import { t } from './i18n'
-import { sourceStates, type Analysis, type Evidence, type Coverage } from './detail'
+import { said, saidAll, t } from './i18n'
+import { grounds, sourceStates, told, type Analysis, type Evidence, type Coverage } from './detail'
 
 const props = defineProps<{ evidence: Evidence[]; coverage: Coverage[]; analysis?: Analysis }>()
 const deploymentStates = { get complete() { return t('case.confirmed') }, get ambiguous_version() { return t('evidence.version.ambiguous') }, get snapshot_not_ready() { return t('evidence.version.noSnapshot') } }
@@ -54,9 +54,13 @@ function focusEvent(node: Evidence) {
 }
 
 const names = { get event() { return t('evidence.kind.event') }, get location() { return t('evidence.kind.location') }, get deployment() { return t('evidence.kind.deployment') }, get link() { return t('evidence.kind.link') } }
+const describe = (id: string) => {
+  const item = byId.value.get(id)
+  return item && told(item)
+}
 const cite = (id: string) => {
   const item = byId.value.get(id)
-  return item ? `${names[item.kind]} · ${item.service || t('fault.unknownService')} · ${item.summary}` : id
+  return item ? `${names[item.kind]} · ${item.service || t('fault.unknownService')} · ${told(item)}` : id
 }
 const statements = computed(() => {
   const { facts = [], impact } = props.analysis ?? {}
@@ -82,7 +86,7 @@ async function openCitation(id: string) {
 <template>
   <section v-if="analysis" class="ds-panel" :aria-label="t('evidence.analysis')">
     <h2>{{ t('evidence.analysisTitle') }}</h2>
-    <p>{{ analysis.summary }}</p>
+    <p>{{ said(analysis.summary, analysis.summaryCode) }}</p>
     <h3>{{ t('evidence.facts') }}</h3>
     <p v-if="!statements.length">{{ t('evidence.noFacts') }}</p>
     <article v-for="({ label, fact }, index) in statements" :key="index">
@@ -107,11 +111,11 @@ async function openCitation(id: string) {
     </article>
     <template v-if="analysis.gaps.length">
       <h3>{{ t('evidence.gaps') }}</h3>
-      <ul><li v-for="gap in analysis.gaps" :key="gap">{{ gap }}</li></ul>
+      <ul><li v-for="gap in saidAll(analysis.gaps, analysis.gapCodes)" :key="gap">{{ gap }}</li></ul>
     </template>
     <template v-if="analysis.nextSteps.length">
       <h3>{{ t('evidence.steps') }}</h3>
-      <ul><li v-for="step in analysis.nextSteps" :key="step">{{ step }}</li></ul>
+      <ul><li v-for="step in saidAll(analysis.nextSteps, analysis.nextStepCodes)" :key="step">{{ step }}</li></ul>
     </template>
   </section>
   <section class="ds-panel">
@@ -122,8 +126,8 @@ async function openCitation(id: string) {
         <button v-for="node in nodes" :key="node.id" :aria-pressed="selected?.id === node.id"
           @click="openCitation(node.id)">{{ node.service || t('fault.unknownService') }} · {{ node.id }}</button>
       </div>
-      <div v-if="item.kind === 'link' && item.basis">{{ item.summary }}</div>
-      <div>{{ inferred ? t('evidence.inferred') : t('evidence.linkBasis') }} · {{ item.basis || item.summary }}</div>
+      <div v-if="item.kind === 'link' && item.basis">{{ told(item) }}</div>
+      <div>{{ inferred ? t('evidence.inferred') : t('evidence.linkBasis') }} · {{ grounds(item) || told(item) }}</div>
       <div v-if="nodes.length < 2">{{ t('evidence.missingEnd') }}</div>
     </div>
     <div class="isolated">
@@ -140,15 +144,15 @@ async function openCitation(id: string) {
     <ol class="timeline">
       <li v-for="item in timeline" :key="item.id">
         <button :aria-pressed="selected?.id === item.id" @click="selectedId = item.id">
-          <time>{{ item.at }}</time> · {{ item.service }} · {{ item.summary }}
+          <time>{{ item.at }}</time> · {{ item.service }} · {{ told(item) }}
         </button>
       </li>
     </ol>
     <div v-if="selected" aria-live="polite">
       <h3 :id="'evidence-' + selected.id" tabindex="-1">{{ t('evidence.event', { id: selected.id }) }}</h3>
       <b>{{ t('evidence.eventAt', { service: selected.service || t('fault.unknownService'), at: selected.at || t('evidence.absent') }) }}</b>
-      <p>{{ selected.summary }}</p>
-      <p v-if="selected.basis">{{ t('evidence.identified', { text: selected.basis }) }}</p>
+      <p>{{ told(selected) }}</p>
+      <p v-if="selected.basis">{{ t('evidence.identified', { text: grounds(selected) }) }}</p>
       <div v-for="{ phase, source } in selectedSources" :key="phase + ':' + source.sourceId">
         {{ phase === 'downstream' ? t('evidence.downstream') : t('evidence.entry') }} · {{ source.sourceId }} · {{ sourceStates[source.status] }}
       </div>
@@ -161,8 +165,8 @@ async function openCitation(id: string) {
       </ul>
       <h3>{{ t('evidence.versions') }}</h3>
       <p v-if="!deployments.length">{{ t('evidence.noDeployment') }}</p>
-      <article v-for="{ id, summary, basis, deployment, at } in deployments" :key="id">
-        <strong>{{ summary }}</strong> · {{ id }}
+      <article v-for="{ item, id, deployment, at } in deployments.map(item => ({ ...item, item }))" :key="id">
+        <strong>{{ told(item) }}</strong> · {{ id }}
         <div v-if="at">{{ t('evidence.at', { at }) }}</div>
         <template v-if="deployment">
           <div>{{ t('evidence.deployState', { state: deploymentStates[deployment.status] }) }}</div>
@@ -172,13 +176,13 @@ async function openCitation(id: string) {
           <div v-if="deployment.instance">{{ t('evidence.instance', { name: deployment.instance }) }}</div>
           <div v-if="deployment.artifact">{{ t('evidence.artifact', { name: deployment.artifact }) }}</div>
         </template>
-        <div v-if="basis">{{ t('evidence.versionBasis', { text: basis }) }}</div>
+        <div v-if="item.basis">{{ t('evidence.versionBasis', { text: grounds(item) }) }}</div>
       </article>
       <h3>{{ t('evidence.kind.location') }}</h3>
       <p v-if="!locations.length">{{ t('evidence.noLocation') }}</p>
       <p v-else>{{ t('evidence.static') }}</p>
-      <article v-for="{ id, summary, basis, location, at } in locations" :id="'evidence-' + id" :key="id" tabindex="-1">
-        <strong>{{ summary }}</strong> · {{ id }}
+      <article v-for="{ item, id, location, at } in locations.map(item => ({ ...item, item }))" :id="'evidence-' + id" :key="id" tabindex="-1">
+        <strong>{{ told(item) }}</strong> · {{ id }}
         <div v-if="at">{{ t('evidence.at', { at }) }}</div>
         <template v-if="location">
           <div>{{ location.service }} · Commit　{{ location.commit }}</div>
@@ -189,7 +193,7 @@ async function openCitation(id: string) {
             <code>{{ location.digest }}</code>
           </details>
         </template>
-        <div v-if="basis">{{ t('evidence.locationBasis', { text: basis }) }}</div>
+        <div v-if="item.basis">{{ t('evidence.locationBasis', { text: grounds(item) }) }}</div>
       </article>
       <h3>{{ t('evidence.related') }}</h3>
       <p v-if="deployments.some(item => item.deployment?.status === 'ambiguous_version')">{{ t('evidence.otherVersions') }}</p>
@@ -199,7 +203,7 @@ async function openCitation(id: string) {
         <strong>{{ item.cause }}</strong> {{ t('evidence.withConfidence', { level: levels[item.confidence] ?? item.confidence }) }}
         <div>{{ t('evidence.hypothesisBasis', { text: item.basis }) }}</div>
         <div v-if="item.counterpoint">{{ t('evidence.counterpoint', { text: item.counterpoint }) }}</div>
-        <div v-for="id in item.against" :key="id">{{ t('evidence.counterItem', { id, text: byId.get(id)?.summary || t('evidence.noSummary') }) }}</div>
+        <div v-for="id in item.against" :key="id">{{ t('evidence.counterItem', { id, text: describe(id) || t('evidence.noSummary') }) }}</div>
         <div v-if="!item.against.length && !item.counterpoint">{{ t('evidence.noCounter') }}</div>
       </article>
     </div>

@@ -16,6 +16,7 @@ export interface Summary {
   number: string
   version: number
   summary: string
+  summaryCode?: string
   priority: string
   status: keyof typeof statuses
   progress: keyof typeof progress
@@ -24,7 +25,7 @@ export interface Summary {
   firstReplyDue?: string
   resolutionDue?: string
 }
-export interface Receipt { record: Summary; nextStep: string }
+export interface Receipt { record: Summary; nextStep: string; nextStepCode?: string }
 export interface BatchResult { caseId: string; status: number; code?: string }
 export const clueLabels = {
   get traceId() { return t('clue.traceId') }, get tracePrefix() { return t('clue.tracePrefix') }, get errorCode() { return t('clue.errorCode') },

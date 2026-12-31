@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"charlotte/internal/phrase"
 )
 
 type graphScope struct{ Environment, Shared, Private string }
@@ -69,27 +71,27 @@ func distance(at, target time.Time) time.Duration {
 	return at.Sub(target).Abs()
 }
 
-func candidateBasis(e Event, c Clues) []string {
-	var basis []string
+func candidateBasis(e Event, c Clues) phrase.List {
+	var basis phrase.List
 	if c.TraceID != "" && e.TraceID == c.TraceID {
-		basis = append(basis, "完整追蹤碼相符")
+		basis.Add(phrase.New(phrase.BasisTrace))
 	} else if c.TracePrefix != "" && strings.HasPrefix(e.TraceID, c.TracePrefix) {
-		basis = append(basis, "追蹤碼前綴相符")
+		basis.Add(phrase.New(phrase.BasisPrefix))
 	}
 	if c.ErrorCode != "" && c.ErrorCode == e.ErrorCode {
-		basis = append(basis, "錯誤碼相符")
+		basis.Add(phrase.New(phrase.BasisErrorCode))
 	}
 	if c.Reference != "" && c.Reference == e.Reference {
-		basis = append(basis, "畫面參照相符")
+		basis.Add(phrase.New(phrase.BasisReference))
 	}
 	if c.Service != "" && c.Service == e.Service {
-		basis = append(basis, "服務相符")
+		basis.Add(phrase.New(phrase.BasisService))
 	}
 	if !c.OccurredAt.IsZero() {
-		basis = append(basis, "事發時間差")
+		basis.Add(phrase.New(phrase.BasisTime))
 	}
-	if len(basis) == 0 {
-		basis = append(basis, "入口查詢命中")
+	if len(basis.Texts) == 0 {
+		basis.Add(phrase.New(phrase.BasisEntry))
 	}
 	return basis
 }
@@ -118,7 +120,8 @@ func Candidates(sources []Source, events []Event, c Clues) []Group {
 				nearest = e
 			}
 		}
-		candidate := Candidate{ID: id, At: nearest.At, Basis: candidateBasis(nearest, c)}
+		basis := candidateBasis(nearest, c)
+		candidate := Candidate{ID: id, At: nearest.At, Basis: basis.Texts, BasisCodes: basis.Codes}
 		if !c.OccurredAt.IsZero() {
 			candidate.OffsetSeconds = int64(nearest.At.Sub(c.OccurredAt) / time.Second)
 		}
@@ -179,12 +182,13 @@ func graphNodes(sources map[string]Source, entry, downstream []Event) []*graphNo
 				id = doc
 			}
 		}
-		summary := e.Message
+		summary, codes := e.Message, Codes{}
 		if summary == "" {
-			summary = "日誌事件"
+			codes.SummaryCode = phrase.EvidenceEvent
+			summary = phrase.New(phrase.EvidenceEvent).Text()
 		}
 		n := &graphNode{event: e, scope: scope, selected: roots[doc], mirrorKey: key,
-			evidence: Evidence{ID: id, Kind: "event", At: e.At.UTC(), Service: e.Service, Summary: summary, Outcome: e.Outcome, SourceIDs: []string{s.ID}, Origins: []Origin{e.Origin}}}
+			evidence: Evidence{ID: id, Kind: "event", At: e.At.UTC(), Service: e.Service, Summary: summary, Codes: codes, Outcome: e.Outcome, SourceIDs: []string{s.ID}, Origins: []Origin{e.Origin}}}
 		if key != "" {
 			n.contentID = content
 			mirrors[id] = n
@@ -217,7 +221,7 @@ func (n *graphNode) matches(sources map[string]Source) []graphMatch {
 
 // BuildEvidence traverses only the selected component. Expand each identifier
 // once so a long trace needs a spanning tree instead of all pairs of links.
-func BuildEvidence(sources []Source, selected Group, downstream []Event) (evidence []Evidence, gaps []string) {
+func BuildEvidence(sources []Source, selected Group, downstream []Event) (evidence []Evidence, gaps phrase.List) {
 	byID := graphSources(sources)
 	nodes := graphNodes(byID, selected.Events, downstream)
 	index := map[graphMatch][]*graphNode{}
@@ -237,7 +241,8 @@ func BuildEvidence(sources []Source, selected Group, downstream []Event) (eviden
 	var links []Evidence
 	link := func(a, b *graphNode, basis string) {
 		ids := []string{a.evidence.ID, b.evidence.ID}
-		links = append(links, Evidence{ID: graphID("link", ids, basis), Kind: "link", At: b.event.At.UTC(), RelatedIDs: ids, Basis: basis, Summary: "事件關聯"})
+		links = append(links, Evidence{ID: graphID("link", ids, basis), Kind: "link", At: b.event.At.UTC(), RelatedIDs: ids, Basis: basis,
+			Summary: phrase.New(phrase.EvidenceLink).Text(), Codes: Codes{SummaryCode: phrase.EvidenceLink}})
 	}
 	for i := 0; i < len(queue); i++ {
 		n := queue[i]
@@ -281,7 +286,7 @@ func BuildEvidence(sources []Source, selected Group, downstream []Event) (eviden
 		}
 	}
 	if conflict {
-		gaps = append(gaps, "共用事件識別碼的內容衝突，已保留各筆事件。")
+		gaps.Add(phrase.New(phrase.GapEventConflict))
 	}
 	for _, n := range queue {
 		e := n.event

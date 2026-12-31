@@ -49,7 +49,7 @@ watch(() => [props.query, props.bucket], load, { immediate: true })
           <td :data-label="t('common.firstReply')" :class="{ warn: row.firstReply === 'late' }">{{ punctuality[row.firstReply] }}</td>
           <td :data-label="t('common.resolution')" :class="{ warn: row.resolution === 'late' }">{{ punctuality[row.resolution] }}</td>
           <td :data-label="t('metrics.time')">{{ row.handlingMinutes === undefined ? t('metrics.unresolved') : duration(row.handlingMinutes) }}</td>
-          <td :data-label="t('action.reopen')">{{ t('metrics.times', { n: row.reopened }) }}</td>
+          <td :data-label="t('action.reopen')">{{ t('metrics.times', { count: row.reopened }) }}</td>
           <td :data-label="t('metrics.linked')">{{ row.incidentIds.length }}</td>
         </tr>
       </tbody>

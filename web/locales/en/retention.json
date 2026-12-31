@@ -1,0 +1,13 @@
+{
+  "draft": "Drafts",
+  "from.updated": "last update",
+  "from.uploaded": "upload",
+  "from.closed": "case closing",
+  "evidence": "Log evidence",
+  "case": "Case and all related data",
+  "knowledge": "Knowledge articles",
+  "from.reviewed": "review",
+  "proposal": "Unreviewed proposals",
+  "from.proposed": "proposal",
+  "from.action": "the action"
+}

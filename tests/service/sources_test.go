@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 )
 
 const (
@@ -187,12 +188,13 @@ func TestC40C10C16LogSources(t *testing.T) {
 		var check struct {
 			OK        bool
 			Message   string
+			Code      phrase.Code `json:"messageCode"`
 			ElapsedMs int
 		}
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		must(t, dec.Decode(&check))
-		if !check.OK || check.Message == "" || bytes.Contains(raw, []byte(sourceSecret)) || bytes.Contains(raw, []byte(sourceMarker)) || bytes.Contains(raw, []byte(saved.CredentialRef)) {
+		if !check.OK || check.Message != "連線成功。" || check.Code != phrase.ProbeOK || bytes.Contains(raw, []byte(sourceSecret)) || bytes.Contains(raw, []byte(sourceMarker)) || bytes.Contains(raw, []byte(saved.CredentialRef)) {
 			t.Fatal("invalid or sensitive connection check response")
 		}
 	}

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "check:i18n": "node scripts/dogstack-i18n-check.mjs locales --html index.html --html demo.html --codes locales.codes.json",
+    "build": "npm run check:i18n && vue-tsc --noEmit && vite build",
     "build:demo": "vite build --config vite.demo.config.ts",
     "e2e": "playwright test"
   },

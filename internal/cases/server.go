@@ -23,6 +23,7 @@ import (
 
 	"charlotte/internal/identity"
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
@@ -70,11 +71,11 @@ type request struct {
 	tx      pgx.Tx
 	actor   identity.Actor
 	lookup  *investigation.Lookup
-	project func([]investigation.Evidence, []string)
+	project func([]investigation.Evidence, phrase.List)
 	// Set by a read that needs an outside answer before it can run again.
-	fetch     func()
-	vector    *queryVector
-	r         *http.Request
+	fetch        func()
+	vector       *queryVector
+	r            *http.Request
 	body, key    []byte
 	now          time.Time
 	cachedPolicy *policyView
@@ -260,7 +261,7 @@ func (s *server) handle(pattern string, run handler) {
 			return err
 		}
 		var extra []investigation.Evidence
-		var gaps []string
+		var gaps phrase.List
 		err := pgx.BeginFunc(q.ctx, s.db, process)
 		if err == nil && !write && q.lookup != nil && r.Context().Value(storedOnly{}) == nil {
 			// Do not retain the case lock or a DB connection during the external read.
@@ -269,7 +270,7 @@ func (s *server) handle(pattern string, run handler) {
 			q.lookup, q.project = nil, nil
 			err = pgx.BeginFunc(q.ctx, s.db, process)
 			if err == nil && !reflect.DeepEqual(request, q.lookup) {
-				extra, gaps = nil, nil
+				extra, gaps = nil, phrase.List{}
 			}
 		}
 		if err == nil && !write && q.fetch != nil {

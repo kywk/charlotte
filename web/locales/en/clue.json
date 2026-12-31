@@ -1,0 +1,15 @@
+{
+  "traceId": "Full trace ID",
+  "tracePrefix": "Trace ID prefix",
+  "errorCode": "Error code",
+  "occurredAt": "Time of the problem",
+  "originalTime": "Original time",
+  "timeZone": "Time zone",
+  "page": "Screen",
+  "reference": "Reference no.",
+  "service": "Service",
+  "tracePrefixHint": "Trace ID prefix (6 or 8 characters)",
+  "message": "Error message",
+  "callerAnswer": "Caller’s answer",
+  "screen": "Screen"
+}

@@ -1,38 +1,49 @@
 import { customRef, readonly, shallowRef, type Ref } from 'vue'
-import { en } from './en'
-import { zhTW, type MessageKey, type Messages } from './zh-TW'
+import { createI18n, type I18n, type Params } from './dogstack-i18n.js'
+import type { MessageKey } from './keys'
 
-export type Locale = 'zh-TW' | 'en'
-export type { MessageKey, Messages }
+export type { MessageKey }
 declare global {
-  interface Window { dogstackLocale: { readonly value: Locale; set(value: Locale): void } }
+  interface Window { dogstackLocale: { readonly value: string; readonly locales: string[]; set(value: string): void } }
 }
 
-export const locales: Record<Locale, string> = {
-  'zh-TW': '繁體中文',
-  en: 'English',
-}
-const catalogs: Record<Locale, Messages> = { 'zh-TW': zhTW, en }
+let i18n: I18n<MessageKey>
+const locale = shallowRef('')
+/** The language that could not be loaded. The one on screen stays. */
+export const failed = shallowRef<string>()
 
-// public/theme.js owns the choice, its storage and <html lang>. This only lets the screen follow it.
-const current = shallowRef<Locale>(typeof window === 'undefined' ? 'zh-TW' : window.dogstackLocale.value)
-if (typeof window !== 'undefined') window.addEventListener('dogstack:locale', () => { current.value = window.dogstackLocale.value })
-export const setLocale = (next: Locale) => window.dogstackLocale.set(next)
-
-type Params = Record<string, string | number | undefined>
-
-/** `{n}` is replaced by a value. `{n|case|cases}` picks the first word for exactly one, and the second otherwise. */
-export function fill(template: string, params: Params) {
-  return template.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g, (whole, name: string, one?: string, many?: string) => {
-    if (!(name in params)) return whole
-    return many === undefined ? String(params[name] ?? '') : String(params[name]) === '1' ? one! : many
-  })
+/** Reads the chosen language. Nothing may be drawn before this settles. */
+export function connect(options: Parameters<typeof createI18n>[0]) {
+  i18n = createI18n<MessageKey>(options)
+  i18n.subscribe(() => { locale.value = i18n.locale; failed.value = undefined })
+  i18n.onError = () => {
+    failed.value = window.dogstackLocale.value
+    locale.value = i18n.locale
+    // theme.js already announced the language that never came.
+    document.documentElement.lang = i18n.locale
+  }
+  return i18n.start()
 }
 
-export function t(key: MessageKey, params?: Params): string {
-  const template = catalogs[current.value][key]
-  return params ? fill(template, params) : template
+export async function setLocale(next: string) {
+  try {
+    await i18n.set(next)
+    failed.value = undefined
+  } catch { failed.value = next }
 }
+
+// Reading the ref is what makes a rendered text follow the language.
+const current = () => { void locale.value; return i18n }
+export const t = (key: MessageKey, params?: Params): string => current().t(key, params)
+/** A sentence that the server wrote, by its code. Without a translation the original stays. */
+export function said(original: string, code?: string, params?: Params): string {
+  // An empty service means that the server does not know it. The original says so in its own words.
+  return current().server(code, params?.service === '' ? { ...params, service: t('fault.unknownService') } : params, original)
+}
+export interface Phrase { code: string; params?: Params }
+/** Sentences with their codes in the same order. A sentence without one has an empty code. */
+export const saidAll = (originals?: string[], codes?: Phrase[]) =>
+  (originals ?? []).map((text, i) => said(text, codes?.[i]?.code, codes?.[i]?.params))
 
 /** Words given as a function follow a change of language while they are on screen. They receive what was shown before. */
 type Words = string | ((before: string) => string)
@@ -53,14 +64,9 @@ export function mergeLabels<A extends object, B extends object>(a: A, b: B) {
   return Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(a), ...Object.getOwnPropertyDescriptors(b) }) as A & B
 }
 
-const tags: Record<Locale, string> = { 'zh-TW': 'zh-TW', en: 'en-US' }
-/** One formatter per language. Building one per cell is what makes long lists slow. */
-export function dateFormat(options: Intl.DateTimeFormatOptions) {
-  const made: Partial<Record<Locale, Intl.DateTimeFormat>> = {}
-  return (at: Date | number) => (made[current.value] ??= new Intl.DateTimeFormat(tags[current.value], options)).format(at)
-}
-export const count = (value: number) => value.toLocaleString(tags[current.value])
+export const dateFormat = (options: Intl.DateTimeFormatOptions) => (at: Date | number) => current().date(at, options)
+export const count = (value: number) => current().number(value)
 
 export function useI18n() {
-  return { locale: readonly(current), locales, setLocale, t }
+  return { locale: readonly(locale), locales: i18n.locales, setLocale, t }
 }

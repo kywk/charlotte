@@ -1,0 +1,7 @@
+{
+  "unopened": "Can’t open the page. The connection dropped or a new version was released.",
+  "offline": "You are offline. Your input is kept. Submit it once you are back online.",
+  "unverified": "Can’t confirm your sign-in for now. The data may be out of date.",
+  "logoutUnconfirmed": "Can’t confirm that the server signed you out. Stay at this device, reload and try again.",
+  "oidcIncomplete": "Enterprise sign-in didn’t finish. Sign in again."
+}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import './locales'
 import { changedKeys, problems, shortened, toForm, toPatch, type PolicyView } from '../src/policy'
 
 const sampleView: PolicyView = {

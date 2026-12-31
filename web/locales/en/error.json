@@ -1,0 +1,6 @@
+{
+  "denied": "You don’t have permission. Check the account you signed in with.",
+  "changed": "The data has changed or can’t be accessed. Reload to check it.",
+  "clues": "Check the format and whether the clues agree.",
+  "keptInput": "The result is unknown. Your input is kept. Submit the same content again."
+}

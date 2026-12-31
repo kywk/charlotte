@@ -9,6 +9,7 @@ import (
 
 	"charlotte/internal/analysis"
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
@@ -149,7 +150,7 @@ func (j job) analyzable(ctx context.Context, db investigationDB, r *analysisRoun
 
 // closeRound also completes the job. It only touches this run, and only while
 // this is still its latest round.
-func (j job) closeRound(ctx context.Context, tx pgx.Tx, r *analysisRound, state analysis.State, reason string, result *analysis.Analysis) error {
+func (j job) closeRound(ctx context.Context, tx pgx.Tx, r *analysisRound, state analysis.State, reason string, result *analysis.Checked) error {
 	_, err := tx.Exec(ctx, `UPDATE investigations i SET progress='completed'
  WHERE i.tenant_id=$1 AND i.id=$2 AND i.progress IN ('verifying','analyzing')
  AND NOT EXISTS(SELECT FROM analyses a WHERE (a.tenant_id,a.run_id)=(i.tenant_id,i.id) AND a.round>$3)`,
@@ -168,7 +169,7 @@ func (j job) closeRound(ctx context.Context, tx pgx.Tx, r *analysisRound, state 
 	return j.finish(ctx, tx, "completed")
 }
 
-func (j job) end(ctx context.Context, db *pgxpool.Pool, r *analysisRound, state analysis.State, reason string, result *analysis.Analysis) error {
+func (j job) end(ctx context.Context, db *pgxpool.Pool, r *analysisRound, state analysis.State, reason string, result *analysis.Checked) error {
 	_, err := j.guarded(ctx, db, r, func(tx pgx.Tx) error { return j.closeRound(ctx, tx, r, state, reason, result) })
 	return err
 }
@@ -180,12 +181,12 @@ func (j job) plan(ctx context.Context, db investigationDB, r *analysisRound) (in
 }
 
 // knowledge reads the versions the actor may see now. It never holds a connection.
-func (j job) knowledge(ctx context.Context, r *analysisRound, sources []investigation.Source) ([]investigation.Evidence, []string) {
+func (j job) knowledge(ctx context.Context, r *analysisRound, sources []investigation.Source) ([]investigation.Evidence, phrase.List) {
 	// The stored scope has no environments.
 	scope := investigation.NewScope(r.scope.TeamID, r.scope.SystemID, sources, r.scope.Limits)
 	lookup := r.report.Lookup(scope, j.tenant, r.caseID, r.runID, r.actor, r.actor)
 	if lookup == nil {
-		return nil, nil
+		return nil, phrase.List{}
 	}
 	return lookup.Resolve(ctx)
 }
@@ -208,7 +209,7 @@ func (j job) prepare(ctx context.Context, db *pgxpool.Pool, r *analysisRound) (b
 		return false, err
 	}
 	evidence, gaps := j.knowledge(ctx, r, plan.Sources)
-	packet, manifest := analysis.BuildPacket(r.symptoms, []string{r.clues.TraceID, r.clues.TracePrefix, r.clues.Reference}, r.report, evidence, gaps, spent.allowed(plan, r.report))
+	packet, manifest := analysis.BuildPacket(r.symptoms, []string{r.clues.TraceID, r.clues.TracePrefix, r.clues.Reference}, r.report, evidence, gaps.Texts, spent.allowed(plan, r.report))
 	if investigation.FaultEnabled(j.tenant) {
 		analysis.Inspect(ctx, analysis.Inspection{Tenant: j.tenant, Case: r.caseID, Run: r.runID, Actor: r.actor, Round: r.number}, &packet, manifest, evidence, func() bool {
 			_, _, ok, err := j.ready(ctx, db, r)
@@ -370,12 +371,12 @@ func (j job) apply(ctx context.Context, db *pgxpool.Pool, r *analysisRound, a an
 			break
 		}
 	}
-	a, _ = analysis.Filter(a, r.manifest, func(c analysis.Citation) bool {
+	checked, _ := analysis.Filter(analysis.Checked{Analysis: a}, r.manifest, func(c analysis.Citation) bool {
 		digest, ok := current[c.EvidenceID]
 		return ok && digest == c.Digest
 	})
-	a = analysis.Rank(a, r.manifest)
-	return j.end(ctx, db, r, analysis.Completed, "", &a)
+	checked.Analysis = analysis.Rank(checked.Analysis, r.manifest)
+	return j.end(ctx, db, r, analysis.Completed, "", &checked)
 }
 
 type spentQuery struct {

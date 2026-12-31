@@ -5,7 +5,7 @@ import { statuses, useDesk, type Summary } from './desk'
 import { repairs, type Incident } from './detail'
 import { type Article } from './knowledge'
 import { useFeed } from './useFeed'
-import { t } from './i18n'
+import { said, t } from './i18n'
 import { useSession } from './session'
 
 // The words stay in memory and never enter the address bar, like every other search.
@@ -44,7 +44,7 @@ const count = (rows: unknown[] | undefined, more = '') => rows ? t(more ? 'find.
         <li v-for="row in caseRows" :key="row.id">
           <RouterLink :to="'/cases/' + encodeURIComponent(row.id)">{{ row.number }}</RouterLink>
           <span class="state">{{ statuses[row.status] }} · {{ row.priority }}</span>
-          <div>{{ row.summary }}</div>
+          <div>{{ said(row.summary, row.summaryCode) }}</div>
         </li>
       </ul>
       <ElButton v-if="caseCursor" :disabled="caseBusy" @click="cases.more">{{ t('find.moreCases') }}</ElButton>

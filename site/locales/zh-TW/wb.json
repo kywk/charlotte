@@ -1,0 +1,12 @@
+{
+  "title": "查查看，申請為何送出失敗？",
+  "openDemo": "開啟完整展示",
+  "roleSwitchAria": "切換操作角色",
+  "roleEngineer": "工程師",
+  "roleSupport": "客服",
+  "hint": "互動展示使用合成資料。在「工程師」的「案件詳情」切換到 3D，沿著呼叫圖從申請系統追到身分驗證。",
+  "navNew": "新增報案",
+  "features": "工作台功能",
+  "navWorkbench": "案件清單",
+  "navCase": "案件詳情"
+}

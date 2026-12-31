@@ -146,3 +146,18 @@ func TestWebhookRedirect(t *testing.T) {
 		t.Fatalf("redirect: %s, followed %v", got, followed)
 	}
 }
+
+func TestTitlesKeepTheirWords(t *testing.T) {
+	for want, e := range map[string]event{
+		"CS-000007 已指派給您":     {kind: "case_assigned", number: 7},
+		"CS-000007 首次回應已逾期":   {kind: "deadline_overdue", clock: "first", number: 7},
+		"CS-1000000 處理期限即將到期": {kind: "deadline_soon", clock: "resolution", number: 1000000},
+	} {
+		if got := e.title(); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	if p := Title("fault_page", "7", 7); p.Code != "" {
+		t.Errorf("an on-call page got a code: %+v", p)
+	}
+}

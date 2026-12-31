@@ -1,0 +1,7 @@
+{
+  "title": "You don’t have access to {subject}",
+  "cases": "cases",
+  "sources": "log sources",
+  "provider": "the analysis provider",
+  "members": "members"
+}

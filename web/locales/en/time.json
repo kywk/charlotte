@@ -1,0 +1,9 @@
+{
+  "minutes": "{n} min",
+  "hours": "{n} h{rest}",
+  "andMinutes": " {n} min",
+  "days": "{n} d{rest}",
+  "andHours": " {n} h",
+  "overdue": "{span} overdue",
+  "left": "{span} left"
+}

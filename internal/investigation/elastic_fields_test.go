@@ -101,7 +101,7 @@ func TestMirrorMessageAndOutcome(t *testing.T) {
 			other.Outcome = "ok"
 		}
 		events, gaps := BuildEvidence(sources, Group{Events: []Event{one, other}}, nil)
-		if (len(events) == 1) != (i == 0) || (len(gaps) == 0) != (i == 0) {
+		if (len(events) == 1) != (i == 0) || (len(gaps.Texts) == 0) != (i == 0) {
 			t.Fatal("mirror comparison")
 		}
 	}

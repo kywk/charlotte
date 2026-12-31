@@ -1,0 +1,15 @@
+{
+  "title": "Add clues or confirm a candidate",
+  "current": "Current investigation · Revision {n}",
+  "candidate": "Candidate operation",
+  "cluesOnly": "Add clues only",
+  "option": "Candidate {n} · {at} · {seconds} s apart · {basis}",
+  "onlyCandidate": "Only the chosen candidate is confirmed. No other clue is sent.",
+  "confirmReason": "Reason for confirming",
+  "reason": "Reason for adding clues",
+  "confirm": "Confirm candidate",
+  "submit": "Start investigation",
+  "expired": " The candidate is no longer valid. Check the investigation result again.",
+  "changed": "The investigation has been updated. Choose a candidate again.",
+  "empty": "Add at least one clue or confirm a candidate."
+}

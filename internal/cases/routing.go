@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 	"charlotte/internal/routing"
 )
 
@@ -95,23 +96,27 @@ func directory(q *request) (result, error) {
 }
 
 type preview struct {
-	Run         string    `json:"runId"`
-	Revision    int64     `json:"revision"`
-	Version     int64     `json:"version"`
-	CaseVersion int64     `json:"caseVersion"`
-	Target      string    `json:"target"`
-	Team        string    `json:"team"`
-	Role        string    `json:"role"`
-	Until       time.Time `json:"validUntil"`
-	Minutes     []int     `json:"minutes"`
-	Manual      bool      `json:"manual"`
-	Token       string    `json:"token"`
+	Run         string      `json:"runId"`
+	Revision    int64       `json:"revision"`
+	Version     int64       `json:"version"`
+	CaseVersion int64       `json:"caseVersion"`
+	Target      string      `json:"target"`
+	Team        string      `json:"team"`
+	Role        string      `json:"role"`
+	RoleCode    phrase.Code `json:"roleCode"`
+	Until       time.Time   `json:"validUntil"`
+	Minutes     []int       `json:"minutes"`
+	Manual      bool        `json:"manual"`
+	Token       string      `json:"token"`
 	member      string
 }
 
+func (p *preview) as(code phrase.Code) { p.RoleCode, p.Role = code, phrase.New(code).Text() }
+
 func (q *request) preview(f file) (preview, error) {
 	g, _, _, err := q.fault(f)
-	p := preview{Run: f.RunID, Revision: g.Revision, CaseVersion: f.Version, Manual: true, Role: "人工協調", Minutes: []int{}}
+	p := preview{Run: f.RunID, Revision: g.Revision, CaseVersion: f.Version, Manual: true, Minutes: []int{}}
+	p.as(phrase.RoleManual)
 	if err != nil || f.Status == "closed" || f.Status == "resolved" || len(g.Candidates) == 0 {
 		return p, err
 	}
@@ -152,9 +157,9 @@ func (q *request) preview(f file) (preview, error) {
 		p.Team = r.Team
 		p.member = shift.Member
 		p.Minutes = d.Minutes(f.Priority)
-		p.Role = "當班工程師"
+		p.as(phrase.RoleDuty)
 		if shift.Substitute {
-			p.Role = "代班工程師"
+			p.as(phrase.RoleSubstitute)
 		}
 		p.Manual = false
 		p.Until = shift.End

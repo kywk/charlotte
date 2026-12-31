@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"charlotte/internal/notify"
+	"charlotte/internal/phrase"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -34,7 +35,7 @@ func createCase(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	summary := []rune(cmp.Or(strings.TrimSpace(in.Description), in.Clues.Message, in.Clues.ErrorCode, "待查證的操作異常"))
+	summary := []rune(cmp.Or(strings.TrimSpace(in.Description), in.Clues.Message, in.Clues.ErrorCode, phrase.New(phrase.CaseUndescribed).Text()))
 	f := file{State: State{TeamID: team, Status: "new", Priority: cmp.Or(in.Priority, "P3")}, SystemID: in.SystemID, Intake: in,
 		Version: 1, Summary: string(summary[:min(120, len(summary))]), Received: q.now, Updated: q.now, Start: q.now, Calendar: p.Settings.Calendar, PolicyVersion: p.Version}
 	f.FirstDue, f.ResolutionDue = f.Calendar.Deadlines(q.now, f.Priority)
@@ -66,6 +67,12 @@ func (q *request) event(f file, from, action, reason, note string) error {
 	}
 	if action == "analysis_feedback" {
 		snapshot["feedback"] = f.feedback
+	}
+	if f.reasonCode != "" {
+		snapshot["reasonCode"] = f.reasonCode
+	}
+	if f.noteCode != "" {
+		snapshot["noteCode"] = f.noteCode
 	}
 	if action == "received" || action == "reopen" {
 		// The case row keeps only the latest calendar, but metrics replay every round.
@@ -217,8 +224,9 @@ func changeCase(q *request) (result, error) {
 		if err = f.RecordReply(q.actor, reply); err != nil {
 			return result{}, err
 		}
-		channel := map[string]string{"phone": "電話", "email": "電子郵件", "external": "外部管道", "in_person": "當面"}[reply.Channel]
-		note := reply.ContactedAt.Format(time.RFC3339) + " · " + channel + "\n" + reply.Body
+		f.noteCode = map[string]phrase.Code{"phone": phrase.ReplyPhone, "email": phrase.ReplyEmail,
+			"external": phrase.ReplyExternal, "in_person": phrase.ReplyInPerson}[reply.Channel]
+		note := phrase.New(f.noteCode, "at", reply.ContactedAt.Format(time.RFC3339), "body", reply.Body).Text()
 		if err = q.save(&f, f.Status, "reply", "", note); err != nil {
 			return result{}, err
 		}

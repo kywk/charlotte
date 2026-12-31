@@ -1,0 +1,9 @@
+{
+  "resolved": "Resolved",
+  "new": "New",
+  "queued": "To assign",
+  "working": "In progress",
+  "waiting": "Needs info",
+  "pending_reply": "Needs reply",
+  "closed": "Closed"
+}

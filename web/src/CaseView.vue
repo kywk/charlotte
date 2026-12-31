@@ -6,7 +6,7 @@ import { countdown, exact, moment, useNow } from './clock'
 import { useDirectory } from './directory'
 import { useSession } from './session'
 import { actions, fields, progress, providerStates, repairs, statuses } from './detail'
-import { mergeLabels, useI18n } from './i18n'
+import { mergeLabels, said, saidAll, useI18n } from './i18n'
 import TabList from './TabList.vue'
 import TabPanel from './TabPanel.vue'
 import UiIcon from './UiIcon.vue'
@@ -76,7 +76,8 @@ const guidance = computed(() => {
   if (running.value) return t('guide.running')
   if (current.value === 'waiting_clues' || current.value === 'insufficient') return t('guide.clues')
 })
-const suggestion = computed(() => assessment.value?.aiAssisted ? assessment.value.nextSteps[0] : undefined)
+const suggestion = computed(() => assessment.value?.aiAssisted ? saidAll(assessment.value.nextSteps, assessment.value.nextStepCodes)[0] : undefined)
+const suggestedReply = computed(() => assessment.value?.suggestedReply && said(assessment.value.suggestedReply, assessment.value.suggestedReplyCode))
 const contact = computed(() => {
   const path = data.value?.graph?.supportPath
   if (engineer.value || !path || path.length < 2) return ''
@@ -191,14 +192,14 @@ async function goTo(target: keyof typeof places) {
         <span>{{ t('case.progress', { state: current === 'completed' && stalled ? t('history.ended') : progress[current] }) }}</span>
         <span v-if="data.run?.providerState">{{ t('case.ai', { state: waitingForAI ? t('history.waiting') : providerStates[data.run.providerState] }) }}</span>
       </div>
-      <div class="ds-head"><h1 class="ds-title">{{ record.summary }}</h1></div>
+      <div class="ds-head"><h1 class="ds-title">{{ said(record.summary, record.summaryCode) }}</h1></div>
       <p v-if="data.incomplete" role="alert">{{ t('case.incomplete') }}</p>
       <div class="ds-detail">
         <div @focusin="onFormFocusIn" @focusout="onFormFocusOut">
           <section class="ds-panel notices">
             <div>
               <small>{{ t('case.next') }}</small>
-              <h2>{{ detail.nextStep }}</h2>
+              <h2>{{ said(detail.nextStep, detail.nextStepCode) }}</h2>
               <ElButton v-if="canInvestigate && current === 'awaiting_candidate'" @click="goTo('supplement')">{{ t('case.toCandidates') }}</ElButton>
               <div v-if="stalled" class="bar" role="group" :aria-label="t('case.fallback')">
                 <ElButton v-if="engineer && data.run?.evidence?.length" @click="goTo('timeline')">{{ t('case.toTimeline') }}</ElButton>
@@ -208,23 +209,23 @@ async function goTo(target: keyof typeof places) {
             </div>
             <div v-if="engineer && data.run?.gaps?.length">
               <strong>{{ t('case.gaps') }}</strong>
-              <ul><li v-for="gap in data.run.gaps" :key="gap">{{ gap }}</li></ul>
+              <ul><li v-for="gap in saidAll(data.run.gaps, data.run.gapCodes)" :key="gap">{{ gap }}</li></ul>
             </div>
             <aside v-if="data.similar?.count" :aria-label="t('case.similar')">
-              <strong>{{ t('case.similarCount', { n: data.similar.count }) }}</strong>
+              <strong>{{ t('case.similarCount', { count: data.similar.count }) }}</strong>
               <p>{{ t('case.similarNote') }}</p>
             </aside>
             <aside v-for="impact in data.similar?.impacts" :key="impact.id" :aria-label="t('case.shared')">
               <strong>{{ impact.linked ? t('case.linked') : t('case.suggested') }} · </strong>
               <RouterLink :to="{ path: '/incidents', query: { id: impact.id, caseId: record.id } }">{{ impact.title }}</RouterLink>
-              <p>{{ t('case.impact', { cases: impact.cases, systems: impact.systems, note: impact.linked ? t('case.impactLinked') : t('case.impactOpen') }) }}</p>
+              <p>{{ t('case.impact', { cases: t('case.impactCases', { count: impact.cases }), systems: t('case.impactSystems', { count: impact.systems }), note: impact.linked ? t('case.impactLinked') : t('case.impactOpen') }) }}</p>
             </aside>
           </section>
           <TabList id="case" v-model="tab" :label="t('case.tabs')" :tabs="tabs" />
           <TabPanel id="case" v-model="tab" name="overview">
             <InvestigationHistory v-if="data.run" :run="data.run" :received-at="record.receivedAt"
               :running="running && !stalled" :waiting="waitingForAI" :paused="editing || hasDraft"
-              :failed-refresh="!!error" :show-next="data.run.nextStep !== detail.nextStep" />
+              :failed-refresh="!!error" :show-next="said(data.run.nextStep, data.run.nextStepCode) !== said(detail.nextStep, detail.nextStepCode)" />
             <FaultPanel v-if="data.graph" :contact="contact" :suggestion="suggestion" :graph="data.graph" :engineer="engineer" :evidence="data.run?.evidence" />
             <AskCaller v-if="canInvestigate && canReply && !running && current !== 'awaiting_candidate'"
               :waiting="current === 'waiting_clues' || current === 'insufficient'" :clues="detail.intake?.clues"
@@ -238,9 +239,9 @@ async function goTo(target: keyof typeof places) {
               <p v-for="q in canInvestigate && canReply && !running && current !== 'awaiting_candidate' ? [] : assessment?.questions" :key="q">{{ t('ask.question', { q }) }}</p>
               <template v-if="assessment">
                 <h2>{{ assessment.preliminary ? t('case.preliminary') : t('case.assessment') }}</h2>
-                <p>{{ assessment.summary }}</p>
+                <p>{{ said(assessment.summary, assessment.summaryCode, assessment.summaryParams) }}</p>
                 <p v-if="assessment.possibleSystem">{{ t('case.possibleSystem', { system: assessment.possibleSystem }) }}</p>
-                <ul><li v-for="step in assessment.nextSteps" :key="step">{{ step }}</li></ul>
+                <ul><li v-for="step in saidAll(assessment.nextSteps, assessment.nextStepCodes)" :key="step">{{ step }}</li></ul>
               </template>
               <details>
                 <summary>{{ t('case.intake', { at: exact(record.receivedAt) }) }}</summary>
@@ -275,7 +276,7 @@ async function goTo(target: keyof typeof places) {
               <CoverageView :coverage="data.run.coverage" :technical="engineer" />
               <ol v-if="data.run.candidates.length" :aria-label="t('case.candidates')">
                 <li v-for="item in data.run.candidates" :key="item.id">
-                  {{ t('case.candidate', { at: exact(item.at), seconds: item.offsetSeconds, basis: item.basis?.join(t('list.separator')) }) }}
+                  {{ t('case.candidate', { at: exact(item.at), seconds: item.offsetSeconds, basis: saidAll(item.basis, item.basisCodes).join(t('list.separator')) }) }}
                   <strong v-if="item.id === data.run.selectedId">{{ t('case.confirmed') }}</strong>
                 </li>
               </ol>
@@ -298,8 +299,8 @@ async function goTo(target: keyof typeof places) {
                 <ElButton @click="proposal.open = true">{{ t('case.propose') }}</ElButton>
               </template>
             </section>
-            <ReplyForm v-if="replying" v-model="reply.draft" :busy="busy" :suggestion="assessment?.suggestedReply"
-              @submit="reply.submit" @suggest="useSuggestion(assessment?.suggestedReply)" />
+            <ReplyForm v-if="replying" v-model="reply.draft" :busy="busy" :suggestion="suggestedReply"
+              @submit="reply.submit" @suggest="useSuggestion(suggestedReply)" />
           </TabPanel>
           <TabPanel id="case" v-model="tab" name="records">
             <section class="ds-panel" aria-labelledby="attachments">
@@ -313,7 +314,7 @@ async function goTo(target: keyof typeof places) {
                 <time>{{ exact(event.at) }} · {{ event.actorId || t('common.system') }}</time>
                 <div><b>{{ eventNames[event.action] || event.action }}</b>
                   {{ event.from && statuses[event.from] }} {{ event.to && '→ ' + statuses[event.to] }}</div>
-                <div>{{ event.reason }}</div><div>{{ event.note }}</div>
+                <div>{{ event.reason && said(event.reason, event.reasonCode) }}</div><div>{{ event.note && said(event.note, event.noteCode, event.noteParams) }}</div>
               </article>
             </section>
           </TabPanel>

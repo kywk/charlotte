@@ -6,19 +6,23 @@ import (
 	"strings"
 	"time"
 
+	"charlotte/internal/notify"
+	"charlotte/internal/phrase"
 	"charlotte/internal/telemetry"
 
 	"github.com/jackc/pgx/v5"
 )
 
 type notice struct {
-	ID         string    `json:"id"`
-	At         time.Time `json:"at"`
-	Kind       string    `json:"kind"`
-	Title      string    `json:"title"`
-	CaseID     string    `json:"caseId"`
-	IncidentID string    `json:"incidentId,omitempty"`
-	Read       bool      `json:"read"`
+	ID          string        `json:"id"`
+	At          time.Time     `json:"at"`
+	Kind        string        `json:"kind"`
+	Title       string        `json:"title"`
+	TitleCode   phrase.Code   `json:"titleCode,omitempty"`
+	TitleParams phrase.Params `json:"titleParams,omitempty"`
+	CaseID      string        `json:"caseId"`
+	IncidentID  string        `json:"incidentId,omitempty"`
+	Read        bool          `json:"read"`
 }
 
 type attempt struct {
@@ -72,7 +76,16 @@ func (q *request) newestPage(items any, more bool, at time.Time, id string) resu
 	return result{status: 200, data: page}
 }
 
-const noticeColumns = `n.id,n.created_at,n.kind,n.title,n.case_id,coalesce(n.incident_id,''),n.read_at IS NOT NULL`
+const noticeColumns = `n.id,n.created_at,n.kind,n.title,n.case_id,coalesce(n.incident_id,''),n.read_at IS NOT NULL,split_part(n.event_key,':',2),c.number`
+
+func scanNotice(row pgx.CollectableRow) (n notice, err error) {
+	var clock string
+	var number int64
+	err = row.Scan(&n.ID, &n.At, &n.Kind, &n.Title, &n.CaseID, &n.IncidentID, &n.Read, &clock, &number)
+	title := notify.Title(n.Kind, clock, number)
+	n.TitleCode, n.TitleParams = title.Code, title.Params
+	return n, err
+}
 
 func listNotifications(q *request) (result, error) {
 	before, id, limit, err := q.newest()
@@ -87,7 +100,7 @@ func listNotifications(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[notice])
+	items, err := pgx.CollectRows(rows, scanNotice)
 	if err != nil {
 		return result{}, err
 	}
@@ -137,7 +150,7 @@ func markRead(q *request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
-	n, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[notice])
+	n, err := pgx.CollectExactlyOneRow(rows, scanNotice)
 	return result{status: 200, data: n}, err
 }
 

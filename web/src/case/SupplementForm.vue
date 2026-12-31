@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { ElButton } from 'element-plus'
 import { exact } from '../clock'
 import { fields, type Investigation } from '../detail'
-import { t } from '../i18n'
+import { saidAll, t } from '../i18n'
 import type { SupplementDraft } from './useSupplement'
 
 const draft = defineModel<SupplementDraft>({ required: true })
@@ -23,7 +23,7 @@ const prefixPattern = String.raw`(?:\S{6}|\S{8})`
           <select v-model="draft.candidateId" @change="draft.previousRunId = runId || ''">
             <option value="">{{ t('supplement.cluesOnly') }}</option>
             <option v-for="(item, index) in candidates" :key="item.id" :value="item.id">
-              {{ t('supplement.option', { n: index + 1, at: exact(item.at), seconds: item.offsetSeconds, basis: item.basis?.join(t('list.separator')) }) }}
+              {{ t('supplement.option', { n: index + 1, at: exact(item.at), seconds: item.offsetSeconds, basis: saidAll(item.basis, item.basisCodes).join(t('list.separator')) }) }}
             </option>
           </select>
         </label>

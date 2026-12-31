@@ -1,11 +1,13 @@
 package cases
 
 import (
-	"charlotte/internal/investigation"
 	"encoding/json"
 	"os"
 	"slices"
 	"strings"
+
+	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 )
 
 func (q *request) fault(f file) (investigation.FaultGraph, investigation.Report, investigation.Scope, error) {
@@ -13,7 +15,7 @@ func (q *request) fault(f file) (investigation.FaultGraph, investigation.Report,
 	var report investigation.Report
 	g := investigation.EmptyFault()
 	g.RunID = f.RunID
-	g.Gaps = []string{"尚無可核對的呼叫紀錄"}
+	g.Miss(phrase.Of(phrase.New(phrase.GapNoCalls)))
 	if !investigation.FaultEnabled(q.actor.TenantID) {
 		return g, report, scope, fail(404, "not_found")
 	}
@@ -76,7 +78,7 @@ func supportGraph(g investigation.FaultGraph, tenant string) supportFaultGraph {
 		}
 	}
 	if len(g.Gaps) > 0 || len(out.Candidates) == 0 {
-		out.Gaps = []string{"資料不足，請由工程人員協調查證"}
+		out.Miss(phrase.Of(phrase.New(phrase.GapSupport)))
 	}
 	out.SupportPath = supportPath(g, out.Nodes)
 	return out

@@ -1,0 +1,23 @@
+{
+  "noWords": "The search text isn’t saved.",
+  "saved": "“{title}” saved. {note}",
+  "renamed": "Renamed to “{name}”.",
+  "deleteConfirm": "Delete the filter “{title}”?",
+  "deleted": "“{title}” deleted.",
+  "isDefault": "“{title}” is applied when you sign in.",
+  "noDefault": "The default filter was removed.",
+  "title": "Saved filters and columns",
+  "unread": "Your preferences aren’t loaded yet.",
+  "columns": "Columns",
+  "label": "Saved filters",
+  "choose": "Choose a filter",
+  "none": "No saved filters",
+  "default": " (default)",
+  "apply": "Apply",
+  "unsetDefault": "Remove default",
+  "setDefault": "Set as default",
+  "name": "Filter name",
+  "save": "Save current filters",
+  "rename": "Rename",
+  "hint": "A filter with the same name is replaced. The search text may hold a case no. or trace ID, so it isn’t saved. Received from and to keep fixed dates."
+}

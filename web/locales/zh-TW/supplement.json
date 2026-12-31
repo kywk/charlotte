@@ -1,0 +1,15 @@
+{
+  "title": "補件與確認候選",
+  "current": "目前調查 · 第 {n} 版",
+  "candidate": "候選操作",
+  "cluesOnly": "僅補件",
+  "option": "候選 {n} · {at} · 相差 {seconds} 秒 · {basis}",
+  "onlyCandidate": "只確認所選候選，不會送出其他線索。",
+  "confirmReason": "確認原因",
+  "reason": "補件原因",
+  "confirm": "確認候選",
+  "submit": "送出調查",
+  "expired": " 原候選已失效，請重新確認調查結果。",
+  "changed": "調查已更新，請重新選擇候選。",
+  "empty": "請提供至少一項線索或確認候選。"
+}

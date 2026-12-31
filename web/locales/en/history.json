@@ -1,0 +1,25 @@
+{
+  "complete": "Search complete",
+  "partial": "Some sources incomplete",
+  "searching": "Searching logs for the clues of this operation.",
+  "verifying": "Checking events and available evidence.",
+  "ready": "The findings are ready and waiting to be sent to AI.",
+  "analyzing": "Waiting for AI to assess likely causes and next checks.",
+  "confirmed": ", operation confirmed",
+  "candidates": {
+    "one": ", {count} candidate",
+    "other": ", {count} candidates"
+  },
+  "entry": "Entry logs",
+  "downstream": "Downstream logs",
+  "waiting": "Waiting for a response",
+  "preliminary": "Preliminary assessment ready, to be verified",
+  "nothing": "This run ended with no assessment to show",
+  "ai": "AI assessment",
+  "ended": "Investigation ended",
+  "title": "Investigation history",
+  "running": "Investigation in progress",
+  "refreshFailed": "Can’t update for now. Reload the page.",
+  "paused": "Updates pause while you edit. You can still reload.",
+  "auto": "Progress updates by itself. There is no need to report again."
+}

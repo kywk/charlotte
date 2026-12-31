@@ -12,7 +12,7 @@ const completeness = { get complete() { return t('coverage.complete') }, get par
       {{ phase.phase === 'candidate_search' ? t('coverage.entry') : t('coverage.downstream') }} · {{ completeness[phase.coverage] }}
     </strong>
     <template v-if="phase.phase === 'candidate_search'">
-      {{ t('coverage.candidates', { n: phase.candidateCount }) }}
+      {{ t('coverage.candidates', { count: phase.candidateCount }) }}
       <p v-if="phase.coverage !== 'complete'">{{ t('coverage.ambiguous') }}</p>
       <p v-else-if="phase.candidateCount > 1">{{ t('coverage.ask') }}</p>
     </template>
@@ -23,7 +23,7 @@ const completeness = { get complete() { return t('coverage.complete') }, get par
         <span :class="{ gap: source.status !== 'complete' || source.truncated }">
           {{ sourceStates[source.status] }}{{ source.truncated && source.status !== 'truncated' ? t('coverage.truncated') : '' }}
         </span>
-        · {{ source.hits === null ? t('coverage.noResult') : t('coverage.hits', { n: source.hits }) }}
+        · {{ source.hits === null ? t('coverage.noResult') : t('coverage.hits', { count: source.hits }) }}
         <span v-if="source.elapsedMs != null"> · {{ source.elapsedMs }} ms</span>
         <div v-if="source.from && source.to" class="window">{{ t('coverage.window', { from: source.from, to: source.to }) }}</div>
       </div>

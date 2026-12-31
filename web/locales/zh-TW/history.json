@@ -1,0 +1,22 @@
+{
+  "complete": "已查完",
+  "partial": "部分來源未查完",
+  "searching": "正在查詢日誌，比對這次操作的線索。",
+  "verifying": "正在核對事件與可用證據。",
+  "ready": "調查資料已備妥，等待送交 AI。",
+  "analyzing": "正在等待 AI 研判可能原因與後續查證建議。",
+  "confirmed": "，已確認操作",
+  "candidates": "，{count} 筆候選",
+  "entry": "入口日誌",
+  "downstream": "下游日誌",
+  "waiting": "等待回應",
+  "preliminary": "已取得初判，仍待查證",
+  "nothing": "本輪結束，無可顯示的初判",
+  "ai": "AI 研判",
+  "ended": "調查結束",
+  "title": "盤查歷程",
+  "running": "調查進行中",
+  "refreshFailed": "暫時無法更新，請重新載入。",
+  "paused": "編輯期間暫停自動更新，仍可重新載入。",
+  "auto": "進度會自動更新，無須重複報案。"
+}

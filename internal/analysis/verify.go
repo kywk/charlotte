@@ -3,9 +3,22 @@ package analysis
 import (
 	"regexp"
 	"slices"
+
+	"charlotte/internal/phrase"
 )
 
-func Filter(a Analysis, m Manifest, visible func(Citation) bool) (Analysis, bool) {
+// Checked is an answer whose citations were compared with the evidence. The codes
+// belong to the sentences that replace the agent's own. They are no part of
+// the contract with the agent.
+type Checked struct {
+	Analysis
+	SummaryCode        phrase.Code     `json:"summaryCode,omitempty"`
+	SuggestedReplyCode phrase.Code     `json:"suggestedReplyCode,omitempty"`
+	GapCodes           []phrase.Phrase `json:"gapCodes,omitempty"`
+	NextStepCodes      []phrase.Phrase `json:"nextStepCodes,omitempty"`
+}
+
+func Filter(a Checked, m Manifest, visible func(Citation) bool) (Checked, bool) {
 	valid := func(ids []string, requireEvent bool) bool {
 		event := false
 		for _, id := range ids {
@@ -36,10 +49,11 @@ func Filter(a Analysis, m Manifest, visible func(Citation) bool) (Analysis, bool
 		removed = true
 	}
 	if removed {
-		a.Summary = "部分證據無法核對，研判待確認。"
-		a.SuggestedReply = "我們正在查證您回報的狀況。"
-		a.Gaps = []string{"部分證據無法核對。"}
-		a.NextSteps = []string{"請重新核對可用證據。"}
+		a.SummaryCode, a.Summary = phrase.WithdrawnSummary, phrase.New(phrase.WithdrawnSummary).Text()
+		a.SuggestedReplyCode, a.SuggestedReply = phrase.WithdrawnReply, phrase.New(phrase.WithdrawnReply).Text()
+		gaps, steps := phrase.Of(phrase.New(phrase.WithdrawnGap)), phrase.Of(phrase.New(phrase.WithdrawnStep))
+		a.Gaps, a.GapCodes = gaps.Texts, gaps.Codes
+		a.NextSteps, a.NextStepCodes = steps.Texts, steps.Codes
 		a.Questions = nil
 	}
 	return a, removed

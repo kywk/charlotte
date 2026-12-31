@@ -1,0 +1,15 @@
+{
+  "tab.proposed": "待審",
+  "tab.reference": "可參考案例",
+  "tab.mine": "我的提案",
+  "error.query": "搜尋文字請在 200 字以內。",
+  "noMatch": "沒有符合的案例。請依本案證據繼續查證。",
+  "noneToReview": "目前沒有待審案例。",
+  "noneMine": "尚未提出案例。可在已解決或結案的案件中提出。",
+  "none": "尚無案例。",
+  "scope": "案例範圍",
+  "search": "搜尋症狀、錯誤碼或解法",
+  "reason": "審核理由　{text}",
+  "count": "{count} 筆",
+  "countMore": "{n} 筆以上"
+}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"charlotte/internal/phrase"
 	"charlotte/internal/telemetry"
 )
 
@@ -99,15 +100,21 @@ type reference struct {
 	Location   *Location   `json:"location"`
 }
 
+// Evidence IDs are derived from reference, so the codes stay outside of it.
+type codedReference struct {
+	reference
+	Codes
+}
+
 var slots = make(chan struct{}, 4)
 var revisionSHA = regexp.MustCompile(`^[a-f0-9]{40}([a-f0-9]{24})?$`)
 var contentSHA = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 
-func (q *Lookup) Resolve(ctx context.Context) ([]Evidence, []string) {
+func (q *Lookup) Resolve(ctx context.Context) ([]Evidence, phrase.List) {
 	ctx, span := telemetry.VersionLookup(ctx)
 	outcome := "unavailable"
 	defer func() { span.End(outcome) }()
-	unavailable := []string{"版本查證暫時無法完成，已保留原始事件。"}
+	unavailable := phrase.Of(phrase.New(phrase.VersionUnavailable))
 	if !filepath.IsAbs(q.adapter) || !filepath.IsAbs(q.config) {
 		return nil, unavailable
 	}
@@ -141,8 +148,9 @@ func (q *Lookup) Resolve(ctx context.Context) ([]Evidence, []string) {
 		return nil, unavailable
 	}
 	var answer struct {
-		References []reference `json:"references"`
-		Gaps       []string    `json:"gaps"`
+		References []codedReference `json:"references"`
+		Gaps       []string         `json:"gaps"`
+		GapCodes   []phrase.Phrase  `json:"gapCodes"`
 	}
 	if json.Unmarshal(payload, &answer) != nil || answer.References == nil {
 		return nil, unavailable
@@ -151,18 +159,32 @@ func (q *Lookup) Resolve(ctx context.Context) ([]Evidence, []string) {
 	if !ok {
 		return nil, unavailable
 	}
+	var gaps phrase.List
+	for i, text := range answer.Gaps {
+		var code phrase.Phrase
+		if i < len(answer.GapCodes) {
+			code = answer.GapCodes[i].Known(text)
+		}
+		gaps.Append(text, code)
+	}
 	if q.limited {
-		answer.Gaps = append(answer.Gaps, "本次只查證前 32 筆事件的版本。")
+		gaps.Add(phrase.New(phrase.VersionLimited))
 	}
 	outcome = "complete"
-	if len(answer.Gaps) > 0 {
+	if len(gaps.Texts) > 0 {
 		outcome = "gaps"
 	}
-	return added, answer.Gaps
+	return added, gaps
+}
+
+func (r codedReference) known() Codes {
+	summary := phrase.Phrase{Code: r.SummaryCode, Params: r.SummaryParams}.Known(r.Summary)
+	basis := phrase.Phrase{Code: r.BasisCode, Params: r.BasisParams}.Known(r.Basis)
+	return Codes{SummaryCode: summary.Code, SummaryParams: summary.Params, BasisCode: basis.Code, BasisParams: basis.Params}
 }
 
 // A location must be backed by one unambiguous deployment for this exact event.
-func (q *Lookup) project(refs []reference) ([]Evidence, bool) {
+func (q *Lookup) project(refs []codedReference) ([]Evidence, bool) {
 	allowed := map[string]eventHint{}
 	for _, item := range q.Events {
 		allowed[item.ID] = item
@@ -213,8 +235,8 @@ func (q *Lookup) project(refs []reference) ([]Evidence, bool) {
 			}
 			kind = "location"
 		}
-		added = append(added, Evidence{ID: graphID(kind, ref), Kind: kind, Service: item.Service, At: item.At, RelatedIDs: []string{item.ID},
-			Basis: ref.Basis, Summary: ref.Summary, Deployment: ref.Deployment, Location: ref.Location})
+		added = append(added, Evidence{ID: graphID(kind, ref.reference), Kind: kind, Service: item.Service, At: item.At, RelatedIDs: []string{item.ID},
+			Basis: ref.Basis, Summary: ref.Summary, Deployment: ref.Deployment, Location: ref.Location, Codes: ref.known()})
 	}
 	return added, true
 }

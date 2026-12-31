@@ -1,0 +1,10 @@
+{
+  "waiting_clues": "等待線索",
+  "searching": "搜尋中",
+  "awaiting_candidate": "等待確認候選",
+  "verifying": "查證中",
+  "analyzing": "分析中",
+  "completed": "分析完成",
+  "insufficient": "資料不足",
+  "failed": "調查失敗"
+}

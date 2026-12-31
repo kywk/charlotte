@@ -1,0 +1,9 @@
+{
+  "tabs": "異常工作",
+  "tab.progress": "修復進度",
+  "tab.cases": "關聯案件",
+  "status.open": "已登記",
+  "status.investigating": "調查中",
+  "status.mitigated": "已緩解",
+  "status.fixed": "已修復"
+}

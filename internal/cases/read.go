@@ -7,13 +7,17 @@ import (
 	"strconv"
 	"time"
 
+	"charlotte/internal/phrase"
 	"charlotte/internal/sla"
+
 	"github.com/jackc/pgx/v5"
 )
 
 type file struct {
 	repairBaseline string
 	feedback       *repairFeedback
+	// Codes of the reason and note that the service writes into the next event.
+	reasonCode, noteCode phrase.Code
 	State
 	ID, Summary, SystemID, RunID, Progress            string
 	Number, Version, Revision, PolicyVersion          int64
@@ -74,6 +78,10 @@ func (f file) record(now time.Time) map[string]any {
 	out := map[string]any{"id": f.ID, "number": fmt.Sprintf("CS-%06d", f.Number), "version": f.Version, "summary": f.Summary,
 		"status": f.Status, "priority": f.Priority, "teamId": f.TeamID, "receivedAt": f.Received, "updatedAt": f.Updated,
 		"runId": f.RunID, "progress": f.Progress}
+	// Clues may arrive later, so only the summary itself tells that the service wrote it.
+	if p := phrase.New(phrase.CaseUndescribed).Known(f.Summary); p.Code != "" {
+		out["summaryCode"] = p.Code
+	}
 	if f.SystemID != "" {
 		out["systemId"] = f.SystemID
 	}
@@ -240,7 +248,9 @@ func (q *request) detail(f file, status int) (result, error) {
 	var events []map[string]any
 	var incidents []string
 	err := q.tx.QueryRow(q.ctx, `SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
- 'at',at,'actorId',actor_id,'action',action,'from',old_status,'to',new_status,'reason',reason,'note',note))
+ 'at',at,'actorId',actor_id,'action',action,'from',old_status,'to',new_status,'reason',reason,'note',note,
+ 'reasonCode',details->>'reasonCode','noteCode',details->>'noteCode',
+ 'noteParams',CASE WHEN details?'noteCode' THEN jsonb_build_object('at',split_part(note,' · ',1),'body',substr(note,strpos(note,E'\n')+1)) END))
  ORDER BY version),ARRAY(SELECT incident_id FROM incident_cases WHERE tenant_id=$1 AND case_id=$2 ORDER BY incident_id)
  FROM case_events WHERE tenant_id=$1 AND case_id=$2`, q.actor.TenantID, f.ID).Scan(&events, &incidents)
 	if err != nil {
@@ -273,11 +283,11 @@ func (q *request) detail(f file, status int) (result, error) {
 	describeRun(data, f.Progress)
 	switch f.Status {
 	case "pending_reply":
-		data["nextStep"] = "請確認處理結果，聯絡報案人並記錄實際回覆。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CasePendingReply))
 	case "resolved":
-		data["nextStep"] = "確認本輪已聯絡後，填寫結案理由。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseResolved))
 	case "closed":
-		data["nextStep"] = "案件已結案。問題再次發生時可附理由重開。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.CaseClosed))
 	}
 	return result{status: status, data: data, version: f.Version}, nil
 }

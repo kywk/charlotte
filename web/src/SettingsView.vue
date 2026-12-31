@@ -269,7 +269,7 @@ const limits = [
         </div>
         <ElButton type="primary" native-type="submit" :disabled="!data || !dirty.length" :loading="busy">{{ t('settings.save') }}</ElButton>
         <ElButton v-if="dirty.length" @click="discard">{{ t('common.discard') }}</ElButton>
-        <span>{{ dirty.length ? t('settings.dirty', { n: dirty.length }) : t('settings.clean') }}</span>
+        <span>{{ dirty.length ? t('settings.dirty', { count: dirty.length }) : t('settings.clean') }}</span>
       </div>
     </fieldset>
   </form>

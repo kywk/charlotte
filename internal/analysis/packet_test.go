@@ -66,3 +66,15 @@ func TestPacketLimits(t *testing.T) {
 		t.Fatal("limits or legacy outcome")
 	}
 }
+
+func TestDigestIgnoresCodes(t *testing.T) {
+	e := investigation.Evidence{ID: "one", Kind: "event", Summary: "日誌事件"}
+	before := DigestOf(e)
+	e.SummaryCode, e.BasisParams = "evidence_event", map[string]string{"sources": "text"}
+	if DigestOf(e) != before {
+		t.Fatal("stored conclusions would lose their evidence")
+	}
+	if raw, _ := json.Marshal(investigation.Evidence{}); strings.Contains(string(raw), "Code") {
+		t.Fatal("empty codes change the stored form: " + string(raw))
+	}
+}

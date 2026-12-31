@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"charlotte/internal/phrase"
 	"charlotte/internal/sites"
 	"charlotte/internal/telemetry"
 
@@ -21,13 +23,27 @@ const DefaultRemindMinutes = 30
 const scanBatch = 500
 
 // Titles hold no case content, because they leave the deployment.
-var titles = map[string]string{
-	"incident_fixed":              "關聯的系統異常已修復",
-	"case_assigned":               "已指派給您",
-	"deadline_soon:first":         "首次回應即將到期",
-	"deadline_overdue:first":      "首次回應已逾期",
-	"deadline_soon:resolution":    "處理期限即將到期",
-	"deadline_overdue:resolution": "處理期限已逾期",
+var titles = map[string]phrase.Code{
+	"incident_fixed":              phrase.NoticeIncidentFixed,
+	"case_assigned":               phrase.NoticeAssigned,
+	"deadline_soon:first":         phrase.NoticeFirstSoon,
+	"deadline_overdue:first":      phrase.NoticeFirstOverdue,
+	"deadline_soon:resolution":    phrase.NoticeResolutionSoon,
+	"deadline_overdue:resolution": phrase.NoticeResolutionOverdue,
+}
+
+// Title is what a notice of this kind says. A deadline also names its clock.
+// On-call pages have no code, as they stay in the words that were sent.
+func Title(kind, clock string, number int64) phrase.Phrase {
+	name := kind
+	if strings.HasPrefix(kind, "deadline_") {
+		name += ":" + clock
+	}
+	code, ok := titles[name]
+	if !ok {
+		return phrase.Phrase{}
+	}
+	return phrase.New(code, "number", fmt.Sprintf("CS-%06d", number))
 }
 
 type event struct {
@@ -35,13 +51,7 @@ type event struct {
 	number                                          int64
 }
 
-func (e event) title() string {
-	name := e.kind
-	if e.clock != "" {
-		name += ":" + e.clock
-	}
-	return fmt.Sprintf("CS-%06d %s", e.number, titles[name])
-}
+func (e event) title() string { return Title(e.kind, e.clock, e.number).Text() }
 
 // The clock and due time are part of the key, so a deadline that moves is a new
 // event and a pending notice for the old one no longer applies.

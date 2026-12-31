@@ -1,0 +1,10 @@
+{
+  "waiting_clues": "Waiting for clues",
+  "searching": "Searching",
+  "awaiting_candidate": "Confirm candidate",
+  "verifying": "Verifying",
+  "analyzing": "Analyzing",
+  "completed": "Analysis complete",
+  "insufficient": "Not enough data",
+  "failed": "Investigation failed"
+}

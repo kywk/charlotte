@@ -7,10 +7,15 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"charlotte/internal/phrase"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
@@ -121,10 +126,66 @@ func (c client) caseJSON(req *http.Request, out any, want ...int) {
 		c.t.Fatalf("%s %s (%s): got %d, want %v", req.Method, req.URL.Path, req.Header.Get("Idempotency-Key"), res.StatusCode, want)
 	}
 	if out != nil {
-		must(c.t, json.NewDecoder(res.Body).Decode(out))
+		raw, err := io.ReadAll(res.Body)
+		must(c.t, err)
+		must(c.t, json.Unmarshal(raw, out))
+		var answer any
+		must(c.t, json.Unmarshal(raw, &answer))
+		coded(c.t, req.URL.Path, answer)
 	}
 	if d, ok := out.(*caseDetail); ok && (d.Record.ID == "" || d.Record.Number == "" || res.Header.Get("ETag") != d.tag()) {
 		c.t.Fatalf("invalid case record %+v with ETag %q", d.Record, res.Header.Get("ETag"))
+	}
+}
+
+// Every sentence of the service carries a code that says exactly the same.
+func coded(t *testing.T, at string, value any) {
+	t.Helper()
+	check := func(field string, text any, code, params any) {
+		p := phrase.Phrase{Code: phrase.Code(code.(string)), Params: phrase.Params{}}
+		values, _ := params.(map[string]any)
+		for name, v := range values {
+			p.Params[name] = v.(string)
+		}
+		if p.Text() != text {
+			t.Errorf("%s %s: code %s says %q instead of %q", at, field, p.Code, p.Text(), text)
+		}
+	}
+	switch v := value.(type) {
+	case []any:
+		for _, item := range v {
+			coded(t, at, item)
+		}
+	case map[string]any:
+		for _, field := range []string{"nextStep", "message", "role"} {
+			_, page := v["validUntil"]
+			_, probe := v["elapsedMs"]
+			if v[field] != nil && v[field+"Code"] == nil && (field == "nextStep" || field == "role" && page || field == "message" && probe) {
+				t.Errorf("%s: %s %q has no code", at, field, v[field])
+			}
+		}
+		for field, item := range v {
+			coded(t, at, item)
+			if base := strings.TrimSuffix(field, "Code"); base != field && v[base] != nil {
+				check(base, v[base], item, v[base+"Params"])
+			}
+		}
+		for list, codes := range map[string]string{"gaps": "gapCodes", "nextSteps": "nextStepCodes", "basis": "basisCodes"} {
+			items, ok := v[codes].([]any)
+			if !ok {
+				continue
+			}
+			texts := v[list].([]any)
+			if len(texts) != len(items) {
+				t.Errorf("%s: %d %s with %d codes", at, len(texts), list, len(items))
+				continue
+			}
+			for i, item := range items {
+				if p := item.(map[string]any); p["code"] != "" {
+					check(list, texts[i], p["code"], p["params"])
+				}
+			}
+		}
 	}
 }
 
@@ -354,5 +415,50 @@ func TestC31ContactPerRound(t *testing.T) {
 	action(alice, "second-close", "close", "前輪已聯絡", "", 409, 422)
 	if current := alice.readCase(path); current.Record.Status != "pending_reply" || current.Record.Version != d.Record.Version {
 		t.Fatalf("unexpected second round: %+v", current.Record)
+	}
+}
+
+func TestSentenceCodes(t *testing.T) {
+	base, password := setupCases(t)
+	alice := caseBrowser(t, base, password, "alice")
+	db, err := pgxpool.New(t.Context(), os.Getenv("CHARLOTTE_DATABASE_URL"))
+	must(t, err)
+	defer db.Close()
+	type event struct {
+		Action, Reason, Note, ReasonCode, NoteCode string
+		NoteParams                                 map[string]string
+	}
+	read := func(path string) (record struct{ Summary, SummaryCode string }, events []event) {
+		var d struct {
+			Record struct{ Summary, SummaryCode string }
+			Events []event
+		}
+		alice.caseJSON(alice.caseRequest(path, "", "", nil), &d, 200)
+		return d.Record, d.Events
+	}
+	var bare caseDetail
+	alice.caseJSON(alice.caseRequest("/cases", "bare", "", map[string]any{"clues": map[string]string{"tracePrefix": "ab12cd"}}), &bare, 201)
+	if record, _ := read("/cases/" + bare.Record.ID); record.Summary != "待查證的操作異常" || record.SummaryCode != "case_undescribed" {
+		t.Fatalf("default summary: %+v", record)
+	}
+	d := alice.createCase()
+	path := "/cases/" + d.Record.ID
+	if record, _ := read(path); record.SummaryCode != "" {
+		t.Fatalf("a caller's words got a code: %+v", record)
+	}
+	at := time.Now().UTC().Format(time.RFC3339Nano)
+	alice.caseJSON(alice.caseRequest(path+"/replies", "told", d.tag(), map[string]any{
+		"channel": "email", "body": "已說明\n第二行 · 補充", "confirmed": true, "contactedAt": at}), &d, 201)
+	_, events := read(path)
+	last := events[len(events)-1]
+	if last.NoteCode != "reply_email" || last.NoteParams["body"] != "已說明\n第二行 · 補充" || last.Note != last.NoteParams["at"]+" · 電子郵件\n已說明\n第二行 · 補充" {
+		t.Fatalf("reply: %+v", last)
+	}
+	// Events from before the codes keep their words.
+	_, err = db.Exec(t.Context(), "UPDATE case_events SET details=details-'noteCode' WHERE tenant_id=$1 AND case_id=$2", t.Name(), d.Record.ID)
+	must(t, err)
+	_, events = read(path)
+	if old := events[len(events)-1]; old.Note != last.Note || old.NoteCode != "" || old.NoteParams != nil {
+		t.Fatalf("old reply: %+v", old)
 	}
 }

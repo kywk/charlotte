@@ -120,7 +120,7 @@ async function show(key: string) {
         </div>
         <div><dt>{{ t('metrics.average') }}</dt><dd :class="{ none: !data.all.resolved }">{{ mean(data.all) }}</dd>
           <dd v-if="data.all.resolved" class="note">{{ t('metrics.resolvedNote', { n: data.all.resolved }) }}</dd></div>
-        <div><dt>{{ t('metrics.reopenCount') }}</dt><dd>{{ t('metrics.times', { n: count(data.all.reopened) }) }}</dd></div>
+        <div><dt>{{ t('metrics.reopenCount') }}</dt><dd>{{ t('metrics.times', { count: data.all.reopened }) }}</dd></div>
       </dl>
     </section>
     <template v-if="data.all.cases">

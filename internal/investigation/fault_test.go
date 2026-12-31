@@ -18,7 +18,7 @@ func TestFaultRouting(t *testing.T) {
 	}
 	build := func(es ...Event) FaultGraph {
 		ev, gaps := BuildEvidence(sources, Group{Events: es[:1]}, es[1:])
-		return Report{Evidence: ev, Gaps: gaps, Entries: map[string]Result{"a": {Events: es}}}.BuildFault(sources)
+		return Report{Evidence: ev, Gaps: gaps.Texts, GapCodes: gaps.Codes, Entries: map[string]Result{"a": {Events: es}}}.BuildFault(sources)
 	}
 	a, b, c, d := event("a", "", "report", "b"), event("b", "a", "wrapper", "c"), event("c", "b", "exception", ""), event("d", "a", "", "")
 	d.Outcome = "ok"

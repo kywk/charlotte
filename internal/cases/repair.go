@@ -9,6 +9,8 @@ import (
 
 	"charlotte/internal/analysis"
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -158,7 +160,8 @@ func repairCheck(q *request) (result, error) {
 	}
 	f.Intake.Clues = original
 	f.repairBaseline = id
-	if err = q.save(&f, f.Status, "repair_check", "以新操作重新核對修復結果", ""); err != nil {
+	f.reasonCode = phrase.ReasonRepairCheck
+	if err = q.save(&f, f.Status, "repair_check", phrase.New(f.reasonCode).Text(), ""); err != nil {
 		return result{}, err
 	}
 	return result{202, runRef{f.RunID, f.ID, f.Revision, f.Progress}, f.Version}, nil
@@ -251,7 +254,7 @@ func (q *request) prediction(id string, old investigation.Report) (string, strin
 	}
 	data := map[string]any{}
 	r.apply(data, old.Evidence, true)
-	a, ok := data["analysis"].(analysis.Analysis)
+	a, ok := data["analysis"].(analysis.Checked)
 	if !ok || data["assessment"] == nil || len(a.Hypotheses) == 0 || a.Hypotheses[0].Confidence == "證據不足" ||
 		len(a.Hypotheses) > 1 && a.Hypotheses[1].Confidence == a.Hypotheses[0].Confidence {
 		return "", "", 0, nil
@@ -360,7 +363,8 @@ func analysisFeedback(q *request) (result, error) {
 		return result{}, fail(409, "missing_prediction")
 	}
 	f.feedback = &in
-	if err = q.save(&f, f.Status, "analysis_feedback", "工程人員已核對原始 AI 研判", ""); err != nil {
+	f.reasonCode = phrase.ReasonFeedback
+	if err = q.save(&f, f.Status, "analysis_feedback", phrase.New(f.reasonCode).Text(), ""); err != nil {
 		return result{}, err
 	}
 	return result{200, runRef{f.RunID, f.ID, f.Revision, f.Progress}, f.Version}, nil

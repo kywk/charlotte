@@ -55,7 +55,7 @@ function enterprise() {
 
 <template>
   <div class="poster ds-art">
-    <img src="/brand/login-art.png" alt="">
+    <img src="/brand/hero.webp" width="1280" height="640" alt="">
     <strong>Charlotte</strong>
     <span>{{ t('app.subtitle') }}</span>
   </div>
@@ -91,12 +91,10 @@ function enterprise() {
 <style scoped>
 .poster {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; padding: 32px; color: light-dark(var(--accent), var(--ds-dark-ground));
-  --ds-art-ground: light-dark(var(--tint), var(--ds-dark-art));
+  gap: 12px; padding: 32px; --ds-art-ground: #f3f1f8;
   font-size: 18px; font-weight: 600;
 }
-.poster strong { font: 700 clamp(36px, 4vw, 54px)/1.1 Inter, sans-serif; color: light-dark(var(--color-text-primary), var(--ds-dark-ground)); letter-spacing: -.04em; }
-.poster img { width: min(100%, 670px); height: min(46dvh, 430px); object-fit: contain; }
+.poster strong { font: 700 clamp(36px, 4vw, 54px)/1.1 Inter, sans-serif; letter-spacing: -.04em; }
 .login { align-self: center; width: min(calc(100% - 48px), 400px); margin: 68px auto 40px; --el-component-size: 48px; }
 .login :deep(.el-input__wrapper) { border-radius: var(--radius-sm); }
 .wide { width: 100%; margin-top: 20px; height: 48px; }
@@ -112,7 +110,7 @@ function enterprise() {
 @media (max-width: 800px) {
   .poster { padding: 16px; font-size: 14px; gap: 4px; }
   .poster strong { font-size: 28px; }
-  .poster img { height: 114px; max-width: calc(100vw - 200px); }
+  .poster img { width: min(100%, 260px); }
   .login { margin: 24px auto; }
 }
 @media (max-height: 720px) and (max-width: 800px), (max-height: 480px) {

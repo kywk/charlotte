@@ -1,10 +1,11 @@
 import { dateFormat, t } from './i18n'
+import type { Params } from './i18n/dogstack-i18n.js'
 
 export const noticeKinds = {
   get fault_page() { return t('notice.fault_page') }, get incident_fixed() { return t('notice.incident_fixed') }, get case_assigned() { return t('notice.case_assigned') }, get deadline_soon() { return t('notice.deadline_soon') }, get deadline_overdue() { return t('notice.deadline_overdue') },
 }
 export interface Notice {
-  id: string; at: string; kind: keyof typeof noticeKinds; title: string; caseId?: string; incidentId?: string; read: boolean
+  id: string; at: string; kind: keyof typeof noticeKinds; title: string; titleCode?: string; titleParams?: Params; caseId?: string; incidentId?: string; read: boolean
 }
 
 export const channels = { get inbox() { return t('channel.inbox') }, email: 'Email', webhook: 'Webhook' }
@@ -67,17 +68,9 @@ export const categories = {
 }
 export type Category = keyof typeof categories
 
-// One site formatter at a time. Switching tenants never grows a cache of zones.
 const options = { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' } as const
-const local = dateFormat(options)
-let site: { zone: string; formatter: ReturnType<typeof dateFormat> } | undefined
 
 export function time(value: string, timeZone?: string) {
   const at = Date.parse(value)
-  if (Number.isNaN(at)) return 'Invalid Date'
-  if (timeZone === undefined) return local(at)
-  if (site?.zone !== timeZone) {
-    site = { zone: timeZone, formatter: dateFormat({ ...options, timeZone }) }
-  }
-  return site.formatter(at)
+  return Number.isNaN(at) ? 'Invalid Date' : dateFormat({ ...options, timeZone })(at)
 }

@@ -97,7 +97,7 @@ async function more() {
           </form>
         </div>
         <p v-if="error" role="alert">{{ error }} <ElButton :disabled="busy" @click="reload()">{{ t('app.reload') }}</ElButton></p>
-        <p role="status">{{ data ? data.items.length ? t(data.more ? 'knowledge.countMore' : 'knowledge.count', { n: data.items.length }) : empty : busy ? t('article.loadingList') : '' }}</p>
+        <p role="status">{{ data ? data.items.length ? t(data.more ? 'knowledge.countMore' : 'knowledge.count', { n: data.items.length, count: data.items.length }) : empty : busy ? t('article.loadingList') : '' }}</p>
         <ul v-if="data?.items.length" class="list">
           <li v-for="item in data.items" :key="item.id">
             <RouterLink :to="{ path: '/knowledge', query: { id: item.id } }" :aria-current="item.id === selected ? 'true' : undefined">

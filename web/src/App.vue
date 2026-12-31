@@ -8,14 +8,14 @@ import { api, roleNames } from './api'
 import { useDesk } from './desk'
 import { useDirectory } from './directory'
 import { useRouteFocus } from './focus'
-import { useI18n, type MessageKey } from './i18n'
+import { failed, useI18n, type MessageKey } from './i18n'
 import DisplayPrefs from './DisplayPrefs.vue'
 import NoticeLink from './NoticeLink.vue'
 import { usePreferences } from './preferences'
 import { opening, unopened } from './router'
 import { useSession } from './session'
 
-const { t } = useI18n()
+const { t, locales, setLocale } = useI18n()
 const session = useSession()
 const desk = useDesk()
 const directory = useDirectory()
@@ -159,6 +159,8 @@ onUnmounted(() => {
   <div v-if="opening" class="opening" aria-hidden="true"></div>
   <p v-if="unopened" class="unopened" role="alert">{{ t('alert.unopened') }}
     <ElButton @click="reopen">{{ t('app.reopen') }}</ElButton></p>
+  <p v-if="failed" class="unopened" role="alert">{{ t('app.localeFailed', { name: locales.find(item => item.tag === failed)?.name }) }}
+    <ElButton @click="setLocale(failed)">{{ t('app.retry') }}</ElButton></p>
   <div v-if="session.user" class="workspace" :class="{ collapsed }">
     <Sidebar :key="identity" :drawer="menu" :can-manage-sources="!!canManageSources" @close="closeMenu" @logout="logout" />
     <div class="content" :inert="menu">

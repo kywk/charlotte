@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, reactive, shallowRef, useId } from 'vue'
 import { ElButton } from 'element-plus'
 import { json, refusal } from './api'
-import { methods, outcome, poll, problem, type Attachment, type Provider, type Ticket } from './attachments'
+import { fileName, methods, outcome, poll, problem, type Attachment, type Provider, type Ticket } from './attachments'
 import { time } from './ops'
 import { clueLabels, write, type Clues } from './desk'
 import { mergeLabels, t, useMessage } from './i18n'
@@ -115,7 +115,7 @@ function stop() {
 </script>
 
 <template>
-  <div class="panel" role="group" :aria-label="t('recognition.named', { name: attachment.name })">
+  <div class="panel" role="group" :aria-label="t('recognition.named', { name: fileName(attachment) })">
     <div v-if="!unfinished" class="line">
       <template v-if="!plain">
         <label>{{ t('recognition.method') }}

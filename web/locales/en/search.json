@@ -1,0 +1,6 @@
+{
+  "region": "Global",
+  "label": "Global search",
+  "placeholder": "Case no., trace ID, system or summary",
+  "submit": "Run global search"
+}

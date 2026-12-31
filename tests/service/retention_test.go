@@ -243,6 +243,9 @@ func TestC35(t *testing.T) {
 	if n := lab.count("SELECT count(*) FROM attachments WHERE purged_at IS NOT NULL"); n != 1 || lab.stored() != 0 || lab.cleared("attachment", file.ID) != 1 {
 		t.Fatalf("retried deletion: %d purged, %d files", n, lab.stored())
 	}
+	if raw := body(t, alice, target.path); !strings.Contains(raw, `"name":"已清除","nameCode":"file_purged"`) {
+		t.Fatalf("purged name: %s", raw)
+	}
 	lab.read(dev, target).timeline(t, 3)
 	if r := lab.read(dev, target); len(r.causes()) == 0 || !strings.Contains(body(t, alice, target.path), reportText) {
 		t.Fatal("the case or its analysis went with the attachment")

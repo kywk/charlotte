@@ -20,6 +20,7 @@ import (
 
 	"charlotte/internal/files"
 	"charlotte/internal/identity"
+	"charlotte/internal/phrase"
 	"charlotte/internal/sites"
 	"charlotte/internal/telemetry"
 
@@ -40,11 +41,13 @@ const (
 )
 
 type Attachment struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	MediaType string `json:"mediaType"`
-	Bytes     int64  `json:"bytes"`
-	State     string `json:"state"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Set once the file is purged and the name says so instead.
+	NameCode  phrase.Code `json:"nameCode,omitempty"`
+	MediaType string      `json:"mediaType"`
+	Bytes     int64       `json:"bytes"`
+	State     string      `json:"state"`
 	// Whether the reader may delete it, unless its case is closed.
 	Removable bool `json:"removable,omitempty"`
 
@@ -78,10 +81,15 @@ func (s *server) registerAttachments() {
 // Reading applies the retention period at once instead of waiting for the purge.
 const selectAttachment = `SELECT a.id,a.name,a.media_type,a.bytes,
  CASE WHEN a.created_at<$2 THEN 'expired' ELSE a.state END,
- coalesce(a.draft_id,a.case_id,''),a.store_key,a.digest,a.creator_id FROM attachments a WHERE a.tenant_id=$1`
+ coalesce(a.draft_id,a.case_id,''),a.store_key,a.digest,a.creator_id,a.purged_at IS NOT NULL FROM attachments a WHERE a.tenant_id=$1`
 
 func (a *Attachment) scan(row pgx.Row) error {
-	return row.Scan(&a.ID, &a.Name, &a.MediaType, &a.Bytes, &a.State, &a.owner, &a.storeKey, &a.digest, &a.creator)
+	var purged bool
+	err := row.Scan(&a.ID, &a.Name, &a.MediaType, &a.Bytes, &a.State, &a.owner, &a.storeKey, &a.digest, &a.creator, &purged)
+	if purged {
+		a.NameCode = phrase.FilePurged
+	}
+	return err
 }
 
 // removable lets people take back what they uploaded. On a case a lead may too.

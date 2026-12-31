@@ -1,0 +1,7 @@
+{
+  "fault_page": "On-call alert",
+  "incident_fixed": "Incident fixed",
+  "case_assigned": "Case assigned",
+  "deadline_soon": "Deadline near",
+  "deadline_overdue": "Deadline passed"
+}

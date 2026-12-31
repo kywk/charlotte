@@ -1,0 +1,6 @@
+{
+  "title": "Find clues behind a failed request",
+  "lead": "A user reports that submitting an application returned E-17 instead of an application number. In Charlotte, support staff use the incident time and trace ID to find the call path in authorized logs and decide which team should investigate.",
+  "ctaPrimary": "Try Live Demo",
+  "ctaPreview": "Preview workbench"
+}

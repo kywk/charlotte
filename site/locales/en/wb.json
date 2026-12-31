@@ -1,0 +1,12 @@
+{
+  "title": "Investigate a failed submission",
+  "openDemo": "Open full demo",
+  "roleSwitchAria": "Switch operator perspective",
+  "roleEngineer": "Engineer",
+  "roleSupport": "Support",
+  "hint": "This demo uses synthetic data. In the Engineer view, open Case details and select 3D to follow the call from the application system to the identity service.",
+  "navNew": "New case",
+  "features": "Workbench features",
+  "navWorkbench": "Case queue",
+  "navCase": "Case details"
+}

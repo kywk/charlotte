@@ -1,0 +1,9 @@
+{
+  "disableConfirm": "Disable “{id}”? This member will no longer be able to use the workbench.",
+  "list": "Member list",
+  "loading": "Loading members…",
+  "none": "No members yet.",
+  "id": "Account ID",
+  "role": "Role",
+  "active": "Active"
+}

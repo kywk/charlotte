@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { locales } from './scripts/locales'
 
 // Compressed once at build time. The server only picks the file that a browser accepts.
 function pack(): Plugin {
@@ -13,7 +14,7 @@ function pack(): Plugin {
     apply: 'build',
     configResolved(config) { dir = config.build.outDir },
     async closeBundle() {
-      const names = (await readdir(dir, { recursive: true })).filter(name => /\.(js|css|html|svg)$/.test(name))
+      const names = (await readdir(dir, { recursive: true })).filter(name => /\.(js|css|html|svg|json)$/.test(name))
       await Promise.all(names.map(async name => {
         const path = join(dir, name)
         const body = await readFile(path)
@@ -26,7 +27,7 @@ function pack(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), pack()],
+  plugins: [vue(), locales(), pack()],
   build: {
     // The content security policy allows files from this origin, not data: URLs.
     assetsInlineLimit: 0,

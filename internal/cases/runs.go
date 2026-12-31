@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"charlotte/internal/investigation"
+	"charlotte/internal/phrase"
 	"charlotte/internal/telemetry"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -180,6 +182,14 @@ func retryInvestigation(q *request) (result, error) {
 	return result{202, runRef{f.RunID, f.ID, f.Revision, "searching"}, f.Version}, nil
 }
 
+// assess is what the service itself concludes without an analysis.
+func assess(summary, step phrase.Code) map[string]any {
+	steps := phrase.Of(phrase.New(step))
+	view := map[string]any{"preliminary": true, "nextSteps": steps.Texts, "nextStepCodes": steps.Codes}
+	phrase.Put(view, "summary", phrase.New(summary))
+	return view
+}
+
 func (q *request) projectRun(id, runID string) (result, error) {
 	f, err := q.load(id, false)
 	if err != nil {
@@ -214,7 +224,7 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	latest.describe(data, ref.Progress)
 	if purged || f.expired(p.Settings, "evidence", q.now) {
 		// Conclusions cannot be checked without their evidence, so neither is shown.
-		data["nextStep"] = "調查證據已過保存期限，僅保留案件處理歷程。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.RunEvidenceExpired))
 		return result{status: 200, data: data}, nil
 	}
 	current, err := q.runScope(f)
@@ -222,7 +232,7 @@ func (q *request) projectRun(id, runID string) (result, error) {
 		return result{}, err
 	}
 	if !scope.Same(current) {
-		data["nextStep"] = "來源範圍已變更，請重新調查。"
+		phrase.Put(data, "nextStep", phrase.New(phrase.RunScopeChanged))
 		return result{status: 200, data: data}, nil
 	}
 	engineering := slices.Contains(q.actor.Permissions, "evidence:read")
@@ -237,7 +247,7 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	}
 	if len(report.Coverage) == 0 {
 		if ref.Progress == "completed" {
-			data["nextStep"] = "舊版調查沒有可核對的日誌，請重新調查。"
+			phrase.Put(data, "nextStep", phrase.New(phrase.RunNoLogs))
 		}
 		return result{status: 200, data: data}, nil
 	}
@@ -263,26 +273,27 @@ func (q *request) projectRun(id, runID string) (result, error) {
 	if ref.Progress != "searching" {
 		if len(report.Gaps) > 0 {
 			if ref.Progress != "verifying" && ref.Progress != "analyzing" {
-				data["nextStep"] = "部分日誌或關聯尚待查證，請確認候選與缺口。"
+				phrase.Put(data, "nextStep", phrase.New(phrase.RunCheckGaps))
 			}
-			data["assessment"] = map[string]any{"preliminary": true, "summary": "目前資料不足以判定異常原因。", "nextSteps": []string{"補充線索或請工程人員查證缺漏來源。"}}
+			data["assessment"] = assess(phrase.AssessInsufficient, phrase.AssessInsufficientStep)
 		} else if ref.Progress == "completed" && report.SelectedID != "" {
-			data["assessment"] = map[string]any{"preliminary": true, "summary": "已確認符合線索的操作，仍需核對實際影響。",
-				"nextSteps": []string{"向報案人確認操作結果與影響範圍。"}, "suggestedReply": "我們已受理您的回報，正在確認操作結果。"}
+			view := assess(phrase.AssessConfirmed, phrase.AssessConfirmedStep)
+			phrase.Put(view, "suggestedReply", phrase.New(phrase.AssessConfirmedReply))
+			data["assessment"] = view
 		} else if report.Coverage[0].Coverage == "unknown" {
-			data["nextStep"] = "沒有可查詢的入口，請確認系統與來源設定。"
+			phrase.Put(data, "nextStep", phrase.New(phrase.RunNoEntry))
 		}
 	}
 	latest.describe(data, ref.Progress)
 	// Runs after the last transaction, with only what could be verified for this read.
-	q.project = func(extra []investigation.Evidence, gaps []string) {
+	q.project = func(extra []investigation.Evidence, gaps phrase.List) {
 		evidence := slices.Concat(report.Evidence, extra)
 		if engineering {
 			if len(evidence) > 0 {
 				data["evidence"] = evidence
 			}
-			if all := slices.Concat(report.Gaps, gaps); len(all) > 0 {
-				data["gaps"] = all
+			if all := report.Missed().Join(gaps); len(all.Texts) > 0 {
+				data["gaps"], data["gapCodes"] = all.Texts, all.Codes
 			}
 		}
 		if analyzed {

@@ -1,7 +1,7 @@
 import { t, useMessage } from './i18n'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { HttpError, json, refusal, request } from './api'
-import { maxBytes, poll, problem, type Attachment } from './attachments'
+import { fileName, maxBytes, poll, problem, type Attachment } from './attachments'
 import { useSession } from './session'
 
 interface Upload { key: string; owner: string; file: File; error?: () => string; retry: boolean }
@@ -138,12 +138,12 @@ export function useAttachments(field: 'draftId' | 'caseId') {
       if (signal.aborted) return
       await denied(cause)
       if (cause instanceof HttpError && [409, 410].includes(cause.status)) await refresh(item.id, signal).catch(() => {})
-      if (!signal.aborted) error.value = () => item.name + '　' + problem(cause)
+      if (!signal.aborted) error.value = () => fileName(item) + '　' + problem(cause)
     }
   }
 
   async function remove(item: Attachment) {
-    if (!window.confirm(t('files.deleteConfirm', { name: item.name }))) return
+    if (!window.confirm(t('files.deleteConfirm', { name: fileName(item) }))) return
     const { signal } = controller
     error.value = ''
     try {
@@ -155,7 +155,7 @@ export function useAttachments(field: 'draftId' | 'caseId') {
       // Already gone, for example because an earlier answer was lost.
       if (!(cause instanceof HttpError && cause.status === 404)) {
         await denied(cause)
-        if (!signal.aborted) error.value = () => item.name + '　' + problem(cause)
+        if (!signal.aborted) error.value = () => fileName(item) + '　' + problem(cause)
         return
       }
     }

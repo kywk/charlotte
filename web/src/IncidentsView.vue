@@ -181,7 +181,7 @@ function unlink(caseId: string) {
                 <label>{{ t('incidents.caseIds') }}<textarea v-model.trim="link.ids" rows="3" required /></label>
                 <label>{{ t('incidents.linkReason') }}<textarea v-model.trim="link.reason" required /></label>
                 <ElButton type="primary" native-type="submit" :disabled="busy || !caseIds.length || !link.reason">
-                  {{ t('incidents.link', { n: caseIds.length }) }}
+                  {{ t('incidents.link', { count: caseIds.length }) }}
                 </ElButton>
               </fieldset>
             </form>

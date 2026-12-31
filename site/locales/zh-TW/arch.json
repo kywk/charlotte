@@ -1,0 +1,15 @@
+{
+  "title": "系統架構與整合",
+  "c1t": "Go 模組化單體服務",
+  "c1d": "單一執行檔支援 api、worker、all 模式，搭配 OpenAPI 契約與離線預檢工具 charlotte-preflight。",
+  "c2t": "Vue 3 + TypeScript 工作台",
+  "c2d": "Vite、Pinia、Vue Router、Element Plus，原生 SVG 2D／3D 定位圖與趨勢圖（無 WebGL），以 WCAG 2.2 AA 為目標。",
+  "c3t": "多座日誌與同版查證",
+  "c3d": "支援多座唯讀 ELK、Raggle Python 轉接器與 Bloodhound 同版 CodeGraph，精準對應事發版本程式碼。",
+  "c4t": "PostgreSQL · pgvector · Flyway",
+  "c4d": "版本化遷移（V1–V13）、去識別化知識庫向量檢索，附件支援私有本機或 S3 相容儲存與防毒掃描。",
+  "c5t": "AI 管道、唯讀 MCP 與身分驗證",
+  "c5d": "支援出站模型、A2A／Corgi 經 Rudy 轉換、唯讀 MCP 工具稽核，以及 OIDC、OAuth 2.0、LDAP 與本機登入。",
+  "c6t": "可觀測性與企業維運",
+  "c6d": "內建 OpenTelemetry、Prometheus 指標、systemd 與 Docker Compose 發布包，提供完整備份還原與驗收劇本。"
+}

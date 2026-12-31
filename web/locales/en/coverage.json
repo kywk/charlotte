@@ -1,0 +1,21 @@
+{
+  "unknown": "Completeness unknown",
+  "complete": "Complete",
+  "partial": "Search incomplete",
+  "entry": "Entry search",
+  "downstream": "Downstream check",
+  "candidates": {
+    "one": " · {count} candidate so far",
+    "other": " · {count} candidates so far"
+  },
+  "ambiguous": "There may be other operations, so this can’t be read as the only match or as no match.",
+  "ask": "Ask for the time or a trace ID, then confirm a candidate.",
+  "gap": "Downstream records have gaps. They don’t prove that the service failed.",
+  "truncated": " · truncated",
+  "noResult": "No result",
+  "hits": {
+    "one": "{count} match",
+    "other": "{count} matches"
+  },
+  "window": "Time window: {from} to {to}"
+}

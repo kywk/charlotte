@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { exact } from '../clock'
 import UiIcon from '../UiIcon.vue'
-import { t } from '../i18n'
+import { said, t } from '../i18n'
 import { progress, providerStates, type Investigation } from '../detail'
 
 const props = defineProps<{
@@ -18,7 +18,7 @@ const props = defineProps<{
 const completeness = { get complete() { return t('history.complete') }, get partial() { return t('history.partial') }, get unknown() { return t('coverage.unknown') } }
 
 const guidance = computed(() => {
-  if (props.showNext) return props.run.nextStep
+  if (props.showNext) return said(props.run.nextStep, props.run.nextStepCode)
   if (!props.running) return ''
   if (props.run.run.progress === 'searching') return t('history.searching')
   if (props.run.run.progress === 'verifying') return t('history.verifying')
@@ -32,7 +32,7 @@ const stages = computed(() => {
   const items = [{ label: t('event.received'), result: exact(props.receivedAt), gap: false }]
   for (const phase of coverage) {
     const entry = phase.phase === 'candidate_search'
-    const match = selectedId ? t('history.confirmed') : t('history.candidates', { n: phase.candidateCount })
+    const match = selectedId ? t('history.confirmed') : t('history.candidates', { count: phase.candidateCount })
     items.push({
       label: entry ? t('history.entry') : t('history.downstream'),
       result: completeness[phase.coverage] + (entry ? match : ''),

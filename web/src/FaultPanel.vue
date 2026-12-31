@@ -5,8 +5,8 @@ import ContactBrief from './case/ContactBrief.vue'
 import UiIcon from './UiIcon.vue'
 import FaultSpace from './FaultSpace.vue'
 import type { FaultGraph } from './fault'
-import { t } from './i18n'
-import type { Evidence } from './detail'
+import { saidAll, t } from './i18n'
+import { grounds, told, type Evidence } from './detail'
 
 const props = defineProps<{ contact?: string; suggestion?: string; graph: FaultGraph; evidence?: Evidence[]; engineer: boolean }>()
 const selected = shallowRef('')
@@ -78,13 +78,13 @@ watch(() => props.graph.runId, () => { selected.value = '' })
           {{ t('fault.edge', { from: title(edge.from), arrow: edge.kind === 'association' ? '—' : '→', to: title(edge.to), kind: links[edge.kind], basis: edge.basis }) }}
         </div>
         <details v-for="e in proof" :key="e.id">
-          <summary>{{ candidate?.against?.includes(e.id) ? t('fault.against') : t('fault.cite') }} · {{ e.service }} {{ e.basis || e.at }}</summary>
-          {{ e.summary }} {{ e.deployment?.commit }}
+          <summary>{{ candidate?.against?.includes(e.id) ? t('fault.against') : t('fault.cite') }} · {{ e.service }} {{ grounds(e) || e.at }}</summary>
+          {{ told(e) }} {{ e.deployment?.commit }}
           <code v-if="e.location">{{ e.location.file }}:{{ e.location.line }} {{ e.location.symbol }} · {{ e.location.commit }}</code>
         </details>
       </div>
     </aside>
-    <p v-for="gap in [...graph.gaps, ...(candidate?.gaps ?? [])]" :key="gap">{{ gap }}</p>
+    <p v-for="gap in [...saidAll(graph.gaps, graph.gapCodes), ...saidAll(candidate?.gaps, candidate?.gapCodes)]" :key="gap">{{ gap }}</p>
   </section>
 </template>
 

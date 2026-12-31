@@ -1,0 +1,19 @@
+{
+  "subtitle": "事件調查工作台",
+  "homeAria": "Charlotte 首頁",
+  "skipToMain": "跳到主要內容",
+  "language": "語言",
+  "theme": "主題",
+  "display": "顯示設定",
+  "theme.system": "系統",
+  "theme.light": "淺色",
+  "theme.dark": "深色",
+  "tenant": "租戶",
+  "reload": "重新載入",
+  "reopen": "重新開啟",
+  "retry": "重試",
+  "verifyAgain": "再次確認",
+  "returnHome": "返回工作台",
+  "logout": "登出",
+  "localeFailed": "無法載入「{name}」，畫面維持目前的語言。"
+}

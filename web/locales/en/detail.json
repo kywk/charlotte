@@ -1,0 +1,8 @@
+{
+  "saved": "Saved.",
+  "gone": "The data doesn’t exist or you no longer have access.",
+  "conflict": "This isn’t possible in the current status. Reload to check it.",
+  "invalid": "Check the fields and the conditions of the action.",
+  "other": "Can’t confirm the latest status. Reload, or submit the same content again.",
+  "stale": "The version has changed. Your unsent input is kept. Check the latest data before you submit."
+}

@@ -1,0 +1,7 @@
+{
+  "state.timeout": "逾時",
+  "state.unavailable": "無法使用",
+  "state.truncated": "已截斷",
+  "state.partial": "部分結果",
+  "state.unsupported": "不支援查詢"
+}

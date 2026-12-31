@@ -162,8 +162,8 @@ func (d *notifyDouble) respond(hook, mail []int) {
 }
 
 type noticeItem struct {
-	ID, Kind, Title, CaseID, IncidentID string
-	Read                                bool
+	ID, Kind, Title, TitleCode, CaseID, IncidentID string
+	Read                                           bool
 }
 
 type deliveryItem struct {
@@ -284,6 +284,9 @@ func (lab *notifyLab) titles(c client) []string {
 	var titles []string
 	for _, n := range lab.inbox(c) {
 		titles = append(titles, n.Title)
+		if n.TitleCode == "" && n.Kind != "fault_page" {
+			lab.t.Errorf("%q has no code", n.Title)
+		}
 	}
 	return titles
 }

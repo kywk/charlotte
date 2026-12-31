@@ -1,4 +1,4 @@
-import { t, useMessage } from './i18n'
+import { said, t, useMessage } from './i18n'
 import { onScopeDispose, shallowRef } from 'vue'
 import { explain, json, refusal } from './api'
 import { useSession } from './session'
@@ -34,7 +34,7 @@ interface Row extends Pick<SourceInput, 'name' | 'enabled' | 'environment' | 'sy
 }
 type Source = Row & SourceInput
 interface Page { items: Row[]; nextCursor?: string }
-interface Check { ok: boolean; message: string; elapsedMs?: number }
+interface Check { ok: boolean; message: string; messageCode?: string; elapsedMs?: number }
 
 const path = '/log-sources'
 const resource = (row: Row) => path + '/' + encodeURIComponent(row.id)
@@ -127,7 +127,7 @@ export function useSources() {
         signal, method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
       })
       const message = () => t(result.ok ? 'sources.testOk' : 'sources.testFailed', {
-        name: row.name, message: result.message,
+        name: row.name, message: said(result.message, result.messageCode),
         elapsed: result.elapsedMs == null ? '' : t('sources.elapsed', { n: result.elapsedMs }),
       })
       if (result.ok) notice.value = message

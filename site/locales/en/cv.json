@@ -1,0 +1,9 @@
+{
+  "title": "Three checks for every handoff",
+  "s1t": "Where did it fail?",
+  "s1d": "The call graph shows that the identity service returned ERR_KEY_EXPIRED. An engineer can start by checking whether the signature verification key has expired.",
+  "s2t": "Who’s on call?",
+  "s2d": "Support staff check the service directory and the identity team’s schedule, confirm who’s on call and enter a reason before sending an in-app page.",
+  "s3t": "Who accepted the page?",
+  "s3d": "A page can be read and still go unclaimed. Before handing over a shift, check the original case to see which on-call engineer claimed it."
+}

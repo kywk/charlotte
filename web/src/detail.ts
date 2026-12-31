@@ -1,4 +1,5 @@
-import { t } from './i18n'
+import { t, said, type Phrase } from './i18n'
+import type { Params } from './i18n/dogstack-i18n.js'
 import { HttpError, json } from './api'
 import type { Attachment } from './attachments'
 
@@ -30,23 +31,29 @@ type Progress = keyof typeof progress
 export type Clues = Partial<Record<keyof typeof fields, string>>
 interface Assessment {
   summary: string
+  summaryCode?: string
+  summaryParams?: Params
   preliminary: boolean
   aiAssisted?: boolean
   possibleSystem?: string
   questions?: string[]
   nextSteps: string[]
+  nextStepCodes?: Phrase[]
   suggestedReply?: string
+  suggestedReplyCode?: string
 }
 export interface CaseDetail {
   record: {
-    id: string; version: number; number: string; summary: string; priority: string
+    id: string; version: number; number: string; summary: string; summaryCode?: string; priority: string
     status: Status; progress: Progress; receivedAt: string; updatedAt: string
     ownerId?: string; teamId?: string; systemId?: string; runId?: string
     firstReplyDue?: string; resolutionDue?: string
   }
   intake?: { description?: string; contact?: string; clues?: Clues; externalRef?: string; attachmentIds?: string[] }
-  events: { at: string; actorId?: string; action: string; reason?: string; note?: string; from?: Status; to?: Status }[]
+  events: { at: string; actorId?: string; action: string; reason?: string; note?: string; from?: Status; to?: Status
+    reasonCode?: string; noteCode?: string; noteParams?: Params }[]
   nextStep: string
+  nextStepCode?: string
   allowedActions: string[]
   incidentIds?: string[]
   attachments: Attachment[]
@@ -76,6 +83,8 @@ export interface Evidence {
   id: string
   kind: 'event' | 'link' | 'location' | 'deployment'
   summary: string
+  summaryCode?: string
+  summaryParams?: Params
   at?: string
   service?: string
   sourceIds?: string[]
@@ -83,12 +92,17 @@ export interface Evidence {
   origins?: { sourceId: string; index: string; documentId: string; originalTime: string }[]
   relatedIds?: string[]
   basis?: string
+  basisCode?: string
+  basisParams?: Params
   deployment?: {
     status: 'complete' | 'ambiguous_version' | 'snapshot_not_ready'; commit: string; instance?: string; artifact?: string
     release?: string; startedAt: string; endedAt?: string
   }
   location?: { service: string; commit: string; snapshotRef: string; digest: string; file?: string; line?: number; symbol?: string }
 }
+/** What the server wrote about a piece of evidence, in the language on screen. */
+export const told = (item: Evidence) => said(item.summary, item.summaryCode, item.summaryParams)
+export const grounds = (item: Evidence) => said(item.basis ?? '', item.basisCode, item.basisParams)
 export interface Fact {
   statement: string
   evidenceIds: string[]
@@ -104,11 +118,14 @@ export interface Hypothesis {
 }
 export interface Analysis {
   summary: string
+  summaryCode?: string
   facts: Fact[]
   hypotheses: Hypothesis[]
   impact?: Fact
   gaps: string[]
+  gapCodes?: Phrase[]
   nextSteps: string[]
+  nextStepCodes?: Phrase[]
   questions?: string[]
   suggestedReply: string
 }
@@ -128,13 +145,15 @@ export interface Investigation {
   coverage: Coverage[]
   evidence?: Evidence[]
   gaps?: string[]
+  gapCodes?: Phrase[]
   analysis?: Analysis
   providerState?: keyof typeof providerStates
   selectedId?: string
   run: { id: string; caseId: string; revision: number; progress: Progress }
-  candidates: { id: string; at: string; offsetSeconds: number; basis?: string[] }[]
+  candidates: { id: string; at: string; offsetSeconds: number; basis?: string[]; basisCodes?: Phrase[] }[]
   assessment?: Assessment
   nextStep: string
+  nextStepCode?: string
 }
 export interface Incident {
   id: string; version: number; title: string; status: keyof typeof repairs; caseIds: string[]

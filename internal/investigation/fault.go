@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"charlotte/internal/phrase"
 )
 
 func FaultEnabled(tenant string) bool {
@@ -20,6 +22,8 @@ type FaultGraph struct {
 	Candidates []Fault    `json:"candidates"`
 	Gaps       []string   `json:"gaps"`
 	Coverage   []Coverage `json:"coverage"`
+	// In the order of Gaps.
+	GapCodes []phrase.Phrase `json:"gapCodes,omitempty"`
 }
 type CallNode struct {
 	ID          string     `json:"id"`
@@ -51,6 +55,8 @@ type Fault struct {
 	Support    []string `json:"support,omitempty"`
 	Against    []string `json:"against,omitempty"`
 	Gaps       []string `json:"gaps,omitempty"`
+	// In the order of Gaps.
+	GapCodes []phrase.Phrase `json:"gapCodes,omitempty"`
 }
 
 func EmptyFault() FaultGraph {
@@ -66,17 +72,28 @@ func Operation(service, raw string) string {
 	return ""
 }
 
-func (g *FaultGraph) gap(reason string) {
-	if !slices.Contains(g.Gaps, reason) {
-		g.Gaps = append(g.Gaps, reason)
+func (g *FaultGraph) gap(code phrase.Code) {
+	if reason := phrase.New(code); !slices.Contains(g.Gaps, reason.Text()) {
+		g.Miss(phrase.Of(reason))
 	}
+}
+
+// Miss adds gaps together with their codes.
+func (g *FaultGraph) Miss(more phrase.List) {
+	list := phrase.List{Texts: g.Gaps, Codes: g.GapCodes}.Join(more)
+	g.Gaps, g.GapCodes = list.Texts, list.Codes
+}
+
+func (f *Fault) miss(code phrase.Code) {
+	list := phrase.List{Texts: f.Gaps, Codes: f.GapCodes}.Join(phrase.Of(phrase.New(code)))
+	f.Gaps, f.GapCodes = list.Texts, list.Codes
 }
 
 // Only the already selected component contributes events. Span identity includes
 // the authorized trace scope. Neither timestamps nor service names pair calls.
 func (r Report) BuildFault(sources []Source) FaultGraph {
 	g := EmptyFault()
-	g.Gaps = append(g.Gaps, r.Gaps...)
+	g.Miss(r.Missed())
 	events := map[Origin]Event{}
 	for _, phase := range []map[string]Result{r.Entries, r.Downstream} {
 		for _, result := range phase {
@@ -112,7 +129,7 @@ func (r Report) BuildFault(sources []Source) FaultGraph {
 				n.End = &e.At
 			}
 			if e.Outcome != "unknown" && n.Outcome != "unknown" && n.Outcome != e.Outcome {
-				g.gap("同一次呼叫的結果衝突")
+				g.gap(phrase.GapOutcomeConflict)
 				n.Outcome = "conflict"
 			} else if n.Outcome == "unknown" {
 				n.Outcome = e.Outcome
@@ -122,7 +139,7 @@ func (r Report) BuildFault(sources []Source) FaultGraph {
 			continue
 		}
 		if len(g.Nodes) >= 128 {
-			g.gap("呼叫數達上限")
+			g.gap(phrase.GapCallLimit)
 			continue
 		}
 		byEvent[proof.ID] = len(g.Nodes)
@@ -143,7 +160,7 @@ func (r Report) BuildFault(sources []Source) FaultGraph {
 			continue
 		}
 		if len(g.Edges) >= 512 {
-			g.gap("關聯數達上限")
+			g.gap(phrase.GapLinkLimit)
 			break
 		}
 		kind := "association"
@@ -167,13 +184,13 @@ func (r Report) BuildFault(sources []Source) FaultGraph {
 		seen := map[int]bool{}
 		for at := start; len(parents[at]) == 1; at = parents[at][0] {
 			if seen[at] || len(seen) >= 16 {
-				g.gap("呼叫循環或深度達上限")
+				g.gap(phrase.GapCallLoop)
 				break
 			}
 			seen[at] = true
 		}
 		if len(parents[start]) > 1 {
-			g.gap("呼叫來源不唯一")
+			g.gap(phrase.GapManyCallers)
 		}
 	}
 	g.rank(meta, parents)
@@ -221,12 +238,13 @@ func (g *FaultGraph) rank(events []Event, parents map[int][]int) {
 				}
 			}
 			if cause == "invalid_input" {
-				f.Gaps = append(f.Gaps, "需同版程式核對組參數邏輯")
+				f.miss(phrase.GapCheckParameters)
 			}
 		}
 		if n.Outcome == "timeout" {
 			f.Role = "segment"
-			f.Gaps = []string{"等待下游逾時，故障端未確定"}
+			f.Gaps, f.GapCodes = nil, nil
+			f.miss(phrase.GapTimeoutSide)
 			local = false
 		}
 		n.Role = f.Role
@@ -235,7 +253,7 @@ func (g *FaultGraph) rank(events []Event, parents map[int][]int) {
 		for len(parents[at]) == 1 {
 			p := parents[at][0]
 			if seen[p] || len(seen) >= 16 {
-				g.gap("傳播循環或深度達上限")
+				g.gap(phrase.GapSpreadLoop)
 				break
 			}
 			parent, child := events[p], events[at]
@@ -258,7 +276,7 @@ func (g *FaultGraph) rank(events []Event, parents map[int][]int) {
 			at = p
 		}
 		if f.Confidence != "high" {
-			f.Gaps = append(f.Gaps, "需核對最終回應與因果鏈")
+			f.miss(phrase.GapCheckChain)
 		}
 		g.Candidates = append(g.Candidates, f)
 	}
@@ -274,13 +292,13 @@ func (g *FaultGraph) rank(events []Event, parents map[int][]int) {
 		return strings.Compare(a.Target, b.Target)
 	})
 	if len(g.Candidates) == 0 {
-		g.gap("缺乏可確認的失敗證據")
+		g.gap(phrase.GapNoFailure)
 	}
 }
 
 // Enrich only this read, after the second permission check.
-func (g *FaultGraph) Versions(extra []Evidence, gaps []string) {
-	g.Gaps = append(g.Gaps, gaps...)
+func (g *FaultGraph) Versions(extra []Evidence, gaps phrase.List) {
+	g.Miss(gaps)
 	for i := range g.Nodes {
 		n := &g.Nodes[i]
 		for _, ref := range extra {

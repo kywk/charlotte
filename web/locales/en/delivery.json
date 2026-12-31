@@ -1,0 +1,14 @@
+{
+  "pending": "Waiting to be sent",
+  "delivered": "Delivered",
+  "failed": "Delivery failed",
+  "cancelled": "Cancelled",
+  "outcome.delivered": "Accepted by the recipient",
+  "outcome.timeout": "The recipient didn’t respond in time",
+  "outcome.unreachable": "Can’t reach the destination",
+  "outcome.unavailable": "The destination can’t accept it for now",
+  "outcome.rejected": "The destination refused it. Check the destination settings of the deployment",
+  "outcome.tls": "Not sent, because the mail host offers no encrypted connection",
+  "outcome.noAddress": "The recipient has no email address. Add one first",
+  "outcome.badAddress": "The recipient’s email address is invalid. Correct it first"
+}

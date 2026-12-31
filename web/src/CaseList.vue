@@ -6,7 +6,7 @@ import { countdown, moment, soon, useNow } from './clock'
 import { emptyFilters, priorities, progress, statuses, useDesk, useOperation, write,
   type BatchResult, type Page, type Summary } from './desk'
 import { keepFocus } from './focus'
-import { t } from './i18n'
+import { said, t } from './i18n'
 import { useCaseCounts } from './caseCounts'
 import { useSession } from './session'
 import { formFilters, usePreferences, type Column } from './preferences'
@@ -259,7 +259,7 @@ void run(async signal => {
           <tr v-for="(row, index) in rows" :key="row.id">
             <td v-if="mayAssign" class="c-select"><input v-model="checked" type="checkbox" :value="row.id" :disabled="busy" :aria-label="t('cases.selectNamed', { number: row.number })"></td>
             <td class="c-title"><RouterLink :id="'case-' + row.id" :to="'/cases/' + row.id" @click="remember(row)">{{ row.number }}</RouterLink>
-              <div>{{ row.summary }}</div>
+              <div>{{ said(row.summary, row.summaryCode) }}</div>
               <ElButton v-if="!shown('owner') && session.canWrite && claimable(row)" :disabled="busy" @click="claim(row)">{{ t('action.claim') }}</ElButton></td>
             <td v-if="shown('priority')"><span class="ds-status" :data-tone="row.priority === 'P1' ? 'danger' : undefined">{{ row.priority }}</span></td>
             <td v-if="shown('owner')" class="c-owner">{{ row.ownerId || (row.teamId && teamNames.get(row.teamId)) || row.teamId || t('cases.unassigned') }}
@@ -280,7 +280,7 @@ void run(async signal => {
       {{ desk.quick === 'mine' ? t('cases.none') : t('cases.noMatch') }}
       <ElButton v-if="filterCount || desk.quick" size="small" @click="search(true)">{{ t('cases.clear') }}</ElButton>
     </p>
-    <p v-else-if="!error" role="status" class="partial">{{ t('cases.loaded', { n: rows.length, more: cursor ? t('cases.hasMore') : '' }) }}</p>
+    <p v-else-if="!error" role="status" class="partial">{{ t('cases.loaded', { count: rows.length, more: cursor ? t('cases.hasMore') : '' }) }}</p>
     <ElButton v-if="cursor" :disabled="busy" @click="moreCases">{{ t('common.more') }}</ElButton>
   </section>
 </template>

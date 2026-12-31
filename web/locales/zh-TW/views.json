@@ -1,0 +1,23 @@
+{
+  "noWords": "搜尋文字不會儲存。",
+  "saved": "已儲存「{title}」。{note}",
+  "renamed": "已改名為「{name}」。",
+  "deleteConfirm": "確定刪除篩選「{title}」？",
+  "deleted": "已刪除「{title}」。",
+  "isDefault": "「{title}」會在登入後自動套用。",
+  "noDefault": "已取消預設篩選。",
+  "title": "儲存的篩選與顯示欄位",
+  "unread": "尚未讀到個人偏好。",
+  "columns": "顯示欄位",
+  "label": "儲存的篩選",
+  "choose": "選擇篩選",
+  "none": "尚無儲存的篩選",
+  "default": "（預設）",
+  "apply": "套用",
+  "unsetDefault": "取消預設",
+  "setDefault": "設為預設",
+  "name": "篩選名稱",
+  "save": "儲存目前條件",
+  "rename": "改名",
+  "hint": "同名會取代原篩選。搜尋文字可能含案號或追蹤碼，不會儲存。受理起迄存固定日期。"
+}

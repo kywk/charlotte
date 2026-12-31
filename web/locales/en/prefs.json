@@ -1,0 +1,7 @@
+{
+  "error.read": "Can’t load your preferences. Defaults are used for now, and casework isn’t affected.",
+  "error.stale": "Your preferences changed elsewhere. The latest are loaded. Select “Retry” to apply your change again.",
+  "error.invalid": "The preferences aren’t valid. Check the name and the filters. Names have 1 to 50 characters and must be unique, up to 20 in total.",
+  "error.denied": "Your sign-in or permissions changed, so the preferences weren’t saved.",
+  "error.other": "The preferences weren’t saved. Check the connection and retry."
+}

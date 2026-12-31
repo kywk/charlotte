@@ -18,8 +18,9 @@ async function serve(info: TestInfo) {
 
 test('英文介面逐頁沒有殘留中文，資料內容維持原文', async ({ page }, info) => {
   test.setTimeout(180000)
-  // Whatever the synthetic service answers stays as it is. Any other Chinese on screen is a missing translation.
+  // Synthetic cases stay as they are. Sentences with a code, which share its line, and any other Chinese need a translation.
   const data = readFileSync(resolve(info.project.testDir, '../src/demoFetch.ts'), 'utf8')
+    .split('\n').filter(line => !/Codes?: /.test(line)).join('\n')
   // Sent to on-call staff in these words, whatever the interface language.
   const sent = ['故障通報', '請登入認領', '繁體中文']
   const site = await serve(info)

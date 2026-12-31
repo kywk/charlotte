@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"charlotte/internal/files"
+	"charlotte/internal/phrase"
 	"charlotte/internal/retention"
 	"charlotte/internal/telemetry"
 
@@ -21,7 +22,6 @@ const (
 	auditBatch = 5000
 	// An unreachable store must not be asked for every file in turn.
 	maxStoreFailures = 5
-	purgedName       = "已清除"
 )
 
 // purgeStep clears one batch. It returns the resources to record in the audit
@@ -294,7 +294,7 @@ func (j job) purgeFiles(ctx context.Context, db *pgxpool.Pool) (bool, error) {
 				return err
 			}
 			_, err = tx.Exec(ctx, `UPDATE attachments SET purged_at=clock_timestamp(),name=$3 WHERE tenant_id=$1 AND id=ANY($2)`,
-				j.tenant, gone, purgedName)
+				j.tenant, gone, phrase.New(phrase.FilePurged).Text())
 			if err != nil {
 				return err
 			}

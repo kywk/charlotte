@@ -1,0 +1,9 @@
+{
+  "tabs": "Incident sections",
+  "tab.progress": "Repair progress",
+  "tab.cases": "Linked cases",
+  "status.open": "Registered",
+  "status.investigating": "Investigating",
+  "status.mitigated": "Mitigated",
+  "status.fixed": "Fixed"
+}

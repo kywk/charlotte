@@ -1,0 +1,17 @@
+{
+  "title": "Reply to the caller",
+  "suggestion": "Suggested reply, not sent yet: {text}",
+  "use": "Use suggested reply",
+  "occupied": "There is already a reply here. Clear it to use the suggestion.",
+  "body": "What you told the caller",
+  "channel": "Contact channel",
+  "phone": "Phone",
+  "email": "Email",
+  "external": "External system",
+  "person": "In person",
+  "at": "Contact time",
+  "now": "Use current time",
+  "confirmed": "I contacted the caller and checked this text",
+  "submit": "Record reply",
+  "restored": "Your unsent reply was restored. Check it before you record it."
+}

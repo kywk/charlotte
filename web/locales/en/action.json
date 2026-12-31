@@ -1,0 +1,22 @@
+{
+  "title": "Case actions",
+  "gone": "That action is no longer available. Choose again.",
+  "label": "Action",
+  "choose": "Choose an action",
+  "team": "Team ID",
+  "owner": "Owner ID (optional)",
+  "reason": "Reason or result",
+  "submit": "Confirm action",
+  "claim": "Claim",
+  "assign": "Assign",
+  "transfer": "Transfer",
+  "start": "Start work",
+  "request_clues": "Request clues",
+  "submit_result": "Submit result and hand over to support",
+  "return": "Return",
+  "resolve": "Mark as resolved",
+  "close": "Close",
+  "reopen": "Reopen",
+  "note": "Add work note",
+  "reprioritize": "Change priority"
+}

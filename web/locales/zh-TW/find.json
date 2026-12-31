@@ -1,0 +1,15 @@
+{
+  "hint": "請在上方輸入案號、追蹤碼、錯誤碼、系統或摘要。",
+  "busy": "正在搜尋…",
+  "done": "搜尋完成",
+  "cases": "案件{count}",
+  "noCases": "沒有符合的案件。",
+  "moreCases": "載入更多案件",
+  "incidents": "系統異常{count}",
+  "moreIncidents": "載入更多異常",
+  "articles": "歷史案例{count}",
+  "noArticles": "沒有符合的案例。",
+  "count": "（{n} 筆）",
+  "countMore": "（{n} 筆以上）",
+  "title": "搜尋「{words}」"
+}

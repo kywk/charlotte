@@ -1,4 +1,4 @@
-import { t } from './i18n'
+import { said, t } from './i18n'
 import { explain, HttpError } from './api'
 import type { Clues } from './desk'
 
@@ -6,11 +6,13 @@ import type { Clues } from './desk'
 export interface Attachment {
   id: string
   name: string
+  nameCode?: string
   mediaType: string
   bytes: number
   state: keyof typeof attachmentStates
   removable?: boolean
 }
+export const fileName = (item: Attachment) => said(item.name, item.nameCode)
 export interface Ticket {
   id: string
   state: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | 'unknown'

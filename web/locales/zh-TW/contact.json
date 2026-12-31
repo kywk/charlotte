@@ -1,0 +1,16 @@
+{
+  "copied": "已複製，請核對後再轉述。",
+  "copyFailed": "無法使用剪貼簿，請選取下方說明手動複製。",
+  "path": "呼叫經過",
+  "order": "呼叫順序",
+  "reported": "回報失敗",
+  "returned": "回傳錯誤",
+  "relayed": "轉傳錯誤",
+  "title": "聯絡說明",
+  "copy": "複製聯絡說明",
+  "note": "含 AI 建議，請核對後使用。收件人依責任目錄與班表決定。",
+  "call": "{from}呼叫{to}",
+  "callSeparator": "，",
+  "ask": "請協助查明原因並回報處理結果。",
+  "text": "{number}｜{calls}。{last}回傳錯誤，根因待查。{check}"
+}

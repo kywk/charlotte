@@ -1,0 +1,9 @@
+{
+  "resolved": "已解決",
+  "new": "新報案",
+  "queued": "待分派",
+  "working": "處理中",
+  "waiting": "待補資料",
+  "pending_reply": "待回覆",
+  "closed": "已結案"
+}

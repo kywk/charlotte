@@ -6,6 +6,11 @@ import { useTheme, type Theme } from './theme'
 const { locale, locales, setLocale, t } = useI18n()
 const { choice, setTheme } = useTheme()
 const id = useId()
+function pick(event: Event) {
+  const list = event.target as HTMLSelectElement
+  // Until the pack arrives the list shows the language that is on screen.
+  void setLocale(list.value).then(() => { list.value = locale.value })
+}
 const themes: Theme[] = ['system', 'light', 'dark']
 </script>
 
@@ -18,8 +23,11 @@ const themes: Theme[] = ['system', 'light', 'dark']
   </div>
   <div class="ds-pref">
     <span :id="`${id}-language`">{{ t('app.language') }}</span>
-    <div class="ds-switch" role="group" :aria-labelledby="`${id}-language`">
-      <button v-for="(name, code) in locales" :key="code" class="ds-option" type="button" :aria-pressed="locale === code" @click="setLocale(code)">{{ name }}</button>
+    <div v-if="locales.length <= 3" class="ds-switch" role="group" :aria-labelledby="`${id}-language`">
+      <button v-for="{ tag, name } in locales" :key="tag" class="ds-option" type="button" :lang="tag" :aria-pressed="locale === tag" @click="setLocale(tag)">{{ name }}</button>
     </div>
+    <select v-else :aria-labelledby="`${id}-language`" :value="locale" @change="pick">
+      <option v-for="{ tag, name } in locales" :key="tag" :value="tag" :lang="tag">{{ name }}</option>
+    </select>
   </div>
 </template>

@@ -1,0 +1,18 @@
+{
+  "heading": "Sign in to Workbench",
+  "tenantLabel": "Tenant ID",
+  "tenantPlaceholder": "Enter your tenant ID",
+  "enterprise": "Enterprise sign-in",
+  "divider": "or choose a sign-in method",
+  "methodGroup": "Sign-in method",
+  "methodLocal": "Local",
+  "methodLdap": "LDAP",
+  "username": "Username",
+  "password": "Password",
+  "submitLocal": "Sign in locally",
+  "submitLdap": "Sign in with LDAP",
+  "failed": "Sign-in failed. Check the tenant, username and password, or contact an administrator.",
+  "outageSuffix": "Try signing in again later.",
+  "demoIdentity": "Demo identity (synthetic data)",
+  "demoNote": "Choose a role to fill in its synthetic account, then sign in below."
+}
